@@ -243,7 +243,8 @@ export default function PaidRsvp({
       </div>
     </div>
   );
-  const policy = `Cancel 48 hours or more before for your ${money(order?.priceCents ?? priceCents)} back. If the night is cancelled, you get everything back.`;
+  const fee = order?.feeCents ?? feeCents;
+  const policy = `Cancel 48 hours or more before for your ${money(order?.priceCents ?? priceCents)} back${fee > 0 ? `; the ${money(fee)} booking fee isn't refunded` : ""}. If the night is cancelled, you get everything back.`;
 
   const sheet = open && typeof document !== "undefined"
     ? createPortal(
