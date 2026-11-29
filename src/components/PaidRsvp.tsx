@@ -37,6 +37,9 @@ type Order = {
   priceCents?: number;
   feeCents?: number;
   totalCents?: number;
+  /** The plan's own refund deadline (a Club Neighbor outing: when ticket
+   *  sales close) in place of the 48-hour rule. */
+  refundUntil?: string | null;
 };
 
 /** What the checkout shows about the night, beside the payment. */
@@ -244,7 +247,12 @@ export default function PaidRsvp({
     </div>
   );
   const fee = order?.feeCents ?? feeCents;
-  const policy = `Cancel 48 hours or more before for your ${money(order?.priceCents ?? priceCents)} back${fee > 0 ? `; the ${money(fee)} booking fee isn't refunded` : ""}. If the night is cancelled, you get everything back.`;
+  // An outing's seats are bought when sales close, which can come before the
+  // posted time if the event sells out: the time is the latest, not a promise.
+  const cancelBy = order?.refundUntil
+    ? `before ticket sales close (${new Date(order.refundUntil).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} at the latest)`
+    : "48 hours or more before";
+  const policy = `Cancel ${cancelBy} for your ${money(order?.priceCents ?? priceCents)} back${fee > 0 ? `; the ${money(fee)} booking fee isn't refunded` : ""}. If the night is cancelled, you get everything back.`;
 
   const sheet = open && typeof document !== "undefined"
     ? createPortal(
