@@ -2247,7 +2247,15 @@ function CrewNameRow({ name, busy, onSave }: { name: string; busy: string | null
   );
 }
 
-type MoveOption = { date: string; time: string; free: number | null; known: number | null; clash: boolean; weather: { temp: string | null; text: string | null; icon: string | null; rain: number | null } | null };
+/** Another crew's plan around then: who (you, or a first name), which crew, what time. Older servers sent `true`. */
+type MoveClash = { you: boolean; who: string | null; crew: string | null; time: string | null };
+function clashLine(c: MoveClash | boolean): string {
+  if (c === true) return "Someone here has another crew\u2019s plan around then";
+  if (!c) return "";
+  const what = `${c.crew || "another crew"}${c.time ? ` at ${timeLabel(c.time)}` : ""}`;
+  return c.you ? `You have ${what}` : `${c.who || "Someone here"} has ${what}`;
+}
+type MoveOption = { date: string; time: string; free: number | null; known: number | null; clash: MoveClash | boolean | null; weather: { temp: string | null; text: string | null; icon: string | null; rain: number | null } | null };
 
 /**
  * A set night's "Change the date" (host or organizer): the best dates in the
@@ -2296,7 +2304,7 @@ function ChangeDate({ cycle: c, auth, busy, onAct }: { cycle: CycleView; auth: C
                 <span className="text-xs text-fm-muted">
                   {[o.known ? `${o.free} of ${o.known} free` : "No calendars to check", o.weather ? [o.weather.temp ? `${String(o.weather.temp).replace(/[^\d-]/g, "")}°` : null, o.weather.rain != null && o.weather.rain >= 40 ? `${o.weather.rain}% rain` : o.weather.text].filter(Boolean).join(" · ") : null].filter(Boolean).join(" · ")}
                 </span>
-                {o.clash && <span className="text-xs text-fm-danger">Someone here has another crew&rsquo;s night that day</span>}
+                {o.clash && <span className="text-xs text-fm-danger">{clashLine(o.clash)}</span>}
               </button>
             </li>
           ))}
