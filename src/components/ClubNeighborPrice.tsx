@@ -108,6 +108,10 @@ type OutingInfo = {
   bookingFeeCents?: number | null;
   salesCloseAt?: string | null;
   salesClosedWhy?: "closed" | "sold_out" | null;
+  // Leaf's tickets are for members only (free); everyone else pays the organizer.
+  membersOnly?: boolean;
+  /** The viewer already holds their free member ticket. */
+  hasTicket?: boolean;
 };
 type OutingAnswer = { outing?: OutingInfo | null; isMember?: boolean; member?: boolean; poolSpent?: boolean };
 type OutingState = { outing: OutingInfo; isMember: boolean; covered: boolean; poolSpent: boolean };
@@ -168,6 +172,25 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
     }
   }
 
+  // A member's free ticket to an outing whose other guests pay the organizer.
+  // Covered by the month's budget, so there is no card and no checkout page.
+  async function getFreeTicket() {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = (await Parse.Cloud.run("createPlanTicketOrder", { planId })) as { state?: string; covered?: boolean };
+      if (r.state === "sold_out") setNote("Every seat is taken.");
+      else if (r.state !== "attending") setNote("That didn't go through. Try again.");
+      await load();
+      if (r.state === "attending") onClaimed?.();
+    } catch (e) {
+      setNote(e instanceof Error && e.message ? e.message : "That didn't go through. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const link = outing.url ? (
     <a href={outing.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium underline underline-offset-4 sm:min-h-0" style={{ color: GREEN }}>
       {outing.isFree ? `Details on ${outing.sourceLabel}` : `Tickets on ${outing.sourceLabel}`} <ArrowUpRight className="h-4 w-4" aria-hidden />
@@ -175,7 +198,54 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
   ) : null;
 
   let body: React.ReactNode;
-  if (outing.soldViaLeaf) {
+  if (outing.soldViaLeaf && outing.membersOnly) {
+    // Everyone else pays the organizer; a member checks out here for nothing.
+    const cost = dollars(outing.leafPriceCents || 0);
+    const closes = outing.salesCloseAt
+      ? new Date(outing.salesCloseAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : null;
+    if (outing.hasTicket) {
+      body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">You have a ticket.</span> Leaf buys your seat, and your host will get it to you before the night.</p>;
+    } else if (outing.salesClosedWhy) {
+      body = (
+        <p className="m-0 text-sm text-zinc-600">
+          <span className="font-semibold text-zinc-900">{outing.salesClosedWhy === "sold_out" ? "This event has sold out." : "Members\u2019 free tickets have closed."}</span>{" "}
+          {outing.salesClosedWhy === "sold_out" ? "" : `Tickets are ${cost} each from the organizer.`}
+        </p>
+      );
+    } else if (covered) {
+      body = (
+        <>
+          <p className="m-0 text-sm text-zinc-600">
+            <span className="font-semibold text-zinc-900">Free with Club Neighbor.</span>{" "}
+            <s>{cost}</s> · Get your ticket here and Leaf buys your seat{closes ? <> when member tickets close on {closes}</> : null}.
+          </p>
+          <button
+            type="button"
+            onClick={getFreeTicket}
+            disabled={busy}
+            className="h-11 w-full rounded-full px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 sm:w-auto"
+            style={{ backgroundColor: GREEN }}
+          >
+            {busy ? "One moment…" : "Get my free ticket"}
+          </button>
+        </>
+      );
+    } else {
+      body = (
+        <>
+          <p className="m-0 text-sm text-zinc-600">
+            {isMember && <><span className="font-semibold text-zinc-900">Not covered by Club Neighbor this month.</span>{" "}</>}
+            Tickets are {cost} each from the organizer.
+            {!isMember && <> Free for Club Neighbor members, who get theirs here.</>}
+          </p>
+          {!signedIn && (
+            <p className="m-0 text-sm text-zinc-600">A member? <a href="/me" className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>, then come back for your free ticket.</p>
+          )}
+        </>
+      );
+    }
+  } else if (outing.soldViaLeaf) {
     // Sold through Leaf: the ticket button on the page does the buying, so
     // this only says what it costs this person and when sales stop.
     const cost = dollars(outing.leafPriceCents || 0);
@@ -244,7 +314,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       </p>
       {body}
       {note && <p role="status" className="m-0 text-sm text-zinc-700">{note}</p>}
-      {!outing.claimed && !hideLink && !outing.soldViaLeaf && link}
+      {!outing.claimed && !outing.hasTicket && !hideLink && (!outing.soldViaLeaf || outing.membersOnly) && link}
     </div>
   );
 }
