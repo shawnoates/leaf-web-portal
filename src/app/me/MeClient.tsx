@@ -61,8 +61,21 @@ import { awardDetail, type PointsSummary } from "@/lib/points";
 // ---- Types (mirror the getMeDashboard payload) -----------------------------
 type HostState = "waiting_on_host" | "human_host" | "leaf_arranging" | "leaf_hosted";
 type RsvpState = "going" | "not_going" | "no_response" | "pending" | "waitlisted";
+/** `mine`: the viewer's ticket after the change, when leaving cancelled one. */
+type OnRsvp = (id: string, s: RsvpState, mine?: MyTicket) => void;
 
 interface Weather { temp: string; icon: string; text: string }
+/** The viewer's own ticket to a plan. `refundCents` is what cancelling gives
+ *  back now (paid) or gave back (cancelled); the server works it out. */
+interface MyTicket {
+  status: "paid" | "cancelled";
+  priceCents: number;
+  feeCents: number;
+  refundCents: number;
+  /** Leaf covered it (Club Neighbor): nothing was charged. */
+  covered: boolean;
+}
+
 interface PlanMessage {
   id: string | null;
   authorName: string;
@@ -130,6 +143,14 @@ interface Plan {
   attendeeCount: number;
   requireApproval?: boolean;
   capacity?: number | null;
+  /** A ticketed night: going means buying a ticket on /p/<id>, and leaving
+   *  one refunds by the server's rule. Null or absent on a free plan. */
+  ticket?: {
+    onSale: boolean;
+    priceCents: number;
+    feeCents: number;
+    mine: MyTicket | null;
+  } | null;
   /** The host collects this much per spot, peer to peer (Venmo, Cash App,
    *  PayPal, Zelle). The seat's own payment state comes from getP2pPayment. */
   p2pAmountCents?: number | null;
@@ -559,6 +580,39 @@ function statusFor(plan: Plan): { cls: string; text: string } | null {
 function planIsFull(plan: Plan) {
   return plan.capacity != null && plan.attendeeCount >= plan.capacity;
 }
+function ticketMoney(cents: number) {
+  const d = cents / 100;
+  return `$${Number.isInteger(d) ? d : d.toFixed(2)}`;
+}
+/** A night that sells tickets, and the viewer isn't in: the way in is the
+ *  ticket page, since the server turns down a plain RSVP. A full night keeps
+ *  its waitlist button. */
+function needsTicket(plan: Plan) {
+  return plan.ticket?.onSale === true && !planIsFull(plan)
+    && (plan.rsvpState === "not_going" || plan.rsvpState === "no_response");
+}
+/** Asked before "Can't make it" gives up a ticket: what comes back. */
+function ticketCancelAsk(plan: Plan): string | null {
+  const t = plan.ticket?.mine;
+  if (plan.rsvpState !== "going" || !t || t.status !== "paid") return null;
+  if (t.covered) return "Give up your ticket?";
+  if (t.refundCents <= 0) return "Cancel your ticket? It's too late for a refund.";
+  const kept = t.priceCents + t.feeCents - t.refundCents;
+  return `Cancel your ticket? ${ticketMoney(t.refundCents)} goes back to your card${kept > 0 ? `, and the ${ticketMoney(kept)} booking fee isn't refunded` : ""}.`;
+}
+/** Shown once they've left a ticketed night: that it worked, and the money. */
+function ticketCancelledLine(plan: Plan): string | null {
+  const t = plan.ticket?.mine;
+  if (plan.rsvpState !== "not_going" || !t || t.status !== "cancelled") return null;
+  if (t.covered) return "Your ticket is cancelled.";
+  if (t.refundCents <= 0) return "Your ticket is cancelled. It was too late for a refund.";
+  return `Your ticket is cancelled. ${ticketMoney(t.refundCents)} is on its way back to your card, usually within 5 to 10 business days.`;
+}
+/** What setMyRsvp says a cancelled ticket gave back, as the ticket to show. */
+function cancelledTicket(res: unknown): MyTicket | undefined {
+  const r = (res as { ticketRefund?: Omit<MyTicket, "status"> } | null)?.ticketRefund;
+  return r ? { ...r, status: "cancelled" } : undefined;
+}
 /** Hosting marker belongs to the actual host — who is now always a person. */
 function viewerHosts(plan: Plan) {
   return plan.viewerIsHost;
@@ -700,9 +754,15 @@ export default function MeClient() {
     });
   }, []);
 
-  const onRsvp = useCallback((planId: string, next: RsvpState) => {
+  const onRsvp = useCallback<OnRsvp>((planId, next, mine) => {
     // "going" on a plan already going is the "I'm still coming" confirm.
-    patchPlan(planId, (p) => ({ ...p, rsvpState: next, reconfirmNeeded: next === "going" && p.rsvpState === "going" ? false : p.reconfirmNeeded }));
+    patchPlan(planId, (p) => ({
+      ...p,
+      rsvpState: next,
+      reconfirmNeeded: next === "going" && p.rsvpState === "going" ? false : p.reconfirmNeeded,
+      // Leaving a ticketed night: the ticket as the server left it.
+      ticket: mine && p.ticket ? { ...p.ticket, mine } : p.ticket,
+    }));
   }, [patchPlan]);
 
   let body: React.ReactNode = null;
@@ -846,7 +906,7 @@ function DashboardView({
   data, onRsvp, onRefresh,
 }: {
   data: Dashboard;
-  onRsvp: (id: string, s: RsvpState) => void;
+  onRsvp: OnRsvp;
   onRefresh: () => Promise<void>;
 }) {
   const hero = data.nextPlan;
@@ -1460,7 +1520,7 @@ function Hero({
   plan, onRsvp, onOpen,
 }: {
   plan: Plan;
-  onRsvp: (id: string, s: RsvpState) => void;
+  onRsvp: OnRsvp;
   onOpen: () => void;
 }) {
   const context = [plan.calendarName, plan.venueName].filter(Boolean).join(" · ");
@@ -1956,7 +2016,7 @@ function HostInviteCard({
 }
 
 // ---- Hero action bar -------------------------------------------------------
-function HeroActions({ plan, onRsvp }: { plan: Plan; onRsvp: (id: string, s: RsvpState) => void }) {
+function HeroActions({ plan, onRsvp }: { plan: Plan; onRsvp: OnRsvp }) {
   const [busy, setBusy] = useState(false);
   const going = plan.rsvpState === "going";
   const pending = plan.rsvpState === "pending";
@@ -1979,7 +2039,8 @@ function HeroActions({ plan, onRsvp }: { plan: Plan; onRsvp: (id: string, s: Rsv
     onRsvp(plan.id, target);
     try {
       const res = await Parse.Cloud.run("setMyRsvp", { eventGroupId: plan.id, rsvpState: next, viaCalendarId: plan.promotedFrom?.viaCalendarId || undefined, inviteCode: inviteCodeFor(plan.id) });
-      if (res?.rsvpState && res.rsvpState !== target) onRsvp(plan.id, res.rsvpState as RsvpState);
+      const mine = cancelledTicket(res);
+      if (mine || (res?.rsvpState && res.rsvpState !== target)) onRsvp(plan.id, (res?.rsvpState as RsvpState) || target, mine);
     } catch {
       onRsvp(plan.id, prev);
     } finally {
@@ -2033,14 +2094,18 @@ function HeroActions({ plan, onRsvp }: { plan: Plan; onRsvp: (id: string, s: Rsv
 
   return (
     <div className="hero-actions">
-      <button
-        className="btn primary"
-        disabled={busy || hosting || pending || waitlisted}
-        aria-pressed={going || pending || waitlisted}
-        onClick={() => set("going")}
-      >
-        {primaryLabel}
-      </button>
+      {needsTicket(plan) ? (
+        <TicketLink plan={plan} className="btn primary" />
+      ) : (
+        <button
+          className="btn primary"
+          disabled={busy || hosting || pending || waitlisted}
+          aria-pressed={going || pending || waitlisted}
+          onClick={() => set("going")}
+        >
+          {primaryLabel}
+        </button>
+      )}
       {going && !hosting && plan.reconfirmNeeded === true && (
         <button className="btn primary" disabled={busy} onClick={reconfirm}>
           I&apos;m still coming
@@ -2062,12 +2127,64 @@ function HeroActions({ plan, onRsvp }: { plan: Plan; onRsvp: (id: string, s: Rsv
       )}
       {claimNote && <span className="claim-note" role="status">{claimNote}</span>}
       {!hosting && plan.rsvpState !== "not_going" && (
-        <button className="btn text" disabled={busy} onClick={() => set("not_going")}>
+        <LeaveButton plan={plan} className="btn text" busy={busy} onLeave={() => set("not_going")}>
           {pending ? "Withdraw request" : waitlisted ? "Leave waitlist" : "Can't make it"}
-        </button>
+        </LeaveButton>
       )}
+      <TicketCancelledNote plan={plan} />
     </div>
   );
+}
+
+/** "Get a ticket · $20": the going button on a night that sells tickets. */
+function TicketLink({ plan, className }: { plan: Plan; className: string }) {
+  return (
+    <Link className={className} href={`/p/${plan.id}`}>
+      Get a ticket{plan.ticket?.priceCents ? ` · ${ticketMoney(plan.ticket.priceCents)}` : ""}
+    </Link>
+  );
+}
+
+/**
+ * "Can't make it". Giving up a ticket asks first, in place, and says what
+ * comes back; anything else leaves on the first tap.
+ */
+function LeaveButton({
+  plan, className, busy, pressed, onLeave, children,
+}: {
+  plan: Plan;
+  className: string;
+  busy: boolean;
+  pressed?: boolean;
+  onLeave: () => void;
+  children: React.ReactNode;
+}) {
+  const [asking, setAsking] = useState(false);
+  const ask = ticketCancelAsk(plan);
+  if (asking && ask) {
+    return (
+      <>
+        <span className="claim-note" role="alert">{ask}</span>
+        <button className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>
+          Keep my ticket
+        </button>
+        <button className="btn primary" disabled={busy} onClick={() => { setAsking(false); onLeave(); }}>
+          Cancel ticket
+        </button>
+      </>
+    );
+  }
+  return (
+    <button className={className} aria-pressed={pressed} disabled={busy} onClick={() => (ask ? setAsking(true) : onLeave())}>
+      {children}
+    </button>
+  );
+}
+
+/** After leaving a ticketed night: that it went through, and the refund. */
+function TicketCancelledNote({ plan }: { plan: Plan }) {
+  const line = ticketCancelledLine(plan);
+  return line ? <span className="claim-note" role="status">{line}</span> : null;
 }
 
 // ---- "Your plans" row ------------------------------------------------------
@@ -2179,7 +2296,7 @@ function PlanRow({
   plan: Plan;
   index: number;
   last: boolean;
-  onRsvp: (id: string, s: RsvpState) => void;
+  onRsvp: OnRsvp;
   onOpen: () => void;
 }) {
   const hosting = viewerHosts(plan);
@@ -2271,7 +2388,7 @@ function PlanRow({
 // One tap RSVPs going (optimistic); requireApproval plans queue a request
 // ("pending") and full plans join the waitlist ("waitlisted"). Full controls
 // live in the plan modal.
-function AttendCta({ plan, onRsvp }: { plan: Plan; onRsvp: (id: string, s: RsvpState) => void }) {
+function AttendCta({ plan, onRsvp }: { plan: Plan; onRsvp: OnRsvp }) {
   const [busy, setBusy] = useState(false);
   const full = planIsFull(plan);
   async function go() {
@@ -2291,6 +2408,7 @@ function AttendCta({ plan, onRsvp }: { plan: Plan; onRsvp: (id: string, s: RsvpS
       setBusy(false);
     }
   }
+  if (needsTicket(plan)) return <TicketLink plan={plan} className="row-btn primary" />;
   return (
     <button className="row-btn primary" disabled={busy} onClick={go}>
       {busy ? "…" : full ? "Join waitlist" : plan.requireApproval ? "Request to Join" : "Count me in"}
@@ -3146,7 +3264,7 @@ function AttendButtons({
   plan, onRsvp,
 }: {
   plan: Plan;
-  onRsvp: (id: string, s: RsvpState) => void;
+  onRsvp: OnRsvp;
 }) {
   const [busy, setBusy] = useState(false);
   const going = plan.rsvpState === "going";
@@ -3165,7 +3283,8 @@ function AttendButtons({
     onRsvp(plan.id, target);
     try {
       const res = await Parse.Cloud.run("setMyRsvp", { eventGroupId: plan.id, rsvpState: next, viaCalendarId: plan.promotedFrom?.viaCalendarId || undefined, inviteCode: inviteCodeFor(plan.id) });
-      if (res?.rsvpState && res.rsvpState !== target) onRsvp(plan.id, res.rsvpState as RsvpState);
+      const mine = cancelledTicket(res);
+      if (mine || (res?.rsvpState && res.rsvpState !== target)) onRsvp(plan.id, (res?.rsvpState as RsvpState) || target, mine);
     } catch {
       onRsvp(plan.id, prev);
     } finally {
@@ -3203,33 +3322,33 @@ function AttendButtons({
 
   return (
     <>
-      <button
-        className="btn primary"
-        aria-pressed={going || pending || waitlisted}
-        disabled={busy || pending || waitlisted}
-        onClick={() => set("going")}
-      >
-        {going ? "Going ✓"
-          : pending ? "Requested ✓"
-          : waitlisted ? "On waitlist ✓"
-          : full ? "Join waitlist"
-          : plan.requireApproval ? "Request to attend"
-          : "Count me in"}
-      </button>
+      {needsTicket(plan) ? (
+        <TicketLink plan={plan} className="btn primary" />
+      ) : (
+        <button
+          className="btn primary"
+          aria-pressed={going || pending || waitlisted}
+          disabled={busy || pending || waitlisted}
+          onClick={() => set("going")}
+        >
+          {going ? "Going ✓"
+            : pending ? "Requested ✓"
+            : waitlisted ? "On waitlist ✓"
+            : full ? "Join waitlist"
+            : plan.requireApproval ? "Request to attend"
+            : "Count me in"}
+        </button>
+      )}
       {canClaim && (
         <button className="btn primary" disabled={busy} onClick={claim}>
           Claim my spot
         </button>
       )}
       {claimNote && <span className="claim-note" role="status">{claimNote}</span>}
-      <button
-        className="btn ghost"
-        aria-pressed={plan.rsvpState === "not_going"}
-        disabled={busy}
-        onClick={() => set("not_going")}
-      >
+      <LeaveButton plan={plan} className="btn ghost" busy={busy} pressed={plan.rsvpState === "not_going"} onLeave={() => set("not_going")}>
         {pending ? "Withdraw request" : waitlisted ? "Leave waitlist" : <>Can&rsquo;t make it</>}
-      </button>
+      </LeaveButton>
+      <TicketCancelledNote plan={plan} />
     </>
   );
 }
@@ -3240,7 +3359,7 @@ function StillComingCard({
   plan, onRsvp,
 }: {
   plan: Plan;
-  onRsvp: (id: string, s: RsvpState) => void;
+  onRsvp: OnRsvp;
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -3304,7 +3423,7 @@ function PlanModal({
 }: {
   plan: Plan;
   onClose: () => void;
-  onRsvp: (id: string, s: RsvpState) => void;
+  onRsvp: OnRsvp;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
