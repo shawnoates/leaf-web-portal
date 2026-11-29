@@ -154,6 +154,8 @@ interface Plan {
   onlyOnLeaf?: OnlyOnLeafInfo;
   /** An outside event Leaf found for Club Neighbor members. */
   clubOuting?: boolean;
+  /** What a member's free seat at that outing costs Leaf; 0 for a free event sold on Leaf. Null on older ones. */
+  clubOutingSeatCostCents?: number | null;
   /** An Unsplash photo's photographer, shown on the photo (their API terms). */
   imageCredit?: { name: string; url: string } | null;
   /** Who the "Your host" card names: a business host's contact (first name), else hostName. */
@@ -3764,6 +3766,7 @@ export default function OrgCalendarClient() {
         promotedFrom: (p.promotedFrom as Plan["promotedFrom"]) ?? null,
         onlyOnLeaf: (p.onlyOnLeaf as OnlyOnLeafInfo) ?? null,
         clubOuting: p.clubOuting === true,
+        clubOutingSeatCostCents: typeof p.clubOutingSeatCostCents === "number" ? p.clubOutingSeatCostCents : null,
         imageCredit: (p.imageCredit as Plan["imageCredit"]) ?? null,
         addons: Array.isArray(p.addons)
           ? (p.addons as Record<string, unknown>[]).map((a) => ({
@@ -4961,8 +4964,9 @@ export default function OrgCalendarClient() {
     const c = org?.clubNeighbor;
     if (!c?.member || !clubPriceFor(plan)) return false;
     if (c.budgetLeftCents == null) return true;
-    // A merchant is paid the price less Leaf's fee; an outing's seat is bought at full price.
-    const cost = plan.clubOuting ? (plan.ticketPriceCents ?? 0) : Math.max(0, (plan.ticketPriceCents ?? 0) - c.ticketFeeCents);
+    // A merchant is paid the price less Leaf's fee; an outing's seat costs what the
+    // event charges (nothing for a free one), or the ticket price where that isn't known.
+    const cost = plan.clubOuting ? (plan.clubOutingSeatCostCents ?? plan.ticketPriceCents ?? 0) : Math.max(0, (plan.ticketPriceCents ?? 0) - c.ticketFeeCents);
     return cost <= c.budgetLeftCents;
   };
   const clubPoolSpentFor = (plan: Plan): boolean => !!org?.clubNeighbor?.member && !!clubPriceFor(plan) && !clubFreeFor(plan);

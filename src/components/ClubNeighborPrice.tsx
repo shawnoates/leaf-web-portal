@@ -194,7 +194,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
             {covered ? "Free with Club Neighbor." : poolSpent ? "Not covered by Club Neighbor this month." : `${cost} a ticket${fee}.`}
           </span>{" "}
           {poolSpent && <>This one is {cost}{fee}. </>}
-          Get your ticket here and Leaf buys the group&rsquo;s seats together{closes ? <> when sales close on {closes}</> : null}.
+          Get your ticket here and Leaf {outing.isFree ? "books" : "buys"} the group&rsquo;s seats together{closes ? <> when sales close on {closes}</> : null}.
           {!isMember && <> Free for Club Neighbor members.</>}
         </p>
       );
