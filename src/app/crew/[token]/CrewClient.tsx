@@ -1738,6 +1738,11 @@ function CycleCard({
           {hostRotation && c.hostId && (
             <p className="m-0 text-sm text-fm-ink-2">{c.isHost ? "You're hosting this one" : `${names[c.hostId] || "Someone"} is hosting`}</p>
           )}
+          {c.closedThen && (
+            <p className="m-0 text-sm text-fm-danger">
+              {`${c.venue?.name || "The place"} looks closed then, going by its hours.${c.isHost || isOwner ? " Change the date or the place below." : " The host can change the date or the place."}`}
+            </p>
+          )}
         </div>
       </div>
 

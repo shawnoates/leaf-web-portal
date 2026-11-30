@@ -59,6 +59,8 @@ export type EventMatch = {
 export type CycleState = "picking" | "polling" | "locked" | "booked" | "done" | "skipped" | "cancelled";
 
 export type CycleView = {
+  /** A set night at a time its place is closed (its opening hours). */
+  closedThen?: boolean;
   cycleId: string;
   state: CycleState;
   trigger: "rhythm" | "member_ask" | "member_proposal" | "opportunity" | "weather" | "event" | "birthday" | "free";
