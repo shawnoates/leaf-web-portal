@@ -205,7 +205,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       ? new Date(outing.salesCloseAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
       : null;
     if (outing.hasTicket) {
-      body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">You have a ticket.</span> Leaf buys your seat, and your host will get it to you before the night.</p>;
+      body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">You have a ticket.</span> Leaf buys your seat, and your host will get it to you before the day.</p>;
     } else if (outing.salesClosedWhy) {
       body = (
         <p className="m-0 text-sm text-zinc-600">
@@ -254,9 +254,9 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       ? new Date(outing.salesCloseAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
       : null;
     if (outing.salesClosedWhy === "sold_out") {
-      body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">This event has sold out,</span> so tickets here are closed. If you have one, your host will get it to you before the night.</p>;
+      body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">This event has sold out,</span> so tickets here are closed. If you have one, your host will get it to you before the day.</p>;
     } else if (outing.salesClosedWhy) {
-      body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">Ticket sales have closed.</span> If you have one, your host will get it to you before the night.</p>;
+      body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">Ticket sales have closed.</span> If you have one, your host will get it to you before the day.</p>;
     } else {
       body = (
         <p className="m-0 text-sm text-zinc-600">
@@ -272,7 +272,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
   } else if (outing.isFree) {
     body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">Free for everyone.</span> RSVP so the group knows you&rsquo;re coming.</p>;
   } else if (outing.claimed) {
-    body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">You have a seat.</span> Leaf bought your ticket, and your host will get it to you before the night.</p>;
+    body = <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">You have a seat.</span> Leaf bought your ticket, and your host will get it to you before the day.</p>;
   } else if (isMember && outing.seatsBought && outing.seatsLeft > 0) {
     body = (
       <>

@@ -6991,7 +6991,21 @@ export default function OrgCalendarClient() {
                 <p className="text-xl font-light leading-relaxed text-zinc-600 whitespace-pre-wrap">
                   {renderLinkedText(selectedEvent.description)}
                 </p>
-                {selectedEvent.clubOuting && <ClubNeighborOutingBox planId={selectedEvent.id} hideLink={!!selectedEvent.external?.ticketUrl} />}
+                {selectedEvent.clubOuting && (
+                  <ClubNeighborOutingBox
+                    planId={selectedEvent.id}
+                    hideLink={!!selectedEvent.external?.ticketUrl}
+                    // A seat or free ticket here RSVPs them on the server: say
+                    // so on this page too, and ask again as an attendee so the
+                    // venue and the count catch up.
+                    onClaimed={() => {
+                      const planId = selectedEvent.id;
+                      addRsvpCookie(planId);
+                      setRsvpedPlanIds((prev) => new Set([...prev, planId]));
+                      void fetchOrg(false, true, planId);
+                    }}
+                  />
+                )}
                 {/* An outside event: who's going together, and that tickets
                     are bought on the source, not here. */}
                 {selectedEvent.external && !selectedEvent.isPoll && (
