@@ -1953,6 +1953,9 @@ function CycleCard({
             <span className="text-sm text-fm-ink-2">{going.length ? `${going.join(", ")} going` : "Nobody's said IN yet"}</span>
           </div>
 
+          {/* A vote on a new date is the thing to answer first. */}
+          {settled && !started && c.redate && <RedateVote cycle={c} auth={auth} busy={busy} onAct={onAct} canDecide={Boolean(c.isHost || isOwner)} />}
+
           {!started && <div role="group" aria-label="Your RSVP" className="grid grid-cols-2 gap-1 rounded-full border border-fm-line-dim bg-fm-canvas p-1">
             {([["in", "I'm in", true],["out", c.myRsvp === "out" ? "You're out" : "Can't make it", false]] as const).map(([key, label, goingVal]) => {
               const on = c.myRsvp === key;
@@ -2045,7 +2048,6 @@ function CycleCard({
       {!started && ["locked", "booked"].includes(c.state) && !(c.isHost || isOwner) && c.venueLocationId && !c.venue?.custom && (
         <ChangePlace cycle={c} auth={auth} busy={busy} onAct={onAct} suggest />
       )}
-      {settled && !started && c.redate && <RedateVote cycle={c} auth={auth} busy={busy} onAct={onAct} canDecide={Boolean(c.isHost || isOwner)} />}
       {settled && !started && !c.redate && (c.isHost || isOwner) && <ChangeDate cycle={c} auth={auth} busy={busy} onAct={onAct} />}
     </Card>
   );
@@ -2382,7 +2384,8 @@ function RedateVote({ cycle: c, auth, busy, onAct, canDecide }: { cycle: CycleVi
         </p>
       </div>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {r.options.map((o, i) => {
+        {/* The new dates first; the date it's set for last. */}
+        {r.options.map((o, i) => ({ o, i })).sort((a, b) => Number(Boolean(a.o.current)) - Number(Boolean(b.o.current))).map(({ o, i }) => {
           const p = dayParts(o.date);
           const on = mine.has(i);
           const count = o.votes - (r.myVotes?.includes(i) ? 1 : 0) + (on ? 1 : 0);
