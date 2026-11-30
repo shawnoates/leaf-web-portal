@@ -68,6 +68,10 @@ type Inbound = { address: string; forwardCode: string | null; lastReceiptAt: str
 
 type Roster = {
   inbound?: Inbound | null;
+  /** Who guests are told to pay (and who confirms). `you`: the viewer. */
+  paidTo?: { firstName: string; you: boolean };
+  /** Someone other than the plan's host collects: the host it can go to. */
+  handToHost?: { firstName: string; handles: PayHandles | null } | null;
   p2pPayment: P2pConfig | null;
   /** Signed-in manager and not a locked split: may change or stop collecting. */
   canEdit?: boolean;
@@ -239,6 +243,26 @@ export default function PayHostClient({
     }
   };
 
+  // Collecting was set up by someone who isn't the plan's host: give it to the
+  // host, so guests see the host's name and the host confirms payments.
+  const handToHost = async () => {
+    const to = roster?.handToHost;
+    if (!to) return;
+    const where = to.handles ? ` Guests keep paying ${describeHandles(to.handles)}.` : "";
+    if (!window.confirm(`Make ${to.firstName} the one guests pay? Guests will see "Pay ${to.firstName}", and ${to.firstName} confirms each payment instead of you.${where} We'll let ${to.firstName} know.`)) return;
+    setBusyId("hand");
+    setError(null);
+    try {
+      await Parse.Cloud.run("handP2pCollectingToHost", { eventGroupId: planId });
+      setToast(`${to.firstName} is collecting now. We sent them the link to confirm payments.`);
+      void load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't hand it over.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const focus = useMemo(
     () => (confirmId && roster ? roster.guests.find((g) => g.eventNotificationId === confirmId) || null : null),
     [confirmId, roster],
@@ -393,6 +417,18 @@ export default function PayHostClient({
           </button>
         )}
 
+        {roster.handToHost && roster.paidTo && (
+          <div className="ph-hand">
+            <p>
+              Guests are told to pay <b>{roster.paidTo.you ? "you" : roster.paidTo.firstName}</b>
+              {roster.handToHost.handles ? ` at ${describeHandles(roster.handToHost.handles)}` : ""}, and {roster.paidTo.you ? "you confirm" : `${roster.paidTo.firstName} confirms`} each payment.
+            </p>
+            <button className="ph-btn ghost sm" disabled={busyId === "hand"} onClick={handToHost}>
+              {busyId === "hand" ? "Handing over…" : `Make it ${roster.handToHost.firstName}`}
+            </button>
+          </div>
+        )}
+
         {roster.inbound && <ReceiptForwarding inbound={roster.inbound} />}
 
         {sorted.length === 0 ? (
@@ -447,7 +483,7 @@ export default function PayHostClient({
         {error && <p className="ph-err">{error}</p>}
         {toast && <p className="ph-toast" role="status">{toast}</p>}
         <div className="ph-body">{body}</div>
-        <p className="ph-foot">Guests pay you directly. Leaf never touches the money — it just keeps track.</p>
+        <p className="ph-foot">Guests pay {roster?.paidTo && !roster.paidTo.you ? roster.paidTo.firstName : "you"} directly. Leaf never touches the money — it just keeps track.</p>
       </div>
     </main>
   );
@@ -737,6 +773,8 @@ const CSS = `
 .ph-seg button.on{border-color:#17150f;background:#faf9f7;box-shadow:inset 0 0 0 1px #17150f}
 .ph-lock{background:#fff;border:1px solid rgba(0,0,0,.09);border-radius:14px;padding:16px;display:grid;gap:10px}
 .ph-lock-h{font-size:15px;font-weight:600}
+.ph-hand{background:#fff7ed;color:#7c2d12;border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
+.ph-hand p{flex:1 1 220px}
 .ph-lock-ask{background:#fff7ed;border-radius:10px;padding:12px;display:grid;gap:8px;font-size:13px;color:#7c2d12}
 @media (max-width:420px){.ph-grid{grid-template-columns:1fr}.ph-seg{grid-template-columns:1fr}}
 `;
