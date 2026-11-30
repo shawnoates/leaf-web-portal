@@ -1938,7 +1938,7 @@ export default function PlansManager({
 
           {planTense === "upcoming" ? (
             upcomingPlans.length > 0 ? (
-              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
                 {/* A month waiting on its series host is not a plan yet — a
                     ghost card so the owner sees what's pending. Not clickable. */}
                 {calendarSeries
@@ -1946,7 +1946,7 @@ export default function PlansManager({
                   .map((s) => (
                     <div
                       key={`ghost-${s.id}`}
-                      className="border border-dashed border-zinc-300 rounded-lg shrink-0 w-52 bg-zinc-50/60"
+                      className="border border-dashed border-zinc-300 rounded-lg min-w-0 bg-zinc-50/60"
                       aria-label={`${s.title}: waiting on ${s.host?.firstName || "the host"} to confirm ${s.proposal!.whenLabel}`}
                     >
                       <div className="w-full h-28 flex items-center justify-center">
@@ -1964,7 +1964,7 @@ export default function PlansManager({
                   <div
                     key={plan.objectId}
                     onClick={() => setSelectedPlan(plan)}
-                    className="group relative border rounded-lg overflow-hidden hover:border-zinc-200 transition-colors shrink-0 w-52 cursor-pointer border-zinc-100"
+                    className="group relative border rounded-lg overflow-hidden hover:border-zinc-200 transition-colors min-w-0 cursor-pointer border-zinc-100"
                   >
                     <div className="relative">
                       <PlanImage src={plan.image} alt={plan.title} className="w-full h-28" />
