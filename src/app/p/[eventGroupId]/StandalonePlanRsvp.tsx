@@ -133,10 +133,10 @@ export default function StandalonePlanRsvp({
   const [open, setOpen] = useState(autoOpenRsvp);
   const paidTicket = (ticketPriceCents ?? 0) > 0;
   const ticketTotal = (ticketPriceCents ?? 0) + (bookingFeeCents ?? 0);
-  // A Club Neighbor member on a night their membership covers pays nothing.
+  // A Club Neighbor member on a night their membership covers pays only the booking fee.
   const clubFree = useClubNeighborFree(eventGroupId, paidTicket);
   const ticketLabel = clubFree
-    ? "Get my spot · Free with Club Neighbor"
+    ? ((bookingFeeCents ?? 0) > 0 ? `Get my spot · $${((bookingFeeCents ?? 0) / 100).toFixed(2)} booking fee` : "Get my spot · Free with Club Neighbor")
     : `Get a ticket · $${ticketTotal % 100 ? (ticketTotal / 100).toFixed(2) : ticketTotal / 100}`;
 
   // Strip the rsvp=1 query the bouncer added so a refresh / share doesn't

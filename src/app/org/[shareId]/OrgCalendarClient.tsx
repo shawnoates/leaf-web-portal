@@ -1247,7 +1247,8 @@ function RsvpModal({
 
             {paidTicket && clubFree && (
               <p className="text-sm text-zinc-700">
-                <span className="font-semibold text-zinc-900">Free with Club Neighbor.</span> Your membership covers this ticket.
+                <span className="font-semibold text-zinc-900">Your ticket is free with Club Neighbor.</span>{" "}
+                {(plan.bookingFeeCents ?? 0) > 0 ? `You pay only the $${((plan.bookingFeeCents ?? 0) / 100).toFixed(2)} booking fee.` : "Your membership covers it."}
               </p>
             )}
             {paidTicket && !clubFree && (
@@ -4969,6 +4970,14 @@ export default function OrgCalendarClient() {
     const cost = plan.clubOuting ? (plan.clubOutingSeatCostCents ?? plan.ticketPriceCents ?? 0) : Math.max(0, (plan.ticketPriceCents ?? 0) - c.ticketFeeCents);
     return cost <= c.budgetLeftCents;
   };
+  // The ticket's price alone (what membership saves) and the booking fee a
+  // member still pays, for the Club Neighbor lines.
+  const clubMemberPrice = (plan: Plan): { ticket: string | null; fee: string | null } => {
+    const usd = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+    const price = plan.ticketPriceCents ?? 0;
+    const fee = Math.max(plan.bookingFeeCents ?? 0, 0);
+    return { ticket: price > 0 ? usd(price) : null, fee: fee > 0 ? usd(fee) : null };
+  };
   const clubPoolSpentFor = (plan: Plan): boolean => !!org?.clubNeighbor?.member && !!clubPriceFor(plan) && !clubFreeFor(plan);
   // Join tapped while signed out: the follow sheet verifies their phone and
   // signs them in, then the popup comes back so Join goes through.
@@ -5969,6 +5978,7 @@ export default function OrgCalendarClient() {
                         {clubPriceFor(plan) ? (
                           <ClubNeighborCardPrice
                             total={clubPriceFor(plan)!}
+                            {...clubMemberPrice(plan)}
                             member={clubFreeFor(plan)}
                             poolSpent={clubPoolSpentFor(plan)}
                             onJoin={() => setDealsPopup(true)}
@@ -7214,6 +7224,7 @@ export default function OrgCalendarClient() {
                   && planLifecycle(selectedEvent.dateISO, selectedEvent.endDateISO) === "upcoming" && (
                   <ClubNeighborModalSaveLine
                     total={clubPriceFor(selectedEvent)!}
+                    {...clubMemberPrice(selectedEvent)}
                     member={clubFreeFor(selectedEvent)}
                     poolSpent={clubPoolSpentFor(selectedEvent)}
                     onJoin={() => setDealsPopup(true)}
@@ -7438,7 +7449,7 @@ export default function OrgCalendarClient() {
                         className="flex-1 text-white py-3 text-xs uppercase tracking-wider font-bold transition-opacity hover:opacity-90"
                         style={{ backgroundColor: org.brandColor || "#18181b" }}
                       >
-                        {planIsFull(selectedEvent) ? "Join Waitlist" : selectedEvent.requireApproval ? "Request to Attend" : clubFreeFor(selectedEvent) ? "RSVP \u00b7 Free" : ticketPriceTotal(selectedEvent) ? `${selectedEvent.drop ? dropCta(selectedEvent.drop.cta) : "RSVP"} \u00b7 ${ticketPriceTotal(selectedEvent)}` : "I\u0027m Attending"}
+                        {planIsFull(selectedEvent) ? "Join Waitlist" : selectedEvent.requireApproval ? "Request to Attend" : clubFreeFor(selectedEvent) ? ((selectedEvent.bookingFeeCents ?? 0) > 0 ? `RSVP \u00b7 ${clubMemberPrice(selectedEvent).fee} booking fee` : "RSVP \u00b7 Free") : ticketPriceTotal(selectedEvent) ? `${selectedEvent.drop ? dropCta(selectedEvent.drop.cta) : "RSVP"} \u00b7 ${ticketPriceTotal(selectedEvent)}` : "I\u0027m Attending"}
                       </button>
                       )
                     )}

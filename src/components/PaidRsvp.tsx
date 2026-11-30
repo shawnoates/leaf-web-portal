@@ -29,7 +29,8 @@ function money(cents: number): string {
 
 type Order = {
   state: "checkout" | "attending" | "sold_out";
-  /** Club Neighbor covered this ticket: they're in, and nothing was charged. */
+  /** Club Neighbor covers this ticket's price: the member pays only the
+   *  booking fee (state "checkout"). On "attending" nothing was charged. */
   covered?: boolean;
   ticketId?: string;
   clientSecret?: string;
@@ -66,8 +67,9 @@ export default function PaidRsvp({
   feeCents: number;
   summary?: TicketSummary;
   brandColor?: string;
-  /** A Club Neighbor member on a night their membership covers: the button
-   *  says so. The server decides whether it really is free. */
+  /** A Club Neighbor member on a night their membership covers: the ticket is
+   *  free and they pay only the booking fee. The server decides whether it
+   *  really is covered. */
   free?: boolean;
   /** totalCents: what they paid (0 when they already had a ticket). */
   onPaid: (alreadyAttending: boolean, totalCents: number) => void;
@@ -99,7 +101,9 @@ export default function PaidRsvp({
   }, [onPaid]);
 
   const accent = brandColor || "#18181b";
-  const total = order?.totalCents ?? priceCents + feeCents;
+  // Covered by Club Neighbor: the ticket's price is on Leaf, the fee is theirs.
+  const covered = order ? order.covered === true : free === true;
+  const total = order?.totalCents ?? (covered ? feeCents : priceCents + feeCents);
 
   const start = async () => {
     setBusy(true);
@@ -234,7 +238,9 @@ export default function PaidRsvp({
     <div className="border-t border-[#e7e1d6] pt-3 text-[14px]">
       <div className="flex justify-between py-1 text-zinc-600">
         <span>1 ticket</span>
-        <span>{money(order?.priceCents ?? priceCents)}</span>
+        {covered
+          ? <span><s className="text-zinc-400">{money(order?.priceCents ?? priceCents)}</s> Free with Club Neighbor</span>
+          : <span>{money(order?.priceCents ?? priceCents)}</span>}
       </div>
       <div className="flex justify-between py-1 text-zinc-600">
         <span>Booking fee</span>
@@ -252,7 +258,9 @@ export default function PaidRsvp({
   const cancelBy = order?.refundUntil
     ? `before ticket sales close (${new Date(order.refundUntil).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} at the latest)`
     : "48 hours or more before";
-  const policy = `Cancel ${cancelBy} for your ${money(order?.priceCents ?? priceCents)} back${fee > 0 ? `; the ${money(fee)} booking fee isn't refunded` : ""}. If the night is cancelled, you get everything back.`;
+  const policy = covered
+    ? `You can cancel ${cancelBy}${fee > 0 ? `; the ${money(fee)} booking fee isn't refunded` : ""}. If the night is cancelled, you get it back.`
+    : `Cancel ${cancelBy} for your ${money(order?.priceCents ?? priceCents)} back${fee > 0 ? `; the ${money(fee)} booking fee isn't refunded` : ""}. If the night is cancelled, you get everything back.`;
 
   const sheet = open && typeof document !== "undefined"
     ? createPortal(
@@ -276,7 +284,7 @@ export default function PaidRsvp({
 
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex items-center gap-3 border-b border-zinc-100 px-5 py-4 md:border-0 md:px-7 md:pt-6 md:pb-0">
-              <p className="text-[17px] font-semibold text-zinc-900">Pay for your ticket</p>
+              <p className="text-[17px] font-semibold text-zinc-900">{covered ? "Pay the booking fee" : "Pay for your ticket"}</p>
               <button type="button" onClick={() => !busy && setOpen(false)} className="ml-auto rounded-full p-1.5 text-zinc-400 hover:text-zinc-900" aria-label="Close checkout">
                 <X className="h-5 w-5" />
               </button>
@@ -320,7 +328,7 @@ export default function PaidRsvp({
                 />
               </label>
               <p className="mt-4 text-[12px] leading-snug text-zinc-500 md:hidden">
-                {money(order?.priceCents ?? priceCents)} ticket + {money(order?.feeCents ?? feeCents)} booking fee. {policy}
+                {covered ? "Your ticket is free with Club Neighbor" : `${money(order?.priceCents ?? priceCents)} ticket`} + {money(order?.feeCents ?? feeCents)} booking fee. {policy}
               </p>
             </div>
 
@@ -344,7 +352,7 @@ export default function PaidRsvp({
   return (
     <div className="space-y-3">
       <button type="button" onClick={order?.state === "checkout" ? () => setOpen(true) : start} disabled={busy || !name} className={btn} style={{ backgroundColor: accent }}>
-        {busy && !open ? <Loader2 className="h-4 w-4 animate-spin" /> : <>{free ? "Get my spot · Free" : `Get a ticket · ${money(priceCents + feeCents)}`} <ArrowRight className="h-4 w-4" /></>}
+        {busy && !open ? <Loader2 className="h-4 w-4 animate-spin" /> : <>{free ? (feeCents > 0 ? `Get my spot · ${money(feeCents)} booking fee` : "Get my spot · Free") : `Get a ticket · ${money(priceCents + feeCents)}`} <ArrowRight className="h-4 w-4" /></>}
       </button>
       {error && !open && <p className="text-xs text-red-600">{error}</p>}
       {sheet}

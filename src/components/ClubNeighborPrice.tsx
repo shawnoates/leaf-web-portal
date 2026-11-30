@@ -15,10 +15,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, Tag, Wallet } from "lucide-react";
 import Parse from "@/lib/parse-client";
+import PaidRsvp from "@/components/PaidRsvp";
 
 const GREEN = "#253a33";
 
-function SaveLine({ total, member, poolSpent, onJoin, className = "" }: { total: string; member: boolean; poolSpent?: boolean; onJoin: () => void; className?: string }) {
+// `total` is what everyone else pays (ticket plus booking fee). A member's
+// ticket is free but the booking fee is still theirs, so what membership saves
+// is `ticket` (the price alone) and what a member pays is `fee`.
+type MemberPrice = { ticket?: string | null; fee?: string | null };
+function SaveLine({ total, ticket, fee, member, poolSpent, onJoin, className = "" }: { total: string; member: boolean; poolSpent?: boolean; onJoin: () => void; className?: string } & MemberPrice) {
+  const saves = ticket || total;
   // A member the month's budget can't cover, whether it is used up or this
   // ticket simply costs more than what's left: the ticket is the normal
   // price, and the page says so instead of promising a free one.
@@ -32,13 +38,13 @@ function SaveLine({ total, member, poolSpent, onJoin, className = "" }: { total:
   if (member) {
     return (
       <p className={`m-0 text-sm leading-snug text-zinc-600 ${className}`}>
-        <span className="font-semibold text-zinc-900">You save {total} on this night.</span> Included with Club Neighbor.
+        <span className="font-semibold text-zinc-900">You save {saves} on this night.</span> Your ticket is included with Club Neighbor{fee ? <>; you pay only the {fee} booking fee</> : null}.
       </p>
     );
   }
   return (
     <p className={`m-0 text-sm leading-snug text-zinc-600 ${className}`}>
-      <span className="font-semibold text-zinc-900">Save {total} on this night</span> with Club Neighbor, $8.25 a month. 30-day money-back guarantee.{" "}
+      <span className="font-semibold text-zinc-900">Save {saves} on this night</span> with Club Neighbor, $8.25 a month{fee ? <>: members pay only the {fee} booking fee</> : null}. 30-day money-back guarantee.{" "}
       <button
         type="button"
         onClick={onJoin}
@@ -52,7 +58,7 @@ function SaveLine({ total, member, poolSpent, onJoin, className = "" }: { total:
 }
 
 /** The plan card: the price row, the Club Neighbor row under it, then the save line. */
-export function ClubNeighborCardPrice({ total, member, poolSpent, onJoin }: { total: string; member: boolean; poolSpent?: boolean; onJoin: () => void }) {
+export function ClubNeighborCardPrice({ total, ticket, fee, member, poolSpent, onJoin }: { total: string; member: boolean; poolSpent?: boolean; onJoin: () => void } & MemberPrice) {
   return (
     <div className="-mt-3 flex flex-col gap-2.5">
       <p className={`m-0 flex items-center gap-3 text-xs font-bold uppercase tracking-widest ${member ? "text-zinc-500" : "text-zinc-900"}`}>
@@ -65,7 +71,7 @@ export function ClubNeighborCardPrice({ total, member, poolSpent, onJoin }: { to
           Free with Club Neighbor
         </p>
       )}
-      <SaveLine total={total} member={member} poolSpent={poolSpent} onJoin={onJoin} className="mt-1.5 border-t border-zinc-200 pt-3.5" />
+      <SaveLine total={total} ticket={ticket} fee={fee} member={member} poolSpent={poolSpent} onJoin={onJoin} className="mt-1.5 border-t border-zinc-200 pt-3.5" />
     </div>
   );
 }
@@ -89,8 +95,8 @@ export function ClubNeighborModalPrice({ total, member, poolSpent }: { total: st
 }
 
 /** The detail popup's pinned footer: what they'd save, above the ticket button. */
-export function ClubNeighborModalSaveLine({ total, member, poolSpent, onJoin }: { total: string; member: boolean; poolSpent?: boolean; onJoin: () => void }) {
-  return <SaveLine total={total} member={member} poolSpent={poolSpent} onJoin={onJoin} className="mb-3.5" />;
+export function ClubNeighborModalSaveLine({ total, ticket, fee, member, poolSpent, onJoin }: { total: string; member: boolean; poolSpent?: boolean; onJoin: () => void } & MemberPrice) {
+  return <SaveLine total={total} ticket={ticket} fee={fee} member={member} poolSpent={poolSpent} onJoin={onJoin} className="mb-3.5" />;
 }
 
 type OutingInfo = {
@@ -112,13 +118,14 @@ type OutingInfo = {
   membersOnly?: boolean;
   /** 'visit': a museum or cinema, which sells its own tickets; there is no organizer. */
   kind?: "event" | "visit";
-  /** The viewer already holds their free member ticket. */
+  /** The viewer already holds their member ticket. */
   hasTicket?: boolean;
 };
-type OutingAnswer = { outing?: OutingInfo | null; isMember?: boolean; member?: boolean; poolSpent?: boolean };
-type OutingState = { outing: OutingInfo; isMember: boolean; covered: boolean; poolSpent: boolean };
+type OutingAnswer = { outing?: OutingInfo | null; isMember?: boolean; member?: boolean; poolSpent?: boolean; memberFeeCents?: number };
+// memberFeeCents: the booking fee a covered member pays; their ticket is free.
+type OutingState = { outing: OutingInfo; isMember: boolean; covered: boolean; poolSpent: boolean; memberFeeCents: number };
 const outingState = (r: OutingAnswer | null | undefined): OutingState | null =>
-  r?.outing ? { outing: r.outing, isMember: r.isMember === true, covered: r.member === true, poolSpent: r.poolSpent === true } : null;
+  r?.outing ? { outing: r.outing, isMember: r.isMember === true, covered: r.member === true, poolSpent: r.poolSpent === true, memberFeeCents: r.memberFeeCents || 0 } : null;
 const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 /**
@@ -154,7 +161,9 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
   }, [planId]);
 
   if (!info) return null;
-  const { outing, isMember, covered, poolSpent } = info;
+  const { outing, isMember, covered, poolSpent, memberFeeCents } = info;
+  const memberFee = memberFeeCents > 0 ? dollars(memberFeeCents) : null;
+  const me = Parse.User.current();
   const price = outing.priceCents != null ? `$${(outing.priceCents / 100).toFixed(outing.priceCents % 100 ? 2 : 0)}` : null;
   const signedIn = !!Parse.User.current();
   // Who sells everyone else's tickets: a venue itself, or an event's organizer.
@@ -177,8 +186,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
     }
   }
 
-  // A member's free ticket to an outing whose other guests pay the organizer.
-  // Covered by the month's budget, so there is no card and no checkout page.
+  // Kept for a server that still hands a covered member their ticket outright.
   async function getFreeTicket() {
     if (busy) return;
     setBusy(true);
@@ -222,18 +230,32 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       body = (
         <>
           <p className="m-0 text-sm text-zinc-600">
-            <span className="font-semibold text-zinc-900">Free with Club Neighbor.</span>{" "}
-            <s>{cost}</s> · Get your ticket here and Leaf buys your seat{closes ? <> when member tickets close on {closes}</> : null}.
+            <span className="font-semibold text-zinc-900">Your ticket is free with Club Neighbor.</span>{" "}
+            <s>{cost}</s>{memberFee ? <> · You pay only the {memberFee} booking fee.</> : <> ·</>} Get your ticket here and Leaf buys your seat{closes ? <> when member tickets close on {closes}</> : null}.
           </p>
-          <button
-            type="button"
-            onClick={getFreeTicket}
-            disabled={busy}
-            className="h-11 w-full rounded-full px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 sm:w-auto"
-            style={{ backgroundColor: GREEN }}
-          >
-            {busy ? "One moment…" : "Get my free ticket"}
-          </button>
+          {memberFee && me ? (
+            // The fee is a card charge, so this is the same checkout any ticket uses.
+            <PaidRsvp
+              planId={planId}
+              sessionToken={me.getSessionToken()}
+              name={me.get("name") || "Club Neighbor member"}
+              priceCents={outing.leafPriceCents || 0}
+              feeCents={memberFeeCents}
+              brandColor={GREEN}
+              free
+              onPaid={() => { void load(); onClaimed?.(); }}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={getFreeTicket}
+              disabled={busy}
+              className="h-11 w-full rounded-full px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 sm:w-auto"
+              style={{ backgroundColor: GREEN }}
+            >
+              {busy ? "One moment…" : "Get my free ticket"}
+            </button>
+          )}
         </>
       );
     } else {
@@ -242,10 +264,10 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
           <p className="m-0 text-sm text-zinc-600">
             {isMember && <><span className="font-semibold text-zinc-900">Not covered by Club Neighbor this month.</span>{" "}</>}
             Tickets are {cost} each {fromSeller}.
-            {!isMember && <> Free for Club Neighbor members, who get theirs here.</>}
+            {!isMember && <> Free for Club Neighbor members, who get theirs here{memberFee ? <> for a {memberFee} booking fee</> : null}.</>}
           </p>
           {!signedIn && (
-            <p className="m-0 text-sm text-zinc-600">A member? <a href="/me" className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>, then come back for your free ticket.</p>
+            <p className="m-0 text-sm text-zinc-600">A member? <a href="/me" className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>, then come back for your ticket.</p>
           )}
         </>
       );
@@ -266,7 +288,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       body = (
         <p className="m-0 text-sm text-zinc-600">
           <span className="font-semibold text-zinc-900">
-            {covered ? "Free with Club Neighbor." : poolSpent ? "Not covered by Club Neighbor this month." : `${cost} a ticket${fee}.`}
+            {covered ? `Your ticket is free with Club Neighbor${memberFee ? `; you pay only the ${memberFee} booking fee` : ""}.` : poolSpent ? "Not covered by Club Neighbor this month." : `${cost} a ticket${fee}.`}
           </span>{" "}
           {poolSpent && <>This one is {cost}{fee}. </>}
           Get your ticket here and Leaf {outing.isFree ? "books" : "buys"} the group&rsquo;s seats together{closes ? <> when sales close on {closes}</> : null}.

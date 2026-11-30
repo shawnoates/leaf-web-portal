@@ -595,7 +595,7 @@ function needsTicket(plan: Plan) {
 function ticketCancelAsk(plan: Plan): string | null {
   const t = plan.ticket?.mine;
   if (plan.rsvpState !== "going" || !t || t.status !== "paid") return null;
-  if (t.covered) return "Give up your ticket?";
+  if (t.covered) return t.feeCents > 0 ? `Give up your ticket? The ${ticketMoney(t.feeCents)} booking fee isn't refunded.` : "Give up your ticket?";
   if (t.refundCents <= 0) return "Cancel your ticket? It's too late for a refund.";
   const kept = t.priceCents + t.feeCents - t.refundCents;
   return `Cancel your ticket? ${ticketMoney(t.refundCents)} goes back to your card${kept > 0 ? `, and the ${ticketMoney(kept)} booking fee isn't refunded` : ""}.`;
