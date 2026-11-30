@@ -615,7 +615,11 @@ export function HostOtpModal({
   const [err, setErr] = useState("");
 
   function formatPhone(value: string) {
-    const digits = value.replace(/\D/g, "").slice(0, 10);
+    // Autofill and paste hand over "+1 (555) 123-4567": drop the country
+    // code first, or the first ten digits are the wrong number.
+    let digits = value.replace(/\D/g, "");
+    if (digits.length > 10 && digits.startsWith("1")) digits = digits.slice(1);
+    digits = digits.slice(0, 10);
     if (digits.length <= 3) return digits;
     if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
     return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
@@ -705,6 +709,7 @@ export function HostOtpModal({
                 onChange={(e) => setPhone(formatPhone(e.target.value))}
                 placeholder="(555) 123-4567"
                 className="flex-1 px-3 py-2 text-sm border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-300"
+                autoComplete="tel-national"
                 autoFocus
               />
             </div>
@@ -728,6 +733,7 @@ export function HostOtpModal({
               }
               placeholder="Enter code"
               className="w-full px-3 py-2 text-sm text-center tracking-widest border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-300 mb-3"
+              autoComplete="one-time-code"
               autoFocus
             />
             {err && <p className="text-xs text-red-500 mb-2">{err}</p>}

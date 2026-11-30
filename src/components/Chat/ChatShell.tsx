@@ -21,6 +21,7 @@ import { Loader2, Send, ArrowLeft, Calendar, MapPin, Users, X, Smartphone } from
 import { QRCodeSVG } from "qrcode.react";
 import MessageRow from "./MessageRow";
 import { HostOtpModal } from "@/app/m/[notificationId]/MemoryClient";
+import { useEmailCodeSignIn } from "@/lib/email-code";
 import { parseReactions, reactionAfterPicking } from "./reactions";
 import type { FirMessage, UserLite } from "./types";
 
@@ -122,6 +123,7 @@ export default function ChatShell({
   // minted user carries the phone they applied with, so the /m/ phone-OTP
   // sign-in lands them in the right account; a reload then re-runs init.
   const [showHostOtp, setShowHostOtp] = useState(false);
+  const [showEmailSignIn, setShowEmailSignIn] = useState(false);
   // Why the chat is closed to this visitor: nobody is signed in on this
   // browser, or someone is and they hold no seat here. A host tapping a text
   // is almost always the first, and telling them to RSVP was wrong.
@@ -507,6 +509,15 @@ export default function ChatShell({
               >
                 Sign in with your phone
               </button>
+              <p className="text-sm text-zinc-500">
+                <button
+                  type="button"
+                  onClick={() => setShowEmailSignIn(true)}
+                  className="underline text-zinc-800 hover:text-zinc-900"
+                >
+                  Use your email instead
+                </button>
+              </p>
             </>
           ) : (
             <>
@@ -516,13 +527,21 @@ export default function ChatShell({
                 calendar, to join.
               </p>
               <p className="text-sm text-zinc-500 pt-2">
-                Going or hosting under a different number?{" "}
+                Going or hosting under a different number or email?{" "}
                 <button
                   type="button"
                   onClick={() => setShowHostOtp(true)}
                   className="underline text-zinc-800 hover:text-zinc-900"
                 >
                   Sign in with that phone
+                </button>{" "}
+                or{" "}
+                <button
+                  type="button"
+                  onClick={() => setShowEmailSignIn(true)}
+                  className="underline text-zinc-800 hover:text-zinc-900"
+                >
+                  that email
                 </button>
               </p>
             </>
@@ -537,6 +556,7 @@ export default function ChatShell({
             }}
           />
         )}
+        {showEmailSignIn && <EmailSignInModal onClose={() => setShowEmailSignIn(false)} />}
       </div>
     );
   }
@@ -1021,6 +1041,84 @@ export default function ChatShell({
             </button>
           </div>
         </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// The email way in, for someone whose RSVP or host seat is on an email with
+// no phone behind it: a phone code would open a different, empty account.
+function EmailSignInModal({ onClose }: { onClose: () => void }) {
+  const email = useEmailCodeSignIn(() => {
+    window.location.reload();
+  });
+  const field =
+    "w-full px-3 py-2 text-base border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-300 mb-3";
+  const primary =
+    "w-full py-2.5 text-sm font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-700 disabled:opacity-50 transition-colors";
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-xl shadow-xl max-w-sm w-full p-6 relative text-left">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 text-zinc-400 hover:text-zinc-600"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+        <h3 className="text-sm font-semibold text-zinc-900">Sign in to Leaf</h3>
+        <p className="text-xs text-zinc-500 mb-4">
+          {email.step === "email"
+            ? "Use the email you RSVP\u2019d or host with. We\u2019ll send you a code."
+            : `Enter the 6-digit code we sent to ${email.email.trim()}.`}
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void (email.step === "email" ? email.sendCode() : email.verify());
+          }}
+        >
+          {email.step === "email" ? (
+            <input
+              type="email"
+              value={email.email}
+              onChange={(e) => email.setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              aria-label="Email"
+              className={field}
+              autoFocus
+            />
+          ) : (
+            <input
+              type="text"
+              inputMode="numeric"
+              value={email.code}
+              onChange={(e) => email.setCode(e.target.value)}
+              placeholder="Enter code"
+              autoComplete="one-time-code"
+              aria-label="Code"
+              className={`${field} text-center tracking-widest`}
+              autoFocus
+            />
+          )}
+          {email.error && <p role="alert" className="text-xs text-red-500 mb-2">{email.error}</p>}
+          <button type="submit" disabled={email.busy} className={primary}>
+            {email.step === "email"
+              ? email.busy ? "Sending\u2026" : "Email me a code"
+              : email.busy ? "Checking\u2026" : "Sign in"}
+          </button>
+        </form>
+        {email.step === "code" && (
+          <button
+            type="button"
+            onClick={email.restart}
+            className="w-full text-xs text-zinc-400 hover:text-zinc-600 mt-2"
+          >
+            Use a different email
+          </button>
         )}
       </div>
     </div>
