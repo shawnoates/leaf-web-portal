@@ -149,6 +149,9 @@ interface Plan {
     onSale: boolean;
     priceCents: number;
     feeCents: number;
+    /** Set for a Club Neighbor member whose ticket here is free: the booking
+     *  fee is all they pay. Null or absent for everyone else. */
+    memberFeeCents?: number | null;
     mine: MyTicket | null;
   } | null;
   /** The host collects this much per spot, peer to peer (Venmo, Cash App,
@@ -2136,11 +2139,15 @@ function HeroActions({ plan, onRsvp }: { plan: Plan; onRsvp: OnRsvp }) {
   );
 }
 
-/** "Get a ticket · $20": the going button on a night that sells tickets. */
+/** "Get a ticket · $20": the going button on a night that sells tickets. A
+ *  Club Neighbor member whose ticket is free sees only the booking fee. */
 function TicketLink({ plan, className }: { plan: Plan; className: string }) {
+  const memberFee = plan.ticket?.memberFeeCents;
   return (
     <Link className={className} href={`/p/${plan.id}`}>
-      Get a ticket{plan.ticket?.priceCents ? ` · ${ticketMoney(plan.ticket.priceCents)}` : ""}
+      {memberFee != null
+        ? (memberFee > 0 ? `Get my spot · ${ticketMoney(memberFee)} booking fee` : "Get my spot · Free")
+        : <>Get a ticket{plan.ticket?.priceCents ? ` · ${ticketMoney(plan.ticket.priceCents)}` : ""}</>}
     </Link>
   );
 }
