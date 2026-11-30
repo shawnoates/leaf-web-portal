@@ -601,7 +601,10 @@ export default function MemoryClient({
 export function HostOtpModal({
   onClose,
   onVerified,
+  title = "Verify as host",
 }: {
+  /** The chat's sign-in is for guests too, so it names itself differently. */
+  title?: string;
   onClose: () => void;
   onVerified: () => void | Promise<void>;
 }) {
@@ -683,7 +686,7 @@ export function HostOtpModal({
             <ShieldCheck className="w-5 h-5 text-zinc-600" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">Verify as host</h3>
+            <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
             <p className="text-xs text-zinc-500">
               {step === "phone"
                 ? "Confirm the phone on your Leaf account."

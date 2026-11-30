@@ -122,6 +122,10 @@ export default function ChatShell({
   // minted user carries the phone they applied with, so the /m/ phone-OTP
   // sign-in lands them in the right account; a reload then re-runs init.
   const [showHostOtp, setShowHostOtp] = useState(false);
+  // Why the chat is closed to this visitor: nobody is signed in on this
+  // browser, or someone is and they hold no seat here. A host tapping a text
+  // is almost always the first, and telling them to RSVP was wrong.
+  const [signedOut, setSignedOut] = useState(false);
   const [messages, setMessages] = useState<FirMessage[]>([]);
   const [users, setUsers] = useState<Map<string, UserLite>>(new Map());
   const [composeText, setComposeText] = useState(initialDraft ?? "");
@@ -216,6 +220,7 @@ export default function ChatShell({
       }
       const user = Parse.User.current();
       if (!user) {
+        setSignedOut(true);
         setAuthState("denied");
         return;
       }
@@ -488,30 +493,44 @@ export default function ChatShell({
     return (
       <div className="min-h-screen flex items-center justify-center bg-zinc-50 p-6">
         <div className="max-w-md w-full bg-white border border-zinc-200 rounded-xl p-8 text-center space-y-4">
-          <h2 className="text-lg font-medium">You&rsquo;re not in this chat yet</h2>
-          <p className="text-sm text-zinc-500">
-            This chat is for the people going. RSVP, or tap I&rsquo;m interested on the
-            calendar, to join.
-          </p>
-          <a
-            href={APP_STORE_URL}
-            className="inline-block bg-zinc-900 text-white px-6 py-3 text-xs uppercase tracking-wider font-bold rounded-lg"
-          >
-            Open in Leaf App
-          </a>
-          <p className="text-sm text-zinc-500 pt-2">
-            Hosting this one for Leaf?{" "}
-            <button
-              type="button"
-              onClick={() => setShowHostOtp(true)}
-              className="underline text-zinc-800 hover:text-zinc-900"
-            >
-              Sign in with your phone number
-            </button>
-          </p>
+          {signedOut ? (
+            <>
+              <h2 className="text-lg font-medium">Sign in to open the chat</h2>
+              <p className="text-sm text-zinc-500">
+                Use the phone number you RSVP&rsquo;d or host with. We&rsquo;ll text you a
+                code, and this browser will remember you.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowHostOtp(true)}
+                className="inline-block bg-zinc-900 text-white px-6 py-3 text-xs uppercase tracking-wider font-bold rounded-lg"
+              >
+                Sign in with your phone
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 className="text-lg font-medium">You&rsquo;re not in this chat yet</h2>
+              <p className="text-sm text-zinc-500">
+                This chat is for the people going. RSVP, or tap I&rsquo;m interested on the
+                calendar, to join.
+              </p>
+              <p className="text-sm text-zinc-500 pt-2">
+                Going or hosting under a different number?{" "}
+                <button
+                  type="button"
+                  onClick={() => setShowHostOtp(true)}
+                  className="underline text-zinc-800 hover:text-zinc-900"
+                >
+                  Sign in with that phone
+                </button>
+              </p>
+            </>
+          )}
         </div>
         {showHostOtp && (
           <HostOtpModal
+            title="Sign in to Leaf"
             onClose={() => setShowHostOtp(false)}
             onVerified={() => {
               window.location.reload();
