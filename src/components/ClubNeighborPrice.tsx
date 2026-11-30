@@ -110,6 +110,8 @@ type OutingInfo = {
   salesClosedWhy?: "closed" | "sold_out" | null;
   // Leaf's tickets are for members only (free); everyone else pays the organizer.
   membersOnly?: boolean;
+  /** 'visit': a museum or cinema, which sells its own tickets; there is no organizer. */
+  kind?: "event" | "visit";
   /** The viewer already holds their free member ticket. */
   hasTicket?: boolean;
 };
@@ -155,6 +157,9 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
   const { outing, isMember, covered, poolSpent } = info;
   const price = outing.priceCents != null ? `$${(outing.priceCents / 100).toFixed(outing.priceCents % 100 ? 2 : 0)}` : null;
   const signedIn = !!Parse.User.current();
+  // Who sells everyone else's tickets: a venue itself, or an event's organizer.
+  const visit = outing.kind === "visit";
+  const fromSeller = visit ? "at the venue" : "from the organizer";
 
   async function claim() {
     if (busy) return;
@@ -210,7 +215,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       body = (
         <p className="m-0 text-sm text-zinc-600">
           <span className="font-semibold text-zinc-900">{outing.salesClosedWhy === "sold_out" ? "This event has sold out." : "Members\u2019 free tickets have closed."}</span>{" "}
-          {outing.salesClosedWhy === "sold_out" ? "" : `Tickets are ${cost} each from the organizer.`}
+          {outing.salesClosedWhy === "sold_out" ? "" : `Tickets are ${cost} each ${fromSeller}.`}
         </p>
       );
     } else if (covered) {
@@ -236,7 +241,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
         <>
           <p className="m-0 text-sm text-zinc-600">
             {isMember && <><span className="font-semibold text-zinc-900">Not covered by Club Neighbor this month.</span>{" "}</>}
-            Tickets are {cost} each from the organizer.
+            Tickets are {cost} each {fromSeller}.
             {!isMember && <> Free for Club Neighbor members, who get theirs here.</>}
           </p>
           {!signedIn && (
@@ -297,7 +302,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       <>
         <p className="m-0 text-sm text-zinc-600">
           {gone && <><span className="font-semibold text-zinc-900">Members&rsquo; free seats are gone.</span>{" "}</>}
-          {price ? `Tickets are ${price} each from the organizer.` : "Tickets are sold by the organizer."}
+          {price ? `Tickets are ${price} each ${fromSeller}.` : visit ? "Tickets are sold at the venue." : "Tickets are sold by the organizer."}
           {!isMember && outing.seatsBought && outing.seatsLeft > 0 && <> Free for Club Neighbor members while {outing.seatsLeft} {outing.seatsLeft === 1 ? "seat lasts" : "seats last"}.</>}
         </p>
         {!signedIn && outing.seatsBought && outing.seatsLeft > 0 && (
