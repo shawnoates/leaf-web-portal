@@ -2161,6 +2161,12 @@ function LeaveButton({
 }) {
   const [asking, setAsking] = useState(false);
   const ask = ticketCancelAsk(plan);
+  // The question adds a line and a row of buttons: in the plan sheet, which
+  // scrolls, that can push its own answers under the fold.
+  const answersRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (asking) answersRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [asking]);
   if (asking && ask) {
     return (
       <>
@@ -2168,7 +2174,7 @@ function LeaveButton({
         <button className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>
           Keep my ticket
         </button>
-        <button className="btn primary" disabled={busy} onClick={() => { setAsking(false); onLeave(); }}>
+        <button ref={answersRef} className="btn primary" disabled={busy} onClick={() => { setAsking(false); onLeave(); }}>
           Cancel ticket
         </button>
       </>
@@ -2184,7 +2190,7 @@ function LeaveButton({
 /** After leaving a ticketed night: that it went through, and the refund. */
 function TicketCancelledNote({ plan }: { plan: Plan }) {
   const line = ticketCancelledLine(plan);
-  return line ? <span className="claim-note" role="status">{line}</span> : null;
+  return line ? <span className="claim-note ticket-note" role="status">{line}</span> : null;
 }
 
 // ---- "Your plans" row ------------------------------------------------------
@@ -3345,9 +3351,12 @@ function AttendButtons({
         </button>
       )}
       {claimNote && <span className="claim-note" role="status">{claimNote}</span>}
-      <LeaveButton plan={plan} className="btn ghost" busy={busy} pressed={plan.rsvpState === "not_going"} onLeave={() => set("not_going")}>
-        {pending ? "Withdraw request" : waitlisted ? "Leave waitlist" : <>Can&rsquo;t make it</>}
-      </LeaveButton>
+      {/* A cancelled ticket says so in its own line, beside the ticket link. */}
+      {!ticketCancelledLine(plan) && (
+        <LeaveButton plan={plan} className="btn ghost" busy={busy} pressed={plan.rsvpState === "not_going"} onLeave={() => set("not_going")}>
+          {pending ? "Withdraw request" : waitlisted ? "Leave waitlist" : <>Can&rsquo;t make it</>}
+        </LeaveButton>
+      )}
       <TicketCancelledNote plan={plan} />
     </>
   );
@@ -4045,6 +4054,10 @@ const CSS = `
 .leafme .thread{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .leafme .msg{display:flex;gap:11px;padding:9px 0}
 .leafme .claim-note{flex-basis:100%;font-size:12px;color:var(--muted);line-height:1.35}
+/* In the plan sheet the cancelled-ticket line sits beside "Get a ticket"
+   rather than under it, so it adds no height and the chat and calendar
+   buttons below stay above the fold. */
+.leafme .hero-actions.flat .ticket-note{flex:1 1 0;min-width:0;align-self:center}
 .leafme .msg:first-child{padding-top:0}
 .leafme .mava{width:26px;height:26px;border-radius:999px;flex-shrink:0;background:#dce5dc;
   display:grid;place-items:center;font-family:var(--serif);font-size:12px;color:#2f5d43;position:relative}
@@ -4110,6 +4123,7 @@ const CSS = `
   .leafme .hero-actions .chat-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .leafme .hero-actions .btn.text{flex-basis:100%;padding:10px 0 0;text-align:left;justify-content:flex-start}
   .leafme .hero-actions.flat{flex-wrap:wrap}
+  .leafme .hero-actions.flat .ticket-note{flex:none;flex-basis:100%}
   .leafme .hero-actions.flat .btn{flex:1 1 40%}
 
   /* Rows: no thumbnail at this width; the action sits under the text */
