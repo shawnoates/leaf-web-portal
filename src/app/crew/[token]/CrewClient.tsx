@@ -516,6 +516,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               {canStart && !proposing && !fixedPlace && <div className="flex gap-2">{startButtons}</div>}
             </div>
 
+            {crew.importing && <ImportingCard startedAt={crew.importing.startedAt} onTick={reload} />}
             {me.hostTurn && <HostTurnCard turn={me.hostTurn} busy={busy} onAct={act} auth={auth} />}
 
             {(data.eventMatches || []).map((m) => (
@@ -1468,6 +1469,36 @@ function QuickQuestionCard({ question, auth, onSaved }: { question: QuickQuestio
         </button>
       </div>
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
+    </section>
+  );
+}
+
+/**
+ * A shared link still being read into this new crew's book: a progress bar
+ * that eases toward done over the usual half minute, and the page checks back
+ * every few seconds until the event lands (then the server stops sending it).
+ */
+const IMPORT_EXPECTED_MS = 40_000;
+function ImportingCard({ startedAt, onTick }: { startedAt: string; onTick: () => Promise<void> }) {
+  const started = new Date(startedAt).getTime();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 500);
+    const check = setInterval(() => { void onTick(); }, 5000);
+    return () => { clearInterval(tick); clearInterval(check); };
+  }, [onTick]);
+  // Eases toward 95% and waits there: it only reads done when the event lands.
+  const pct = Math.min(95, Math.round(95 * (1 - Math.exp(-Math.max(0, now - started) / (IMPORT_EXPECTED_MS / 2.5)))));
+  return (
+    <section className="flex flex-col gap-3 rounded-[24px] border border-fm-line bg-fm-surface px-5 py-4" aria-live="polite">
+      <div className="flex items-center justify-between gap-3">
+        <p className="m-0 text-[15px] font-semibold text-fm-ink">Reading the link</p>
+        <Mono className="text-fm-muted">{pct}%</Mono>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-fm-card" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Adding the shared link to the book">
+        <div className="h-full rounded-full bg-fm-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="m-0 text-sm text-fm-ink-2">Leaf is adding it to the book and naming the crew after it. This takes about half a minute.</p>
     </section>
   );
 }

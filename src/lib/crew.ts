@@ -249,6 +249,8 @@ export type CrewPage = {
     fixedPlace?: FixedPlace | null;
     /** Each round Leaf starts goes to the next member to host. */
     hostRotation?: boolean;
+    /** A shared link is still being read into this new crew's book. */
+    importing?: { startedAt: string } | null;
     /** Leaf suggests shared nights with crews that share someone. */
     meetups?: boolean;
     /** Theme nights: the leading theme for the next night, the themes with upvotes, and Leaf's ideas (from the crew's name and history). */
