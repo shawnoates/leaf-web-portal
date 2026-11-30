@@ -154,6 +154,8 @@ interface Plan {
     memberFeeCents?: number | null;
     mine: MyTicket | null;
   } | null;
+  /** A paid Club Neighbor outing a non-member buys elsewhere: the seller's page. */
+  outingBuyUrl?: string | null;
   /** The host collects this much per spot, peer to peer (Venmo, Cash App,
    *  PayPal, Zelle). The seat's own payment state comes from getP2pPayment. */
   p2pAmountCents?: number | null;
@@ -593,6 +595,18 @@ function ticketMoney(cents: number) {
 function needsTicket(plan: Plan) {
   return plan.ticket?.onSale === true && !planIsFull(plan)
     && (plan.rsvpState === "not_going" || plan.rsvpState === "no_response");
+}
+/** Not a member, and the outing's tickets are sold elsewhere: the button leads there. */
+function buysElsewhere(plan: Plan) {
+  return !!plan.outingBuyUrl && !planIsFull(plan)
+    && (plan.rsvpState === "not_going" || plan.rsvpState === "no_response");
+}
+function BuyTicketsLink({ plan, className }: { plan: Plan; className: string }) {
+  return (
+    <a className={className} href={plan.outingBuyUrl!} target="_blank" rel="noopener noreferrer">
+      Buy tickets
+    </a>
+  );
 }
 /** Asked before "Can't make it" gives up a ticket: what comes back. */
 function ticketCancelAsk(plan: Plan): string | null {
@@ -2099,6 +2113,15 @@ function HeroActions({ plan, onRsvp }: { plan: Plan; onRsvp: OnRsvp }) {
     <div className="hero-actions">
       {needsTicket(plan) ? (
         <TicketLink plan={plan} className="btn primary" />
+      ) : buysElsewhere(plan) ? (
+        // Not a member: the ticket is bought from the seller. Saying you are
+        // coming stays one tap away for someone who already has one.
+        <>
+          <BuyTicketsLink plan={plan} className="btn primary" />
+          <button className="btn ghost" disabled={busy} onClick={() => set("going")}>
+            I have a ticket
+          </button>
+        </>
       ) : (
         <button
           className="btn primary"
@@ -2422,6 +2445,7 @@ function AttendCta({ plan, onRsvp }: { plan: Plan; onRsvp: OnRsvp }) {
     }
   }
   if (needsTicket(plan)) return <TicketLink plan={plan} className="row-btn primary" />;
+  if (buysElsewhere(plan)) return <BuyTicketsLink plan={plan} className="row-btn primary" />;
   return (
     <button className="row-btn primary" disabled={busy} onClick={go}>
       {busy ? "…" : full ? "Join waitlist" : plan.requireApproval ? "Request to Join" : "Count me in"}
@@ -3337,6 +3361,15 @@ function AttendButtons({
     <>
       {needsTicket(plan) ? (
         <TicketLink plan={plan} className="btn primary" />
+      ) : buysElsewhere(plan) ? (
+        // Not a member: the ticket is bought from the seller. Saying you are
+        // coming stays one tap away for someone who already has one.
+        <>
+          <BuyTicketsLink plan={plan} className="btn primary" />
+          <button className="btn ghost" disabled={busy} onClick={() => set("going")}>
+            I have a ticket
+          </button>
+        </>
       ) : (
         <button
           className="btn primary"

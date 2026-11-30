@@ -2209,6 +2209,8 @@ export default function OrgCalendarClient() {
   // sheet's host block doesn't ask them to watch it again.
   const [watchedIntroHosts, setWatchedIntroHosts] = useState<Set<string>>(() => new Set());
   const [rsvpPlan, setRsvpPlan] = useState<Plan | null>(null);
+  // Paid Club Neighbor outings this viewer buys elsewhere (not a member): plan id → the seller's page.
+  const [outingBuyUrls, setOutingBuyUrls] = useState<Record<string, string | null>>({});
   // A follow that landed inside the RSVP modal (inline checkbox or the
   // post-success button) shows the interest prompt for THIS page's calendar
   // once the modal is dismissed — so the "You're in!" screen stays intact.
@@ -7005,6 +7007,7 @@ export default function OrgCalendarClient() {
                   <ClubNeighborOutingBox
                     planId={selectedEvent.id}
                     hideLink={!!selectedEvent.external?.ticketUrl}
+                    onBuyUrl={(url) => setOutingBuyUrls((prev) => (prev[selectedEvent.id] === url ? prev : { ...prev, [selectedEvent.id]: url }))}
                     // A seat or free ticket here RSVPs them on the server: say
                     // so on this page too, and ask again as an attendee so the
                     // venue and the count catch up.
@@ -7426,6 +7429,30 @@ export default function OrgCalendarClient() {
                       >
                         No Longer Accepting RSVPs
                       </div>
+                    ) : outingBuyUrls[selectedEvent.id] && !planIsFull(selectedEvent) ? (
+                      // A paid Club Neighbor outing and not a member: the
+                      // ticket is bought from the seller, so the button goes
+                      // there. Saying you're coming sits beside it.
+                      <>
+                        <a
+                          href={selectedEvent.external?.ticketUrl ? `/tickets/${selectedEvent.id}?s=org` : outingBuyUrls[selectedEvent.id]!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 text-white py-3 text-xs uppercase tracking-wider font-bold text-center transition-opacity hover:opacity-90"
+                          style={{ backgroundColor: org.brandColor || "#18181b" }}
+                        >
+                          Buy tickets
+                        </a>
+                        <button
+                          onClick={() => {
+                            setRsvpPlan(selectedEvent);
+                            setSelectedEvent(null);
+                          }}
+                          className="border border-zinc-200 px-4 py-3 text-xs uppercase tracking-wider font-bold hover:bg-zinc-50 transition-colors"
+                        >
+                          I have a ticket
+                        </button>
+                      </>
                     ) : (
                       selectedEvent.external ? (
                         // An outside event: "I'm going" leads; the source's

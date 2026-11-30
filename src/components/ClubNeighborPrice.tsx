@@ -138,7 +138,19 @@ const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0
  * Renders nothing for any other plan, so a page can mount it for every plan.
  * `hideLink`: the plan already shows its own event link, so the box doesn't repeat it.
  */
-export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, className = "" }: { planId: string; onClaimed?: () => void; hideLink?: boolean; className?: string }) {
+/**
+ * Where a viewer who isn't a Club Neighbor member buys their own ticket to a
+ * paid outing: the venue's or organizer's page. Null when Leaf sells everyone's
+ * ticket, the outing is free, or the viewer is a member (they check out here).
+ */
+export function outingBuyUrl(info: { outing: OutingInfo; isMember: boolean } | null): string | null {
+  if (!info || info.isMember) return null;
+  const o = info.outing;
+  if (o.isFree || !o.url || (o.soldViaLeaf && !o.membersOnly)) return null;
+  return o.url;
+}
+
+export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = false, className = "" }: { planId: string; onClaimed?: () => void; /** Told where a non-member buys a ticket (null: nowhere else), so the page's RSVP button can lead there. */ onBuyUrl?: (url: string | null) => void; hideLink?: boolean; className?: string }) {
   const [info, setInfo] = useState<OutingState | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -159,6 +171,9 @@ export function ClubNeighborOutingBox({ planId, onClaimed, hideLink = false, cla
       .catch(() => { /* not an outing, as far as this page knows */ });
     return () => { cancelled = true; };
   }, [planId]);
+
+  const buyUrl = outingBuyUrl(info);
+  useEffect(() => { onBuyUrl?.(buyUrl); }, [buyUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!info) return null;
   const { outing, isMember, covered, poolSpent, memberFeeCents } = info;
