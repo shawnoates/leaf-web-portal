@@ -56,6 +56,7 @@ export default function PaidRsvp({
   summary,
   brandColor,
   free,
+  label,
   onPaid,
 }: {
   planId: string;
@@ -71,6 +72,8 @@ export default function PaidRsvp({
    *  free and they pay only the booking fee. The server decides whether it
    *  really is covered. */
   free?: boolean;
+  /** The button's words, where the price is shown beside it instead. */
+  label?: string;
   /** totalCents: what they paid (0 when they already had a ticket). */
   onPaid: (alreadyAttending: boolean, totalCents: number) => void;
 }) {
@@ -352,7 +355,7 @@ export default function PaidRsvp({
   return (
     <div className="space-y-3">
       <button type="button" onClick={order?.state === "checkout" ? () => setOpen(true) : start} disabled={busy || !name} className={btn} style={{ backgroundColor: accent }}>
-        {busy && !open ? <Loader2 className="h-4 w-4 animate-spin" /> : <>{free ? (feeCents > 0 ? `Get my spot · ${money(feeCents)} booking fee` : "Get my spot · Free") : `Get a ticket · ${money(priceCents + feeCents)}`} <ArrowRight className="h-4 w-4" /></>}
+        {busy && !open ? <Loader2 className="h-4 w-4 animate-spin" /> : label ? label : <>{free ? (feeCents > 0 ? `Get my spot · ${money(feeCents)} booking fee` : "Get my spot · Free") : `Get a ticket · ${money(priceCents + feeCents)}`} <ArrowRight className="h-4 w-4" /></>}
       </button>
       {error && !open && <p className="text-xs text-red-600">{error}</p>}
       {sheet}

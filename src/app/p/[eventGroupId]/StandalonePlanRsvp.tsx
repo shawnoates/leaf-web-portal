@@ -84,8 +84,6 @@ type Props = {
   // download. Either field may be null if the host didn't set one.
   /** The button's words when not the usual Count me in (a ticketed event: "I'm going"). */
   ctaLabel?: string;
-  /** A paid Club Neighbor outing seen by a non-member: the button leads to the seller's ticket page. */
-  buyTicketsHref?: string | null;
   onLocationRevealed?: (loc: { name: string | null; address: string | null; meetingSpot?: string | null }) => void;
 };
 
@@ -131,7 +129,6 @@ export default function StandalonePlanRsvp({
   autoOpenRsvp,
   onLocationRevealed,
   ctaLabel,
-  buyTicketsHref = null,
 }: Props) {
   const [open, setOpen] = useState(autoOpenRsvp);
   const paidTicket = (ticketPriceCents ?? 0) > 0;
@@ -180,25 +177,6 @@ export default function StandalonePlanRsvp({
         >
           {isFull ? "Sold out" : ticketLabel}
         </button>
-      ) : buyTicketsHref && !isFull ? (
-        // Not a member: the ticket is bought from the seller, so that is
-        // where the button goes. Saying you're coming stays one tap below.
-        <>
-          <a
-            href={buyTicketsHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block w-full text-center bg-zinc-900 text-white rounded-full py-3 text-sm font-medium hover:bg-zinc-800 transition"
-          >
-            Buy tickets
-          </a>
-          <a
-            href={`/open/p/${eventGroupId}?rsvp=1`}
-            className="block w-full text-center text-sm text-zinc-500 underline underline-offset-4 py-2"
-          >
-            Already have a ticket? Count me in
-          </a>
-        </>
       ) : (
         <a
           href={`/open/p/${eventGroupId}?rsvp=1`}

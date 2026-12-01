@@ -31,7 +31,7 @@ import InterestPrompt, {
 import { InterestPills, InterestPillsPrompt, INTEREST_PILLS_HEADLINE, INTEREST_PILLS_SUBHEAD, type InterestPillDef } from "@/components/InterestPills";
 import { track } from "@/lib/track";
 import DealsOfferPopup, { ClubNeighborReturn, dealsOfferDue, stampDealsOffer, type DealsOffer } from "@/components/DealsOfferPopup";
-import { ClubNeighborCardPrice, ClubNeighborModalPrice, ClubNeighborModalSaveLine, ClubNeighborOutingBox } from "@/components/ClubNeighborPrice";
+import { ClubNeighborCardPrice, ClubNeighborModalPrice, ClubNeighborModalSaveLine, ClubNeighborOutingBox, outingAbout } from "@/components/ClubNeighborPrice";
 import { captureFollowSource, captureTextInvite, followSource, textInviteSource } from "@/lib/follow-source";
 import { setVerifiedUserCookie, getVerifiedUserCookie } from "@/lib/verified-user";
 import CalendarPromoBanner from "@/components/CalendarPromoBanner";
@@ -2209,8 +2209,6 @@ export default function OrgCalendarClient() {
   // sheet's host block doesn't ask them to watch it again.
   const [watchedIntroHosts, setWatchedIntroHosts] = useState<Set<string>>(() => new Set());
   const [rsvpPlan, setRsvpPlan] = useState<Plan | null>(null);
-  // Paid Club Neighbor outings this viewer buys elsewhere (not a member): plan id → the seller's page.
-  const [outingBuyUrls, setOutingBuyUrls] = useState<Record<string, string | null>>({});
   // A follow that landed inside the RSVP modal (inline checkbox or the
   // post-success button) shows the interest prompt for THIS page's calendar
   // once the modal is dismissed — so the "You're in!" screen stays intact.
@@ -7000,14 +6998,14 @@ export default function OrgCalendarClient() {
               </div>
 
               <div className="space-y-6">
-                <p className="text-xl font-light leading-relaxed text-zinc-600 whitespace-pre-wrap">
-                  {renderLinkedText(selectedEvent.description)}
-                </p>
+                {/* An outing's ticket box comes before the words about it, so its button is in view. */}
                 {selectedEvent.clubOuting && (
                   <ClubNeighborOutingBox
                     planId={selectedEvent.id}
                     hideLink={!!selectedEvent.external?.ticketUrl}
-                    onBuyUrl={(url) => setOutingBuyUrls((prev) => (prev[selectedEvent.id] === url ? prev : { ...prev, [selectedEvent.id]: url }))}
+                    joined={rsvpedPlanIds.has(selectedEvent.id)}
+                    buyHref={selectedEvent.external?.ticketUrl ? `/tickets/${selectedEvent.id}?s=org` : null}
+                    onJoinClub={() => setDealsPopup(true)}
                     // A seat or free ticket here RSVPs them on the server: say
                     // so on this page too, and ask again as an attendee so the
                     // venue and the count catch up.
@@ -7019,6 +7017,9 @@ export default function OrgCalendarClient() {
                     }}
                   />
                 )}
+                <p className="text-xl font-light leading-relaxed text-zinc-600 whitespace-pre-wrap">
+                  {renderLinkedText(selectedEvent.clubOuting ? outingAbout(selectedEvent.description) : selectedEvent.description)}
+                </p>
                 {/* An outside event: who's going together, and that tickets
                     are bought on the source, not here. */}
                 {selectedEvent.external && !selectedEvent.isPoll && (
@@ -7429,30 +7430,6 @@ export default function OrgCalendarClient() {
                       >
                         No Longer Accepting RSVPs
                       </div>
-                    ) : outingBuyUrls[selectedEvent.id] && !planIsFull(selectedEvent) ? (
-                      // A paid Club Neighbor outing and not a member: the
-                      // ticket is bought from the seller, so the button goes
-                      // there. Saying you're coming sits beside it.
-                      <>
-                        <a
-                          href={selectedEvent.external?.ticketUrl ? `/tickets/${selectedEvent.id}?s=org` : outingBuyUrls[selectedEvent.id]!}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex-1 text-white py-3 text-xs uppercase tracking-wider font-bold text-center transition-opacity hover:opacity-90"
-                          style={{ backgroundColor: org.brandColor || "#18181b" }}
-                        >
-                          Buy tickets
-                        </a>
-                        <button
-                          onClick={() => {
-                            setRsvpPlan(selectedEvent);
-                            setSelectedEvent(null);
-                          }}
-                          className="border border-zinc-200 px-4 py-3 text-xs uppercase tracking-wider font-bold hover:bg-zinc-50 transition-colors"
-                        >
-                          I have a ticket
-                        </button>
-                      </>
                     ) : (
                       selectedEvent.external ? (
                         // An outside event: "I'm going" leads; the source's
@@ -7476,7 +7453,7 @@ export default function OrgCalendarClient() {
                         className="flex-1 text-white py-3 text-xs uppercase tracking-wider font-bold transition-opacity hover:opacity-90"
                         style={{ backgroundColor: org.brandColor || "#18181b" }}
                       >
-                        {planIsFull(selectedEvent) ? "Join Waitlist" : selectedEvent.requireApproval ? "Request to Attend" : clubFreeFor(selectedEvent) ? ((selectedEvent.bookingFeeCents ?? 0) > 0 ? `RSVP \u00b7 ${clubMemberPrice(selectedEvent).fee} booking fee` : "RSVP \u00b7 Free") : ticketPriceTotal(selectedEvent) ? `${selectedEvent.drop ? dropCta(selectedEvent.drop.cta) : "RSVP"} \u00b7 ${ticketPriceTotal(selectedEvent)}` : "I\u0027m Attending"}
+                        {planIsFull(selectedEvent) ? "Join Waitlist" : selectedEvent.requireApproval ? "Request to Attend" : clubFreeFor(selectedEvent) ? ((selectedEvent.bookingFeeCents ?? 0) > 0 ? `RSVP \u00b7 ${clubMemberPrice(selectedEvent).fee} booking fee` : "RSVP \u00b7 Free") : ticketPriceTotal(selectedEvent) ? `${selectedEvent.drop ? dropCta(selectedEvent.drop.cta) : "RSVP"} \u00b7 ${ticketPriceTotal(selectedEvent)}` : selectedEvent.clubOuting ? "Count me in" : "I\u0027m Attending"}
                       </button>
                       )
                     )}

@@ -16,7 +16,7 @@ import StandalonePlanRsvp from "./StandalonePlanRsvp";
 import PlanInviteBanner from "@/components/PlanInviteBanner";
 import { p2pPriceShort, type P2pSplitSummary } from "@/lib/p2p";
 import { mapsSearchHref } from "@/lib/maps-link";
-import { ClubNeighborOutingBox } from "@/components/ClubNeighborPrice";
+import { ClubNeighborOutingBox, outingAbout } from "@/components/ClubNeighborPrice";
 
 type Variant = "standalone" | "copy" | "privateCalendar";
 
@@ -125,8 +125,6 @@ export default function StandalonePlanCard({
   // going (the order the calendar page's popup uses). Known from the ticket
   // roster for a signed-in viewer, or from RSVPing here.
   const [going, setGoing] = useState(false);
-  // Where a non-member buys a ticket to a paid Club Neighbor outing (the outing box reports it).
-  const [outingBuyUrl, setOutingBuyUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!external) return;
     let cancelled = false;
@@ -257,7 +255,7 @@ export default function StandalonePlanCard({
 
           {description ? (
             <p className="text-sm text-zinc-600 whitespace-pre-wrap">
-              {description}
+              {outingAbout(description)}
             </p>
           ) : null}
 
@@ -403,7 +401,7 @@ export default function StandalonePlanCard({
               )}
               {/* A Club Neighbor outing: a member claims a free seat here.
                   Shows nothing on any other plan. */}
-              <ClubNeighborOutingBox planId={eventGroupId} hideLink={!!external?.ticketUrl} onBuyUrl={setOutingBuyUrl} className="w-full" />
+              <ClubNeighborOutingBox planId={eventGroupId} hideLink={!!external?.ticketUrl} joined={going} buyHref={external?.ticketUrl ? `/tickets/${eventGroupId}?s=share` : null} className="w-full" />
               <StandalonePlanRsvp
                 eventGroupId={eventGroupId}
                 hadIntroVideo={Boolean(rosterHost?.introVideo || hostIntro?.introVideo)}
@@ -429,7 +427,6 @@ export default function StandalonePlanCard({
                 limitedSpots={capacity != null}
                 rsvpClosed={rsvpClosed}
                 autoOpenRsvp={autoOpenRsvp}
-                buyTicketsHref={going ? null : outingBuyUrl ? (external?.ticketUrl ? `/tickets/${eventGroupId}?s=share` : outingBuyUrl) : null}
                 ctaLabel={external ? (sitsTogether(external) && external.groupBuy && !external.groupBuy.bought ? "Lock me in" : "I'm going") : undefined}
                 onLocationRevealed={(loc) => {
                   setGoing(true);

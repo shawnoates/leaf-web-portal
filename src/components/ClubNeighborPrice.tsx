@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Tag, Wallet } from "lucide-react";
+import { ArrowUpRight, Tag, Ticket, Wallet } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import PaidRsvp from "@/components/PaidRsvp";
 
@@ -121,11 +121,20 @@ type OutingInfo = {
   /** The viewer already holds their member ticket. */
   hasTicket?: boolean;
 };
-type OutingAnswer = { outing?: OutingInfo | null; isMember?: boolean; member?: boolean; poolSpent?: boolean; memberFeeCents?: number };
+type OutingAnswer = { outing?: OutingInfo | null; isMember?: boolean; member?: boolean; poolSpent?: boolean; memberFeeCents?: number; join?: { priceText?: string | null } | null };
 // memberFeeCents: the booking fee a covered member pays; their ticket is free.
-type OutingState = { outing: OutingInfo; isMember: boolean; covered: boolean; poolSpent: boolean; memberFeeCents: number };
+type OutingState = { outing: OutingInfo; isMember: boolean; covered: boolean; poolSpent: boolean; memberFeeCents: number; joinPrice: string | null };
 const outingState = (r: OutingAnswer | null | undefined): OutingState | null =>
-  r?.outing ? { outing: r.outing, isMember: r.isMember === true, covered: r.member === true, poolSpent: r.poolSpent === true, memberFeeCents: r.memberFeeCents || 0 } : null;
+  r?.outing ? { outing: r.outing, isMember: r.isMember === true, covered: r.member === true, poolSpent: r.poolSpent === true, memberFeeCents: r.memberFeeCents || 0, joinPrice: r.join?.priceText || null } : null;
+/**
+ * An outing's description without the "A Club Neighbor outing. Tickets are
+ * sold…" line the server writes into it: the outing's box says all of that.
+ * The "Details: <link>" that ends the line stays.
+ */
+export function outingAbout(description: string): string {
+  return description.replace(/A Club Neighbor outing\.[^\n]*?(?=Details: |\n|$)/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 /**
@@ -134,23 +143,13 @@ const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0
  * server what this viewer can do and shows it:
  *   - a free event: anyone RSVPs as usual;
  *   - a paid one Leaf bought seats for: a member claims a seat free until
- *     they run out; everyone else gets the price and the link to buy.
+ *     they run out; everyone else gets the price and the link to buy;
+ *   - a members-only one: a member checks out here for the booking fee;
+ *     everyone else joins the plan (`joined`), then buys from the seller.
  * Renders nothing for any other plan, so a page can mount it for every plan.
  * `hideLink`: the plan already shows its own event link, so the box doesn't repeat it.
  */
-/**
- * Where a viewer who isn't a Club Neighbor member buys their own ticket to a
- * paid outing: the venue's or organizer's page. Null when Leaf sells everyone's
- * ticket, the outing is free, or the viewer is a member (they check out here).
- */
-export function outingBuyUrl(info: { outing: OutingInfo; isMember: boolean } | null): string | null {
-  if (!info || info.isMember) return null;
-  const o = info.outing;
-  if (o.isFree || !o.url || (o.soldViaLeaf && !o.membersOnly)) return null;
-  return o.url;
-}
-
-export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = false, className = "" }: { planId: string; onClaimed?: () => void; /** Told where a non-member buys a ticket (null: nowhere else), so the page's RSVP button can lead there. */ onBuyUrl?: (url: string | null) => void; hideLink?: boolean; className?: string }) {
+export function ClubNeighborOutingBox({ planId, onClaimed, joined = false, buyHref, onJoinClub, hideLink = false, className = "" }: { planId: string; onClaimed?: () => void; /** The viewer has said they're coming: a non-member's next step is buying their ticket. */ joined?: boolean; /** Where "Buy tickets" goes, when not straight to the seller's page. */ buyHref?: string | null; /** Opens the page's Club Neighbor popup. */ onJoinClub?: () => void; hideLink?: boolean; className?: string }) {
   const [info, setInfo] = useState<OutingState | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -172,11 +171,8 @@ export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = 
     return () => { cancelled = true; };
   }, [planId]);
 
-  const buyUrl = outingBuyUrl(info);
-  useEffect(() => { onBuyUrl?.(buyUrl); }, [buyUrl]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!info) return null;
-  const { outing, isMember, covered, poolSpent, memberFeeCents } = info;
+  const { outing, isMember, covered, poolSpent, memberFeeCents, joinPrice } = info;
   const memberFee = memberFeeCents > 0 ? dollars(memberFeeCents) : null;
   const me = Parse.User.current();
   const price = outing.priceCents != null ? `$${(outing.priceCents / 100).toFixed(outing.priceCents % 100 ? 2 : 0)}` : null;
@@ -225,7 +221,14 @@ export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = 
     </a>
   ) : null;
 
-  let body: React.ReactNode;
+  const heading = (
+    <p className="m-0 flex items-center gap-2 text-sm font-semibold text-zinc-900">
+      <Ticket className="h-4 w-4" style={{ color: GREEN }} aria-hidden /> Club Neighbor outing
+    </p>
+  );
+  // A members-only outing with tickets still open draws its own card.
+  let card: React.ReactNode = null;
+  let body: React.ReactNode = null;
   if (outing.soldViaLeaf && outing.membersOnly) {
     // Everyone else pays the organizer; a member checks out here for nothing.
     const cost = dollars(outing.leafPriceCents || 0);
@@ -242,11 +245,17 @@ export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = 
         </p>
       );
     } else if (covered) {
-      body = (
-        <>
-          <p className="m-0 text-sm text-zinc-600">
-            <span className="font-semibold text-zinc-900">Your ticket is free with Club Neighbor.</span>{" "}
-            <s>{cost}</s>{memberFee ? <> · You pay only the {memberFee} booking fee.</> : <> ·</>} Get your ticket here and Leaf buys your seat{closes ? <> when member tickets close on {closes}</> : null}.
+      // A member: what they pay, large; the ticket's price crossed out beside it.
+      card = (
+        <div className="flex flex-col gap-4 p-5">
+          <div className="flex items-center justify-between gap-3">
+            {heading}
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium" style={{ color: GREEN }}>Member</span>
+          </div>
+          <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-3xl font-semibold leading-none text-zinc-900">{memberFee || "Free"}</span>
+            <s className="text-sm text-zinc-500">{cost}</s>
+            <span className="text-sm text-zinc-600">Your ticket is free.{memberFee ? " Booking fee only." : ""}</span>
           </p>
           {memberFee && me ? (
             // The fee is a card charge, so this is the same checkout any ticket uses.
@@ -258,6 +267,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = 
               feeCents={memberFeeCents}
               brandColor={GREEN}
               free
+              label="Get my spot"
               onPaid={() => { void load(); onClaimed?.(); }}
             />
           ) : (
@@ -265,24 +275,66 @@ export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = 
               type="button"
               onClick={getFreeTicket}
               disabled={busy}
-              className="h-11 w-full rounded-full px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 sm:w-auto"
+              className="w-full rounded-xl py-3.5 text-[15px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               style={{ backgroundColor: GREEN }}
             >
-              {busy ? "One moment…" : "Get my free ticket"}
+              {busy ? "One moment…" : "Get my spot"}
             </button>
           )}
-        </>
+          {closes && <p className="m-0 text-center text-xs text-zinc-500">Member tickets close {closes}</p>}
+          {note && <p role="status" className="m-0 text-sm text-zinc-700">{note}</p>}
+        </div>
       );
     } else {
-      body = (
+      // Everyone else joins the plan first, then buys their ticket from the
+      // seller. Membership is the offer underneath.
+      const href = buyHref || outing.url;
+      card = (
         <>
-          <p className="m-0 text-sm text-zinc-600">
-            {isMember && <><span className="font-semibold text-zinc-900">Not covered by Club Neighbor this month.</span>{" "}</>}
-            Tickets are {cost} each {fromSeller}.
-            {!isMember && <> Free for Club Neighbor members, who get theirs here{memberFee ? <> for a {memberFee} booking fee</> : null}.</>}
-          </p>
-          {!signedIn && (
-            <p className="m-0 text-sm text-zinc-600">A member? <a href="/me" className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>, then come back for your ticket.</p>
+          <div className="flex flex-col gap-4 p-5">
+            <div className="flex items-center justify-between gap-3">
+              {heading}
+              {joined && <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium" style={{ color: GREEN }}>You&rsquo;re in</span>}
+            </div>
+            <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-3xl font-semibold leading-none text-zinc-900">{cost}</span>
+              <span className="text-sm text-zinc-600">{joined ? `Next, buy your ticket ${fromSeller}.` : `Tickets are sold ${fromSeller}.`}</span>
+            </p>
+            {isMember && <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">Not covered by Club Neighbor this month,</span> so this one is the normal price.</p>}
+            {joined && href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
+                style={{ backgroundColor: GREEN }}
+              >
+                Buy tickets on {outing.sourceLabel} <ArrowUpRight className="h-4 w-4" aria-hidden />
+              </a>
+            ) : !joined ? (
+              <p className="m-0 text-xs text-zinc-500">Join the plan first, then buy your ticket.</p>
+            ) : null}
+          </div>
+          {!isMember && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 bg-emerald-50/70 px-5 py-4">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-sm font-semibold" style={{ color: GREEN }}>Free with Club Neighbor</span>
+                <span className="text-sm text-zinc-600">
+                  Members pay {memberFee ? `only a ${memberFee} booking fee` : "nothing"}.{joinPrice ? ` ${joinPrice.replace(/^./, (c) => c.toUpperCase())}.` : ""}
+                  {!signedIn && <> Already a member? <a href="/me" className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>.</>}
+                </span>
+              </div>
+              {onJoinClub && (
+                <button
+                  type="button"
+                  onClick={onJoinClub}
+                  className="min-h-11 whitespace-nowrap rounded-xl border bg-transparent px-4 text-sm font-semibold transition-colors hover:bg-white"
+                  style={{ color: GREEN, borderColor: GREEN }}
+                >
+                  Join Club Neighbor
+                </button>
+              )}
+            </div>
           )}
         </>
       );
@@ -348,6 +400,8 @@ export function ClubNeighborOutingBox({ planId, onClaimed, onBuyUrl, hideLink = 
       </>
     );
   }
+
+  if (card) return <div className={`overflow-hidden rounded-2xl border border-zinc-200 bg-white ${className}`}>{card}</div>;
 
   return (
     <div className={`flex flex-col items-start gap-2.5 rounded-lg border border-zinc-200 bg-zinc-50 p-4 ${className}`}>
