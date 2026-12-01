@@ -117,6 +117,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const canDelete = me.isOwner && crew.origin === "friends";
   const [deleted, setDeleted] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // Turning a one-time crew back on asks how often first (AgainChooser).
+  const [askAgain, setAskAgain] = useState(false);
   // "It's a go" on an event another crew already has a night for: this crew joined it.
   const [eventNote, setEventNote] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -474,9 +476,21 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 label="Friend Mode"
                 checked={crew.enabled !== false}
                 disabled={busy !== null}
-                onChange={(v) => act("fm", () => run("setFriendModeOnCalendar", auth, { calendarId: crew.id, enabled: v }))}
+                onChange={(v) => {
+                  // A one-time crew coming back on: once more, or regularly? Ask first.
+                  if (v && crew.enabled === false && (crew.oneTime || crew.lastOneTime)) { setAskAgain(true); return; }
+                  act("fm", () => run("setFriendModeOnCalendar", auth, { calendarId: crew.id, enabled: v }));
+                }}
               />
             </div>
+          )}
+          {me.isOwner && askAgain && (
+            <AgainChooser
+              night={night}
+              busy={busy}
+              onPick={(params) => act("again", async () => { await run("runCrewAgain", auth, { calendarId: crew.id, ...params }); setAskAgain(false); })}
+              onCancel={() => setAskAgain(false)}
+            />
           )}
           {crew.joinedCount < crew.quorum && (
             <p className="m-0 text-sm text-fm-ink-2">
@@ -499,14 +513,12 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                   : `${(names[crew.ownerId || ""] || "The organizer").split(" ")[0]} can plan another one.`}
               </p>
               {me.isOwner && (
-                <div className="flex flex-wrap gap-2">
-                  <Button disabled={busy !== null} onClick={() => act("again", () => run("runCrewAgain", auth, { calendarId: crew.id, oneTime: true }))}>
-                    {busy === "again" ? "Starting…" : ev ? "Another night" : "Another one"}
-                  </Button>
-                  <Button kind="ghost" disabled={busy !== null} onClick={() => act("again", () => run("runCrewAgain", auth, { calendarId: crew.id, oneTime: false, rhythmDays: 28 }))}>
-                    Make it monthly
-                  </Button>
-                </div>
+                <AgainChooser
+                  inline
+                  night={night}
+                  busy={busy}
+                  onPick={(params) => act("again", () => run("runCrewAgain", auth, { calendarId: crew.id, ...params }))}
+                />
               )}
             </section>
           )}
@@ -1499,6 +1511,51 @@ function ImportingCard({ startedAt, onTick }: { startedAt: string; onTick: () =>
         <div className="h-full rounded-full bg-fm-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
       </div>
       <p className="m-0 text-sm text-fm-ink-2">Leaf is adding it to the book and naming the crew after it. This takes about half a minute.</p>
+    </section>
+  );
+}
+
+/**
+ * A one-time crew going again: just once more, or on a pace from now on.
+ * The organizer picks; Leaf starts finding a date right away (runCrewAgain).
+ */
+const AGAIN_CHOICES: { label: string; params: { oneTime: boolean; rhythmDays?: number } }[] = [
+  { label: "Just once more", params: { oneTime: true } },
+  { label: "Every week", params: { oneTime: false, rhythmDays: 7 } },
+  { label: "Every 2 weeks", params: { oneTime: false, rhythmDays: 14 } },
+  { label: "Monthly", params: { oneTime: false, rhythmDays: 28 } },
+];
+function AgainChooser({ night, busy, onPick, onCancel, inline = false }: {
+  night: string; busy: string | null; onPick: (params: { oneTime: boolean; rhythmDays?: number }) => void; onCancel?: () => void; inline?: boolean;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const body = (
+    <div className="flex flex-col gap-2.5">
+      <p className="m-0 text-sm font-semibold text-fm-ink-2">How often?</p>
+      <div className="grid grid-cols-2 gap-2">
+        {AGAIN_CHOICES.map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            disabled={busy !== null}
+            onClick={() => { setPicked(c.label); onPick(c.params); }}
+            className="flex min-h-11 items-center justify-center rounded-full border border-fm-line px-3 text-sm font-semibold text-fm-ink transition hover:bg-fm-card disabled:opacity-60"
+          >
+            {busy === "again" && picked === c.label ? "Starting…" : c.label}
+          </button>
+        ))}
+      </div>
+      <p className="m-0 text-xs text-fm-muted">{`Leaf starts finding a date for the next ${night} right away. You can change the pace later in Settings.`}</p>
+    </div>
+  );
+  if (inline) return body;
+  return (
+    <section className="flex flex-col gap-3 rounded-[24px] border border-fm-line bg-fm-surface p-5" aria-label="Turn this crew back on">
+      <p className="m-0 text-[15px] font-semibold text-fm-ink">{`Back on: once more, or regularly?`}</p>
+      {body}
+      {onCancel && (
+        <button type="button" onClick={onCancel} className="min-h-11 w-fit text-sm text-fm-muted underline underline-offset-4 hover:text-fm-ink">Not now</button>
+      )}
     </section>
   );
 }
