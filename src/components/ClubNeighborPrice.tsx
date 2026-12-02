@@ -252,6 +252,8 @@ export function ClubNeighborOutingBox({ planId, onClaimed, joined = false, buyHr
             {heading}
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium" style={{ color: GREEN }}>Member</span>
           </div>
+          {/* Going from a plain RSVP, with no ticket behind it: say so, since the page already calls them attending. */}
+          {joined && <p className="m-0 text-sm text-zinc-600"><span className="font-semibold text-zinc-900">You&rsquo;re in, but you don&rsquo;t have your ticket yet.</span> Get it here so Leaf buys your seat.</p>}
           <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-3xl font-semibold leading-none text-zinc-900">{memberFee || "Free"}</span>
             <s className="text-sm text-zinc-500">{cost}</s>
@@ -267,7 +269,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, joined = false, buyHr
               feeCents={memberFeeCents}
               brandColor={GREEN}
               free
-              label="Get my spot"
+              label={joined ? "Get my ticket" : "Get my spot"}
               onPaid={() => { void load(); onClaimed?.(); }}
             />
           ) : (
@@ -278,7 +280,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, joined = false, buyHr
               className="w-full rounded-xl py-3.5 text-[15px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               style={{ backgroundColor: GREEN }}
             >
-              {busy ? "One moment…" : "Get my spot"}
+              {busy ? "One moment…" : joined ? "Get my ticket" : "Get my spot"}
             </button>
           )}
           {closes && <p className="m-0 text-center text-xs text-zinc-500">Member tickets close {closes}</p>}
