@@ -17,6 +17,7 @@ import PlanInviteBanner from "@/components/PlanInviteBanner";
 import { p2pPriceShort, type P2pSplitSummary } from "@/lib/p2p";
 import { mapsSearchHref } from "@/lib/maps-link";
 import { ClubNeighborOutingBox, outingAbout } from "@/components/ClubNeighborPrice";
+import PlanDonationCard from "@/components/PlanDonationCard";
 
 type Variant = "standalone" | "copy" | "privateCalendar";
 
@@ -258,6 +259,9 @@ export default function StandalonePlanCard({
               {outingAbout(description)}
             </p>
           ) : null}
+
+          {/* The host's donation item: anyone can chip in, RSVP or not. */}
+          {variant !== "copy" ? <PlanDonationCard eventGroupId={eventGroupId} /> : null}
 
           {external ? (
             <div className="rounded-lg bg-zinc-50 p-4 space-y-2">

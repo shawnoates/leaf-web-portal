@@ -32,6 +32,7 @@ import FriendInviteCard from "./FriendInviteCard";
 import CopyHostLinkButton from "./CopyHostLinkButton";
 import TextFriendsDrawer from "./dashboard/TextFriendsDrawer";
 import PlanPaymentsProgress, { type P2pRosterSummary } from "./dashboard/PlanPaymentsProgress";
+import PlanDonationCard from "./PlanDonationCard";
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2";
@@ -1060,6 +1061,13 @@ export default function PlanDetailModal({
                 {linkError && !linkEditing && <p className="text-xs text-red-600">{linkError}</p>}
               </div>
             )}
+            </div>
+          )}
+
+          {/* The donation item: what's come in, or the way to add one. */}
+          {!plan.isPoll && (
+            <div className="space-y-2 empty:hidden">
+              <PlanDonationCard eventGroupId={plan.objectId} variant="host" />
             </div>
           )}
 

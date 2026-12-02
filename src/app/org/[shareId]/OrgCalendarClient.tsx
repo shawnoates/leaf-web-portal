@@ -51,6 +51,7 @@ import { AUDIENCE_COHORT_LABELS } from "@/lib/audience-cohorts";
 import { isVenueBlacklisted } from "@/lib/venue-blacklist";
 import { fetchVenuePhotoUrl } from "@/lib/google-places";
 import PlanAddonStack from "@/components/PlanAddonStack";
+import PlanDonationCard from "@/components/PlanDonationCard";
 import PaidRsvp from "@/components/PaidRsvp";
 import P2pPayCard from "@/components/P2pPayCard";
 import FriendInviteCard from "@/components/FriendInviteCard";
@@ -262,6 +263,8 @@ interface Plan {
   p2pAmountCents?: number | null;
   /** Host splits a total between however many come; set until it locks. */
   p2pSplit?: P2pSplitSummary | null;
+  /** The host's donation item, by name; the card loads from getPlanDonation. */
+  donationTitle?: string | null;
   addons?: {
     objectId: string;
     frameworkSlug: string;
@@ -1460,6 +1463,10 @@ function RsvpModal({
                 startIso={plan.dateISO || null}
               />
             )}
+
+            {/* The host's donation item. Giving needs no RSVP, so it shows
+                whatever came of this one. */}
+            {plan.donationTitle && <PlanDonationCard eventGroupId={plan.id} name={verify.name} />}
 
             {/* With a ticket, the picker opens from its Group chat button. */}
             {!isPendingResult && notificationId && (!ticketShown || showChatPicker) && (
@@ -3769,6 +3776,7 @@ export default function OrgCalendarClient() {
         clubOuting: p.clubOuting === true,
         clubOutingSeatCostCents: typeof p.clubOutingSeatCostCents === "number" ? p.clubOutingSeatCostCents : null,
         imageCredit: (p.imageCredit as Plan["imageCredit"]) ?? null,
+        donationTitle: typeof p.donationTitle === "string" ? p.donationTitle : null,
         addons: Array.isArray(p.addons)
           ? (p.addons as Record<string, unknown>[]).map((a) => ({
               objectId: a.objectId as string,
@@ -5901,6 +5909,20 @@ export default function OrgCalendarClient() {
                     );
                   })()}
 
+                  {/* Donation item: unlike an add-on, anyone can give without
+                      an RSVP, so this one is a button. It opens the plan,
+                      where the give card sits under the description. */}
+                  {plan.donationTitle && !plan.isPoll && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEvent(plan)}
+                      className="inline-flex self-start items-center gap-2 bg-zinc-100 rounded-lg px-3 py-2 text-left text-sm leading-5 font-light text-zinc-600 hover:bg-zinc-200"
+                    >
+                      {plan.donationTitle}
+                      <span className="font-medium text-zinc-900 underline">Chip in</span>
+                    </button>
+                  )}
+
                   <p className="text-zinc-500 leading-relaxed font-light text-lg line-clamp-3">
                     {plan.description}
                   </p>
@@ -7020,6 +7042,10 @@ export default function OrgCalendarClient() {
                 <p className="text-xl font-light leading-relaxed text-zinc-600 whitespace-pre-wrap">
                   {renderLinkedText(selectedEvent.clubOuting ? outingAbout(selectedEvent.description) : selectedEvent.description)}
                 </p>
+                {/* The host's donation item: anyone can chip in, RSVP or not. */}
+                {selectedEvent.donationTitle && !selectedEvent.isPoll && (
+                  <PlanDonationCard eventGroupId={selectedEvent.id} />
+                )}
                 {/* An outside event: who's going together, and that tickets
                     are bought on the source, not here. */}
                 {selectedEvent.external && !selectedEvent.isPoll && (
