@@ -206,7 +206,8 @@ export default function JoinCrewClient({ code }: { code: string }) {
     <CrewShell>
       <div className="mb-5 flex items-center gap-3">
         {party
-          ? <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-2xl">🎂</span>
+          // eslint-disable-next-line @next/next/no-img-element
+            ? <img src="/birthday-cake.jpg" alt="" className="h-12 w-12 rounded-xl object-cover" />
           : invite.image
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={invite.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
