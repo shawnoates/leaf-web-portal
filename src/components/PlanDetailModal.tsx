@@ -24,6 +24,7 @@ import {
   Vote,
   X,
 } from "lucide-react";
+import PersonSearchInput, { matchesPersonSearch } from "@/components/PersonSearchInput";
 import PlanAttendeeList, { isPendingStatus } from "./PlanAttendeeList";
 import { CrossPromoEyebrow } from "./CrossPromoBadge";
 import PlanIntroSection from "./PlanIntroSection";
@@ -347,6 +348,8 @@ export default function PlanDetailModal({
     { id: string; name: string; isCurrentHost: boolean; isSelf: boolean }[] | null
   >(null);
   const [secondBusyId, setSecondBusyId] = useState<string | null>(null);
+  // What's typed into the open picker's search box; cleared when one opens.
+  const [hostSearch, setHostSearch] = useState("");
   const [secondHostError, setSecondHostError] = useState<string | null>(null);
   const secondHost = secondHostOverride === undefined ? plan.secondHost ?? null : secondHostOverride;
   const hostNameNow = hostNameOverride || plan.hostName;
@@ -508,6 +511,7 @@ export default function PlanDetailModal({
   };
 
   const openChangeHost = async () => {
+    setHostSearch("");
     setShowChangeHost(true);
     setChangeHostError(null);
     if (hostCandidates) return; // already loaded
@@ -573,6 +577,7 @@ export default function PlanDetailModal({
   };
 
   const openSecondHost = async () => {
+    setHostSearch("");
     setShowSecondHost(true);
     setShowChangeHost(false);
     setSecondHostError(null);
@@ -932,13 +937,18 @@ export default function PlanDetailModal({
                     </span>
                   </label>
                 )}
+                {hostCandidates && hostCandidates.length > 0 && (
+                  <PersonSearchInput value={hostSearch} onChange={setHostSearch} className="mx-3 mt-3" />
+                )}
                 <div className="max-h-64 overflow-y-auto p-1">
                   {loadingCandidates ? (
                     <div className="flex items-center justify-center py-6">
                       <div className="w-5 h-5 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin" />
                     </div>
+                  ) : hostCandidates && hostCandidates.length > 0 && !hostCandidates.some((c) => matchesPersonSearch(c.name, hostSearch)) ? (
+                    <p className="text-sm text-zinc-400 text-center py-6 px-4">No one matches &ldquo;{hostSearch.trim()}&rdquo;.</p>
                   ) : hostCandidates && hostCandidates.length > 0 ? (
-                    hostCandidates.map((c) => (
+                    hostCandidates.filter((c) => matchesPersonSearch(c.name, hostSearch)).map((c) => (
                       <button
                         key={c.id}
                         onClick={() => { if (!c.isCurrentHost) handleChangeHost(c); }}
@@ -994,13 +1004,18 @@ export default function PlanDetailModal({
                 {secondHostError && (
                   <p className="text-xs text-red-500 px-4 pt-3">{secondHostError}</p>
                 )}
+                {secondCandidates && secondCandidates.some((c) => !c.isCurrentHost) && (
+                  <PersonSearchInput value={hostSearch} onChange={setHostSearch} className="mx-3 mt-3" />
+                )}
                 <div className="max-h-64 overflow-y-auto p-1 mt-2">
                   {!secondCandidates ? (
                     <div className="flex items-center justify-center py-6">
                       <div className="w-5 h-5 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin" />
                     </div>
+                  ) : secondCandidates.some((c) => !c.isCurrentHost) && !secondCandidates.some((c) => !c.isCurrentHost && matchesPersonSearch(c.name, hostSearch)) ? (
+                    <p className="text-sm text-zinc-400 text-center py-6 px-4">No one matches &ldquo;{hostSearch.trim()}&rdquo;.</p>
                   ) : secondCandidates.filter((c) => !c.isCurrentHost).length > 0 ? (
-                    secondCandidates.filter((c) => !c.isCurrentHost).map((c) => (
+                    secondCandidates.filter((c) => !c.isCurrentHost && matchesPersonSearch(c.name, hostSearch)).map((c) => (
                       <button
                         key={c.id}
                         onClick={() => handleSetSecondHost(c.id)}

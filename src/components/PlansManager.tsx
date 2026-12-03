@@ -23,6 +23,7 @@ import { hostCandidateLabel, isSeriesLimitError, seriesStatusChip, type SeriesHo
 import { resolveAIEventDate, FLOATING_EVENT_TZ } from "@/lib/ai-event-date";
 import { processImageFile, IMAGE_ACCEPT } from "@/lib/image-utils";
 import VenueSearch from "@/components/VenueSearch";
+import PersonSearchInput, { matchesPersonSearch } from "@/components/PersonSearchInput";
 import { Calendar, Camera, Check, Cloud, CloudRain, ImagePlus, Link2, Lock, MapPin, MessageCircle, MessageSquareText, Pencil, Plus, RefreshCw, Repeat, Sparkles, Sun, UserCheck, Users, X } from "lucide-react";
 
 // Renders a plan cover image with a Calendar-icon placeholder fallback when
@@ -762,6 +763,9 @@ export default function PlansManager({
   const [seriesBusy, setSeriesBusy] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
   const [changingSeriesHostFor, setChangingSeriesHostFor] = useState<string | null>(null);
+  // What's typed into the open host picker's search box (a series' "Hand it
+  // to" row or the Assign-a-Host sheet); cleared when either opens.
+  const [hostSearch, setHostSearch] = useState("");
   // Followers + past RSVPers, loaded when a Change host row opens.
   const [seriesHostCandidates, setSeriesHostCandidates] = useState<SeriesHostCandidate[] | null>(null);
   function openChangeSeriesHost(seriesId: string) {
@@ -769,6 +773,7 @@ export default function PlansManager({
       setChangingSeriesHostFor(null);
       return;
     }
+    setHostSearch("");
     setChangingSeriesHostFor(seriesId);
     if (seriesHostCandidates === null) {
       Parse.Cloud.run("getSeriesHostCandidates", { calendarId })
@@ -1632,6 +1637,7 @@ export default function PlansManager({
   function openAssignPicker(idea: PlanIdea) {
     setAssignError(null);
     setAssignDate("");
+    setHostSearch("");
     setAssigningIdea(idea);
     setHostCandidates(null);
     if (!idea.objectId || idea.isFeatured) return;
@@ -2026,8 +2032,11 @@ export default function PlansManager({
                           {seriesHostCandidates === null && (
                             <RefreshCw className="w-3 h-3 animate-spin text-zinc-400" />
                           )}
+                          {seriesHostCandidates && seriesHostCandidates.length > 0 && (
+                            <PersonSearchInput value={hostSearch} onChange={setHostSearch} className="w-44" />
+                          )}
                           {(seriesHostCandidates || [])
-                            .filter((m) => m.id !== s.host?.id)
+                            .filter((m) => m.id !== s.host?.id && matchesPersonSearch(m.name, hostSearch))
                             .map((m) => (
                               <button
                                 key={m.id}
@@ -2041,6 +2050,10 @@ export default function PlansManager({
                             ))}
                           {seriesHostCandidates && seriesHostCandidates.length === 0 && (
                             <span className="text-[11px] text-zinc-400">Nobody has followed or RSVP&apos;d yet.</span>
+                          )}
+                          {seriesHostCandidates && seriesHostCandidates.length > 0 && hostSearch.trim() &&
+                            !seriesHostCandidates.some((m) => m.id !== s.host?.id && matchesPersonSearch(m.name, hostSearch)) && (
+                            <span className="text-[11px] text-zinc-400">No one matches &ldquo;{hostSearch.trim()}&rdquo;.</span>
                           )}
                         </div>
                       )}
@@ -2752,6 +2765,9 @@ export default function PlansManager({
               />
             </div>
             )}
+            {members.length > 0 && (
+              <PersonSearchInput value={hostSearch} onChange={setHostSearch} className="mx-5 mt-3" />
+            )}
             <div className="overflow-y-auto p-2">
               {/* An "AI-assisted host" option led this list until 2026-09-02.
                   A plan is handed to a person now, so the list is only people. */}
@@ -2761,12 +2777,12 @@ export default function PlansManager({
               {loadingCandidates && (
                 <p className="text-xs text-zinc-400 px-3 py-2.5">Finding suggested hosts…</p>
               )}
-              {hostCandidates && hostCandidates.length > 0 && (
+              {hostCandidates && hostCandidates.some((c) => matchesPersonSearch(c.name, hostSearch)) && (
                 <>
                   <p className="px-3 pt-2 pb-1 text-[9px] font-semibold tracking-[0.12em] uppercase text-zinc-400">
                     Suggested hosts
                   </p>
-                  {hostCandidates.map((c) => (
+                  {hostCandidates.filter((c) => matchesPersonSearch(c.name, hostSearch)).map((c) => (
                     <div
                       key={c.userId}
                       className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-zinc-50 transition-colors"
@@ -2829,8 +2845,10 @@ export default function PlansManager({
                 <p className="text-sm text-zinc-400 text-center py-8 px-4">
                   No members or followers yet. Once people join your calendar you can assign them as hosts.
                 </p>
+              ) : !members.some((m) => matchesPersonSearch(m.name, hostSearch)) ? (
+                <p className="text-sm text-zinc-400 text-center py-8 px-4">No one matches &ldquo;{hostSearch.trim()}&rdquo;.</p>
               ) : (
-                members.map((m) => (
+                members.filter((m) => matchesPersonSearch(m.name, hostSearch)).map((m) => (
                   <button
                     key={m.id}
                     onClick={() => handleAssignHost(assigningIdea, m.id)}
