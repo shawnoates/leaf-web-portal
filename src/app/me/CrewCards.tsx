@@ -578,11 +578,12 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
               <button className="row-btn ghost" disabled={!!busy} onClick={() => run(key, () => call("crewRsvp", { cycleId: a.cycleId, going: false }))}>Out</button>
             </> };
         case "book":
-          return { key, tag: "Book", title: `Book ${a.venue?.name || "the table"}`,
-            meta: [a.crewName, when(a.chosenOption), a.going ? `table for ${a.going}` : null].filter(Boolean).join(" · "),
+          return { key, tag: "Book", title: `Book ${a.venue?.name || "it"}?`,
+            meta: [a.crewName, when(a.chosenOption), a.going ? `${a.going} going` : null].filter(Boolean).join(" · "),
             act: <>
-              {a.bookingUrl && <a className="row-btn ghost" href={a.bookingUrl} target="_blank" rel="noreferrer">Book</a>}
-              <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, () => call("markCrewBooked", { cycleId: a.cycleId }))}>Booked ✓</button>
+              {a.bookingUrl && <a className="ny-link" href={a.bookingUrl} target="_blank" rel="noreferrer">Book ↗</a>}
+              <button className="ny-icon yes" aria-label="Booked" title="Booked" disabled={!!busy} onClick={() => run(key, () => call("markCrewBooked", { cycleId: a.cycleId }))}>✓</button>
+              <button className="ny-icon" aria-label="Doesn't need booking" title="Doesn't need booking" disabled={!!busy} onClick={() => run(key, () => call("markCrewNoBooking", { cycleId: a.cycleId }))}>✕</button>
             </> };
         case "again":
           return { key, tag: "Again", title: `Another night with ${a.crewName}?`,

@@ -3768,6 +3768,12 @@ const CSS = `
 .leafme .ny-book{background:#eef3ff;color:#3754a8}
 .leafme .ny-row .row-act{display:flex;gap:6px}
 .leafme .ny-busy{opacity:.55;pointer-events:none}
+.leafme .ny-row .row-act{align-items:center}
+.leafme .ny-link{font-size:12px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;margin-right:6px}
+.leafme .ny-icon{width:34px;height:34px;border-radius:50%;border:1px solid var(--edge);background:var(--paper);color:var(--ink);
+  font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.leafme .ny-icon.yes{background:var(--ink);border-color:var(--ink);color:#fff}
+.leafme .ny-icon:disabled{opacity:.5}
 .leafme .ny-err{margin-top:8px;font-size:12.5px;color:#b42318}
 .leafme .row{display:flex;gap:14px;padding:12px 4px;border-top:1px solid var(--line)}
 .leafme .row.last{border-bottom:1px solid var(--line)}
