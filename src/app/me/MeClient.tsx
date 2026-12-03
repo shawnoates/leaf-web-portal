@@ -3761,8 +3761,9 @@ const CSS = `
 .leafme .crew-faces>*+*{margin-left:-8px}
 .leafme .crew-faces-more{background:var(--recessed)!important;color:var(--muted)!important}
 /* ---- Needs you ---- */
-.leafme .ny-tag{flex:none;align-self:center;width:52px;text-align:center;font-family:var(--mono);font-size:9px;font-weight:600;
-  letter-spacing:.08em;text-transform:uppercase;padding:5px 0;border-radius:6px;background:var(--green-tint);color:var(--green)}
+.leafme .ny-tag{display:inline-block;margin-bottom:4px;font-family:var(--mono);font-size:8.5px;font-weight:600;
+  letter-spacing:.09em;text-transform:uppercase;padding:2px 6px;border-radius:4px;background:var(--green-tint);color:var(--green)}
+.leafme .ny-row{align-items:center}
 .leafme .ny-vote,.leafme .ny-rsvp{background:#fff4e5;color:var(--orange)}
 .leafme .ny-book{background:#eef3ff;color:#3754a8}
 .leafme .ny-row .row-act{display:flex;gap:6px}
@@ -4117,6 +4118,9 @@ const CSS = `
   .leafme .row-btn{margin-top:9px;font-size:11.5px;padding:12px 16px;border-radius:8px}
   .leafme .row-text{flex-basis:calc(100% - 46px)}
   /* Crew rows stay on one line: icon, name and status, a small button. */
+  /* Needs you: no date column, so the buttons line up under the text. */
+  .leafme .ny-row .row-text{flex-basis:100%}
+  .leafme .ny-row .row-act{flex-basis:100%;margin-left:0}
   .leafme .row.crew-row{flex-wrap:nowrap;align-items:center}
   .leafme .row.crew-row .crew-ico{width:40px;height:40px}
   .leafme .row.crew-row .row-text{flex:1 1 auto;flex-basis:auto}

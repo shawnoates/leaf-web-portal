@@ -597,8 +597,8 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
     ...again.map((g) => {
       const key = `go-${g.planId}`;
       const names = g.people.filter((p) => !p.me).map((p) => p.name.split(" ")[0]);
-      return { key, tag: "Again", title: `Do ${g.title} again?`,
-        meta: [names.length ? `With ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` +${names.length - 3}` : ""}` : null, g.inCount ? `${g.inCount} in` : null].filter(Boolean).join(" · "),
+      return { key, tag: "Again", title: "Do this again?",
+        meta: [g.title, names.length ? `With ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` +${names.length - 3}` : ""}` : null, g.inCount ? `${g.inCount} in` : null].filter(Boolean).join(" · "),
         act: <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, () => Parse.Cloud.run("setGoAgain", { planId: g.planId, in: true }))}>I&rsquo;m in</button> };
     }),
   ];
@@ -612,8 +612,8 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
       <div className="rows">
         {rows.map((r, i) => (
           <article key={r.key} className={`row ny-row ${i === rows.length - 1 ? "last" : ""} ${busy === r.key ? "ny-busy" : ""}`}>
-            <span className={`ny-tag ny-${r.tag.toLowerCase()}`}>{r.tag}</span>
             <div className="row-text">
+              <span className={`ny-tag ny-${r.tag.toLowerCase()}`}>{r.tag}</span>
               <h3 className="row-title">{r.title}</h3>
               {r.meta && <div className="row-meta">{r.meta}</div>}
             </div>
