@@ -4127,6 +4127,8 @@ const CSS = `
   /* Needs you: no date column, so the buttons line up under the text. */
   .leafme .ny-row .row-text{flex-basis:100%}
   .leafme .ny-row .row-act{flex-basis:100%;margin-left:0}
+  /* Booking's ✓ / ✕ sit at the right edge, the link beside them. */
+  .leafme .ny-row .row-act:has(.ny-icon){justify-content:flex-end}
   .leafme .row.crew-row{flex-wrap:nowrap;align-items:center}
   .leafme .row.crew-row .crew-ico{width:40px;height:40px}
   .leafme .row.crew-row .row-text{flex:1 1 auto;flex-basis:auto;min-width:0}

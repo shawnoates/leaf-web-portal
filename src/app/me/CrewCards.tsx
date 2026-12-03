@@ -581,7 +581,7 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
           return { key, tag: "Book", title: `Book ${a.venue?.name || "it"}?`,
             meta: [a.crewName, when(a.chosenOption), a.going ? `${a.going} going` : null].filter(Boolean).join(" · "),
             act: <>
-              {a.bookingUrl && <a className="ny-link" href={a.bookingUrl} target="_blank" rel="noreferrer">Book ↗</a>}
+              {a.bookingUrl && <a className="ny-link" href={a.bookingUrl} target="_blank" rel="noreferrer">Link ↗</a>}
               <button className="ny-icon yes" aria-label="Booked" title="Booked" disabled={!!busy} onClick={() => run(key, () => call("markCrewBooked", { cycleId: a.cycleId }))}>✓</button>
               <button className="ny-icon" aria-label="Doesn't need booking" title="Doesn't need booking" disabled={!!busy} onClick={() => run(key, () => call("markCrewNoBooking", { cycleId: a.cycleId }))}>✕</button>
             </> };
