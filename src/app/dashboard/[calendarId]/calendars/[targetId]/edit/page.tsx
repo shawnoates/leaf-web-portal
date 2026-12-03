@@ -312,7 +312,6 @@ export default function EditCalendarPage() {
         allowFollowersToHost,
         includeTicketedEvents,
         isPrivate,
-        hidePlanIdeas,
         hideCustomPlans,
         hideDeals,
         orgType,
@@ -763,12 +762,11 @@ export default function EditCalendarPage() {
 
         {/* ─── Advanced ──────────────────────────────────────────── */}
         <Section title="Advanced" defaultOpen={false}>
-          <ToggleRow
-            title="Show suggested and featured plans"
-            hint="Let members browse and host AI-suggested and Leaf-featured plans"
-            checked={!hidePlanIdeas}
-            onChange={(v) => setHidePlanIdeas(!v)}
-          />
+          {/* No on/off switch for suggestions any more: generated ideas live in
+              the dashboard, not on the calendar, so there is nothing for members
+              to be shown or spared. A calendar that had them switched off keeps
+              that stored setting (it is read here, never written), and the two
+              rows below stay hidden for it. */}
           {!hidePlanIdeas && (
             <Link
               href={`/dashboard/${orgId}?tab=settings`}
