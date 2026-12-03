@@ -218,6 +218,10 @@ function DashboardPageInner() {
           <p className="text-sm text-zinc-500 mt-2">
             You manage {orgs.length} calendars. Open one to keep going, or set up a new one.
           </p>
+          {/* Owners have plans and crews of their own too: those live on Home. */}
+          <Link href="/me" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-700 underline underline-offset-4 hover:text-zinc-900">
+            Your own plans and crews are on Home &rarr;
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">

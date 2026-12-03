@@ -20,7 +20,7 @@ type Home = {
 
 /**
  * Where someone lands without a `next`:
- * - runs a calendar → /dashboard (their calendars are the work);
+ * - runs a calendar and has no crews or plans of their own → /dashboard;
  * - in exactly one crew or party, nothing else going on → that crew's page
  *   (it's their home);
  * - otherwise → /me, Home: every plan and crew in one place.
@@ -28,10 +28,12 @@ type Home = {
 async function landingFor(): Promise<string> {
   try {
     const d = (await Parse.Cloud.run("getMeDashboard", {})) as Home;
-    if (d.person?.ownsCalendars) return "/dashboard";
     const crews = (d.crews || []).filter((c) => c.status !== "off" && c.status !== "invited");
     const crewPlans = new Set(crews.map((c) => c.nextPlanId).filter(Boolean));
     const otherPlans = (d.plans || []).filter((p) => !crewPlans.has(p.id));
+    // An owner with nothing of their own goes to their calendars; one who also
+    // has crews or plans goes Home (it links to the dashboard).
+    if (d.person?.ownsCalendars) return crews.length || otherPlans.length ? "/me" : "/dashboard";
     if (crews.length === 1 && otherPlans.length === 0) return `/${crews[0].party ? "birthday" : "crew"}/${crews[0].crewId}`;
   } catch { /* Home works for everyone */ }
   return "/me";
