@@ -42,15 +42,15 @@ export const organizationsContent: MarketingContent = {
     {
       number: "03",
       title: "Members host, people RSVP",
-      body: "Members claim a plan and run it. Anyone RSVPs with a phone number and gets SMS reminders. No app required.",
+      body: "Members propose a plan and run it. Anyone RSVPs with a phone number and gets SMS reminders. No app required.",
     },
   ],
 
   toolkitHeading: "Built for real community building",
   toolkit: [
     {
-      title: "AI-suggested plans, ready to host",
-      body: "Curated plans matched to your org's vibe and location, every week. Real venues, smart timing.",
+      title: "AI-suggested ideas, ready to host",
+      body: "Five new ideas in your dashboard every week, matched to your org's vibe and location. Real venues, smart timing.",
     },
     {
       title: "A branded calendar page",
@@ -155,7 +155,7 @@ export const organizationsContent: MarketingContent = {
 
   faq: [
     {
-      q: "What are AI-suggested plans?",
+      q: "What are AI-suggested ideas?",
       a: "Every week, Leaf automatically generates personalized, ready-to-host ideas for your calendar based on your location, vibe, and preferences. They land in your dashboard with real venues, smart timing, and images. Each just needs a host, so you can run one yourself or hand it to a co-host. Every calendar gets 5 new ideas per week.",
     },
     {
