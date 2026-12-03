@@ -2865,12 +2865,14 @@ function AddBirthday({ auth, onDone }: { auth: CrewAuth; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [hidden, setHidden] = useState(false);
+  // Its own consent, unticked: crew-text consent doesn't cover this.
+  const [textMe, setTextMe] = useState(false);
   if (hidden) return null;
   const save = async () => {
     setBusy(true);
     setError("");
     try {
-      await run("setMyBirthday", auth, { month, day });
+      await run("setMyBirthday", auth, { month, day, marketingOptIn: textMe });
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save that.");
@@ -2898,6 +2900,10 @@ function AddBirthday({ auth, onDone }: { auth: CrewAuth; onDone: () => void }) {
         {/* Not now: never asked again, in any crew. */}
         <Button small kind="ghost" onClick={() => { setHidden(true); void run("skipMyBirthday", auth).catch(() => {}); }}>Not now</Button>
       </div>
+      <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
+        <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
+      </label>
       {error && <p className="mb-0 mt-2 text-sm text-fm-danger">{error}</p>}
     </section>
   );
