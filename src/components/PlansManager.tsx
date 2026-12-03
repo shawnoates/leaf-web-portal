@@ -82,6 +82,10 @@ interface PlanIdea {
   // Nullable: a date-only featured suggestion has no UTC instant to send, and
   // an AI idea can arrive before the generator stamps a fallback date.
   date: string | null;
+  // A dashboard idea (generated, sourceKind "dashboard") has no `date`: the
+  // owner or co-host picks the day when hosting it or assigning a host. Only
+  // a real show or game carries the day it happens, here.
+  eventDate?: string | null;
   image: string | null;
   // Venue chosen when the suggestion was created — carries place id/photo so
   // the host modal can pre-select it as a real card.
@@ -128,6 +132,7 @@ interface RawPlanIdea {
   title: string;
   description: string;
   date: string | null;
+  eventDate?: string | null;
   image: string | null;
   location: { name: string; address: string; placeId?: string | null; photoUrl?: string | null; rating?: number | null } | null;
   ideaSeriesId?: string | null;
@@ -148,6 +153,16 @@ interface RawPlanIdea {
   suggestedByName?: string | null;
 }
 
+/** "YYYY-MM-DD" + "HH:mm" in the browser's zone, with its offset: the shape
+ *  HostIdeaModal sends, so the server anchors the wall clock where the owner is. */
+function localDateTimeWithOffset(dateVal: string, timeVal: string): string {
+  const offset = new Date().getTimezoneOffset();
+  const sign = offset <= 0 ? "+" : "-";
+  const absH = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
+  const absM = String(Math.abs(offset) % 60).padStart(2, "0");
+  return `${dateVal}T${timeVal}${sign}${absH}:${absM}`;
+}
+
 /**
  * One mapper for both readers of that array — the initial fetch and the
  * post-Regenerate poll. They used to carry separate copies of this, and the
@@ -164,6 +179,7 @@ function mapPlanIdea(idea: RawPlanIdea): PlanIdea {
     title: idea.title,
     description: idea.description,
     date: idea.date,
+    eventDate: idea.eventDate ?? null,
     image: idea.image || null,
     location: idea.location,
     ideaSeriesId: idea.ideaSeriesId || null,
@@ -418,7 +434,9 @@ function IdeaCard({
             ? idea.whenLabel
             : date
               ? date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
-              : "Waiting on host"}
+              : idea.sourceKind === "dashboard"
+                ? "No date yet"
+                : "Waiting on host"}
         </p>
         {idea.sourceKind === "memberShare" && idea.suggestedByName && (
           <p className="text-[11px] text-zinc-500 mb-1 truncate">
@@ -755,6 +773,8 @@ export default function PlansManager({
   // user id mid-assignment (for the row spinner).
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
   const [assigningIdea, setAssigningIdea] = useState<PlanIdea | null>(null);
+  // The day chosen in the assign picker, for an idea that has none ("YYYY-MM-DD").
+  const [assignDate, setAssignDate] = useState("");
   const [assignBusyUserId, setAssignBusyUserId] = useState<string | null>(null);
   const [assignError, setAssignError] = useState<string | null>(null);
   // Ranked suggested hosts for the idea currently in the assign picker.
@@ -825,7 +845,10 @@ export default function PlansManager({
         // opening day), so it enters the spread already pinned: it keeps its own
         // day and doesn't eat a cadence slot. Fanning it out is what put the US
         // Open six weeks after the tournament started.
-        planIdeas.map((i) =>
+        // A dashboard idea is dateless on purpose. The spread hands any
+        // undated idea the next free cadence slot, which would print a made-up
+        // day on its card, so those stay out of it.
+        planIdeas.filter((i) => i.isFeatured || i.date).map((i) =>
           i.isFeatured
             ? { id: i.objectId, date: featuredWallClockDate(i)?.toISOString() ?? null, datePinned: true }
             : { id: i.objectId, date: i.date, isManual: i.isManual, datePinned: i.datePinned }
@@ -837,7 +860,10 @@ export default function PlansManager({
   const spreadDateOf = (idea: PlanIdea): Date | null =>
     idea.isFeatured
       ? featuredWallClockDate(idea)
-      : spreadIdeaDates.get(idea.objectId) ?? (idea.date ? new Date(idea.date) : null);
+      : spreadIdeaDates.get(idea.objectId)
+        ?? (idea.date ? new Date(idea.date) : null)
+        // Dateless, unless it is a real show or game.
+        ?? (idea.eventDate ? new Date(idea.eventDate) : null);
 
   // Upgrade gate
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
@@ -1107,7 +1133,11 @@ export default function PlansManager({
       setOrgExcludeKeywords(Array.isArray(page.orgExcludeKeywords) ? page.orgExcludeKeywords : []);
       setOrgBrandColor(page.orgBrandColor ?? null);
       setRequireApprovalDefault(page.requireApprovalDefault === true);
-      const allIdeas = (page.planIdeas || []).map(mapPlanIdea);
+      // Generated and follower-shared ideas no longer ride in the public
+      // `planIdeas`; the server sends them to the owner and co-hosts as
+      // `dashboardIdeas`. (A server from before that split has no such field
+      // and still sends everything in `planIdeas`.)
+      const allIdeas = [...(page.planIdeas || []), ...(page.dashboardIdeas || [])].map(mapPlanIdea);
       // Dedupe by objectId (not title) — two distinct suggestions can share a
       // title (e.g. an owner manually adds one matching an AI suggestion), and
       // keying on title silently hid the newer row from this rail while the
@@ -1216,7 +1246,7 @@ export default function PlansManager({
         try {
           const dash = await Parse.Cloud.run("getOrgDashboard", { calendarId });
           const page = await Parse.Cloud.run("getOrgCalendarPage", { shareId: dash.shareId });
-          const rawIdeas = (page.planIdeas || []).map(mapPlanIdea);
+          const rawIdeas = [...(page.planIdeas || []), ...(page.dashboardIdeas || [])].map(mapPlanIdea);
           const seenIds = new Set<string>();
           const ideas = rawIdeas.filter((idea: PlanIdea) => {
             if (seenIds.has(idea.objectId)) return false;
@@ -1530,6 +1560,7 @@ export default function PlansManager({
   // instantly and candidates stream in).
   function openAssignPicker(idea: PlanIdea) {
     setAssignError(null);
+    setAssignDate("");
     setAssigningIdea(idea);
     setHostCandidates(null);
     if (!idea.objectId || idea.isFeatured) return;
@@ -1575,14 +1606,16 @@ export default function PlansManager({
       let date: string | undefined;
       if (spread) {
         const dateVal = `${spread.getFullYear()}-${String(spread.getMonth() + 1).padStart(2, "0")}-${String(spread.getDate()).padStart(2, "0")}`;
-        const timeVal = idea.preferredTime || "18:00";
-        const offset = new Date().getTimezoneOffset();
-        const sign = offset <= 0 ? "+" : "-";
-        const absH = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
-        const absM = String(Math.abs(offset) % 60).padStart(2, "0");
-        date = `${dateVal}T${timeVal}${sign}${absH}:${absM}`;
+        date = localDateTimeWithOffset(dateVal, idea.preferredTime || "18:00");
+      } else if (assignDate) {
+        // A dashboard idea has no day of its own; the picker asked for one.
+        date = localDateTimeWithOffset(assignDate, idea.preferredTime || "18:00");
       } else {
         date = idea.date || undefined;
+      }
+      if (!date) {
+        setAssignError("Pick a date for this plan first.");
+        return;
       }
       await Parse.Cloud.run("assignPlanIdeaHost", {
         calendarPlanId: idea.objectId,
@@ -2631,8 +2664,28 @@ export default function PlansManager({
             {assignError && (
               <p className="text-xs text-red-500 px-5 pt-3">{assignError}</p>
             )}
-            {/* For someone who isn't on the list yet (they asked you to post
-                their event): send them a link and they take it themselves. */}
+            {/* A dashboard idea has no day yet, and assigning publishes it
+                live, so the day is chosen here. The host link below is left
+                out for these: it publishes on the idea's own date, and there
+                isn't one. "Ask" still works, since that person picks the day
+                in the host form. */}
+            {!spreadDateOf(assigningIdea) ? (
+              <div className="px-5 py-3 border-b border-zinc-100">
+                <label htmlFor="assign-date" className="block text-xs text-zinc-500 mb-1.5">
+                  This idea has no date yet. Pick the day, then choose a host.
+                </label>
+                <input
+                  id="assign-date"
+                  type="date"
+                  value={assignDate}
+                  min={new Date().toISOString().split("T")[0]}
+                  onChange={(e) => { setAssignDate(e.target.value); setAssignError(null); }}
+                  className="w-full border border-zinc-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-500"
+                />
+              </div>
+            ) : (
+            /* For someone who isn't on the list yet (they asked you to post
+                their event): send them a link and they take it themselves. */
             <div className="px-5 py-3 border-b border-zinc-100">
               <p className="text-xs text-zinc-500 mb-1.5">Not on the list? Send them a link to host it.</p>
               <CopyHostLinkButton
@@ -2640,6 +2693,7 @@ export default function PlansManager({
                 className="px-3 py-1.5 rounded-full border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-400 transition-colors"
               />
             </div>
+            )}
             <div className="overflow-y-auto p-2">
               {/* An "AI-assisted host" option led this list until 2026-09-02.
                   A plan is handed to a person now, so the list is only people. */}

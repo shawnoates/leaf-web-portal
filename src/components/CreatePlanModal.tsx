@@ -86,6 +86,21 @@ interface Venue {
   placeId: string;
 }
 
+/** One of the calendar's waiting ideas, as getCalendarHostIdeas returns it. */
+interface HostIdea {
+  objectId: string;
+  title: string;
+  description: string;
+  image: string | null;
+  /** "HH:mm" */
+  time: string | null;
+  /** Set only for a real show or game (or a follower's share with a day). */
+  eventDate: string | null;
+  suggestedByName: string | null;
+  external: { source: string; id: string } | null;
+  venue: { name: string; address: string; placeId: string | null } | null;
+}
+
 /// Draft state for one stop past the primary — the primary uses the existing
 /// `selectedVenue` / `venueQuery` state so all the ordinary create paths stay
 /// single-venue. `time` is a 24h "HH:MM" that matches how iOS stores per-stop
@@ -489,6 +504,12 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
   const [helloPlanId, setHelloPlanId] = useState<string | null>(null);
   const [loadingImage, setLoadingImage] = useState(false);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+  // The calendar's waiting ideas (generated for it from its name, description,
+  // area and settings, plus what followers shared), offered as a pick-list.
+  // Picking one fills the form; its id goes back on save so the server takes
+  // it off the list once the plan is live.
+  const [hostIdeas, setHostIdeas] = useState<HostIdea[]>([]);
+  const [pickedIdea, setPickedIdea] = useState<HostIdea | null>(null);
   const [unsplashPhotos, setUnsplashPhotos] = useState<{ id: string; url: string; thumbUrl: string; alt: string; photographerName: string; photographerUrl: string }[]>([]);
   const [unsplashLoading, setUnsplashLoading] = useState(false);
   // When the prompt bar populates unsplashPhotos with the LLM's vibe-tuned
@@ -790,6 +811,46 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
       });
     return () => { cancelled = true; };
   }, [showPromptBar, selectedCalendarId]);
+
+  useEffect(() => {
+    if (!showPromptBar || !selectedCalendarId) return;
+    let cancelled = false;
+    setHostIdeas([]);
+    setPickedIdea(null);
+    Parse.Cloud.run("getCalendarHostIdeas", { calendarId: selectedCalendarId })
+      .then((result: { ideas?: HostIdea[] }) => {
+        if (!cancelled) setHostIdeas(Array.isArray(result?.ideas) ? result.ideas : []);
+      })
+      // Non-fatal: the row just doesn't show (also the case for a follower,
+      // who isn't allowed the list).
+      .catch(() => { if (!cancelled) setHostIdeas([]); });
+    return () => { cancelled = true; };
+  }, [showPromptBar, selectedCalendarId]);
+
+  function pickHostIdea(idea: HostIdea) {
+    setPickedIdea(idea);
+    setTitle(idea.title);
+    setDescription(idea.description || "");
+    setPromptError(null);
+    if (idea.venue?.placeId) {
+      setSelectedVenue({ name: idea.venue.name, address: idea.venue.address, placeId: idea.venue.placeId });
+      setVenueQuery(idea.venue.name);
+    }
+    if (idea.image) {
+      setImageBase64(null);
+      setSelectedImageUrl(idea.image);
+      setImagePreview(idea.image);
+    }
+    if (idea.time) setTime(idea.time);
+    // Only a real show or game comes with a day. Otherwise the date stays as
+    // it was, for the host to choose.
+    if (idea.eventDate) {
+      const d = new Date(idea.eventDate);
+      if (!Number.isNaN(d.getTime())) {
+        setDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+      }
+    }
+  }
 
   async function handleConnectGoogleCalendar() {
     if (connectingGoogle) return;
@@ -1534,9 +1595,15 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
           // when hosted, dismissed when this saves as a suggestion instead.
           aiSourceEventUid: prefill?.aiSourceEventUid || undefined,
           aiSourceEventIndex: prefill?.aiSourceEventIndex,
+          // Filled from one of the calendar's waiting ideas: the server takes
+          // that idea off the list once this plan is live.
+          fromIdeaId: pickedIdea?.objectId,
           // The server re-reads the event and takes date, venue and ticket
-          // link from it.
-          external: externalEvent ? { source: externalEvent.source, id: externalEvent.externalId } : undefined,
+          // link from it. A picked idea that is a ticketed show goes the same
+          // way, so its tickets link carries over.
+          external: externalEvent
+            ? { source: externalEvent.source, id: externalEvent.externalId }
+            : pickedIdea?.external ?? undefined,
         })) as { success?: boolean; type?: string; eventGroupId?: string };
         // Trust the server's `type` over local `isHosted` — it's what got written.
         // "pending": a follower on an admin neighborhood calendar — the plan
@@ -1869,6 +1936,41 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
               </div>
             );
           })()}
+
+          {/* The calendar's waiting ideas. Shown until the form has a title of
+              its own, and kept while one is picked so it can be swapped. */}
+          {showPromptBar && !externalEvent && hostIdeas.length > 0 && (!title.trim() || pickedIdea) && (
+            <div className="space-y-1.5">
+              <p className="text-xs text-zinc-500">Ideas for this calendar</p>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                {hostIdeas.map((idea) => {
+                  const picked = pickedIdea?.objectId === idea.objectId;
+                  return (
+                    <button
+                      key={idea.objectId}
+                      type="button"
+                      aria-pressed={picked}
+                      title={idea.suggestedByName ? `${idea.title} (suggested by ${idea.suggestedByName})` : idea.title}
+                      onClick={() => pickHostIdea(idea)}
+                      className={`shrink-0 flex items-center gap-2 rounded-full border pl-1 pr-3.5 py-1 max-w-[240px] text-left ${
+                        picked ? "border-zinc-900 bg-zinc-50" : "border-zinc-200 hover:border-zinc-400"
+                      }`}
+                    >
+                      <span className="w-7 h-7 shrink-0 overflow-hidden rounded-full bg-zinc-100 flex items-center justify-center">
+                        {idea.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={idea.image} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5 text-zinc-300" />
+                        )}
+                      </span>
+                      <span className="text-xs font-medium text-zinc-800 truncate">{idea.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {prefill?.justification && !editMode && (
             <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-xs leading-snug">

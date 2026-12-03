@@ -358,6 +358,9 @@ interface PlanIdea {
   category: string;
   image: string;
   date: string | null;
+  /** A dashboard idea has no `date`. When it is a real show or game, the day
+   *  it happens; the host form pre-fills from it. */
+  eventDate?: string | null;
   icebreakerQuestion: string | null;
   suggestedCapacity: number | null;
   centroid: string | null;
@@ -502,7 +505,11 @@ interface OrgData {
   isOwner: boolean;
   isHost: boolean;
   plans: Plan[];
+  /** Ideas shown on the page: the owner's own suggestions, featured picks. */
   planIdeas: PlanIdea[];
+  /** Generated and follower-shared ideas. Never on the page itself: they are
+   *  the pick-list inside "Host something", and what an ?idea= link opens. */
+  backstageIdeas: PlanIdea[];
   /** ?src=<placard QR>: the scanned place's own suggested plans (welcome popup only). */
   placardIdeas?: PlanIdea[];
   placardWelcome?: { name: string; photoUrl: string | null } | null;
@@ -3805,6 +3812,7 @@ export default function OrgCalendarClient() {
         category: idea.category as string || "Activity",
         image: idea.image as string || "",
         date: idea.date as string || null,
+        eventDate: (idea.eventDate as string) || null,
         icebreakerQuestion: idea.icebreakerQuestion as string || null,
         suggestedCapacity: idea.suggestedCapacity as number || null,
         centroid: idea.centroid as string || null,
@@ -3844,7 +3852,26 @@ export default function OrgCalendarClient() {
         eventGroupId: (idea.eventGroupId as string) ?? null,
         afterSpot: (idea.afterSpot as PlanIdea["afterSpot"]) ?? null,
       });
-      const planIdeas: PlanIdea[] = (result.planIdeas || []).map(mapIdea);
+      // Generated and follower-shared ideas are for the people who run the
+      // calendar: they live in the dashboard, and here only inside the host
+      // form. The server sends them apart as `hostIdeas`; an idea opened by an
+      // ?idea= link also arrives pinned into `planIdeas`, and a server that
+      // predates the split still sends them all there, so both are sorted out
+      // of the page list here.
+      const isBackstageIdea = (i: PlanIdea) =>
+        !i.isFeatured &&
+        (i.sourceKind === "memberShare" ||
+          i.sourceKind === "dashboard" ||
+          (!i.sourceKind && !i.isManual));
+      const serverSplitsIdeas = Array.isArray(result.hostIdeas);
+      const sentIdeas: PlanIdea[] = (result.planIdeas || []).map(mapIdea);
+      const offPage = (i: PlanIdea) =>
+        isBackstageIdea(i) && (!serverSplitsIdeas || i.id === ideaId);
+      const planIdeas: PlanIdea[] = sentIdeas.filter((i) => !offPage(i));
+      const backstageIdeas: PlanIdea[] = [
+        ...sentIdeas.filter(offPage),
+        ...((result.hostIdeas || []) as Record<string, unknown>[]).map(mapIdea),
+      ].filter((i, idx, all) => all.findIndex((o) => o.id === i.id) === idx);
       const placardIdeas: PlanIdea[] = (result.placardWelcome?.ideas || []).map(mapIdea);
 
       // "Show suggested and featured plans" covers the AI starter cards too —
@@ -3884,6 +3911,7 @@ export default function OrgCalendarClient() {
         isHost: result.isHost || false,
         plans,
         planIdeas,
+        backstageIdeas,
         placardIdeas,
         placardWelcome: placardIdeas.length
           ? { name: String(result.placardWelcome?.name || ""), photoUrl: (result.placardWelcome?.photoUrl as string) || null }
@@ -4150,7 +4178,9 @@ export default function OrgCalendarClient() {
     if (!org || !ideaQueryId) return;
     if (autoOpenedIdeaRef.current === ideaQueryId) return;
     autoOpenedIdeaRef.current = ideaQueryId;
-    const match = org.planIdeas.find((i) => i.id === ideaQueryId);
+    const match =
+      org.planIdeas.find((i) => i.id === ideaQueryId) ??
+      org.backstageIdeas.find((i) => i.id === ideaQueryId);
     if (!match) {
       setToast("That suggestion is no longer open — someone may have hosted it.");
       setTimeout(() => setToast(null), 5000);
@@ -7954,9 +7984,13 @@ export default function OrgCalendarClient() {
                           // Prefill the spread cadence date so the modal
                           // matches the date shown on the idea's card;
                           // fall back to the server date.
+                          // A dashboard idea has no date of its own: blank
+                          // for the host to choose, unless it is a real show
+                          // or game, which is on its own day.
                           const d =
                             spreadIdeaDates.get(hostingIdea.id) ??
-                            (hostingIdea.date ? new Date(hostingIdea.date) : null);
+                            (hostingIdea.date ? new Date(hostingIdea.date) : null) ??
+                            (hostingIdea.eventDate ? new Date(hostingIdea.eventDate) : null);
                           return d ? d.toISOString().split("T")[0] : "";
                         })()}
                         className="w-full border-b border-zinc-300 py-4 text-xl font-light focus:outline-none focus:border-zinc-900 transition-colors"
@@ -8171,7 +8205,7 @@ export default function OrgCalendarClient() {
                     </p>
                   </div>
 
-                  {!org.hidePlanIdeas && !customFromDeal && !customFindingEvent && !customExternal && org.planIdeas.length > 0 && (
+                  {!org.hidePlanIdeas && !customFromDeal && !customFindingEvent && !customExternal && org.backstageIdeas.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs tracking-wider uppercase font-bold text-zinc-500">
                         Or host one of these ideas
@@ -8179,7 +8213,7 @@ export default function OrgCalendarClient() {
                       {/* One compact row: the ideas are a side door, not the
                           main way in, so they don't push the form down. */}
                       <div className="flex gap-2 overflow-x-auto snap-x -mx-8 md:-mx-16 px-8 md:px-16 pb-1">
-                        {org.planIdeas.filter((idea) => idea.image).map((idea) => (
+                        {org.backstageIdeas.slice(0, 8).map((idea) => (
                           <button
                             type="button"
                             key={idea.id}
