@@ -522,9 +522,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 {places?.length === 0 ? "Try another vibe or a different neighborhood."
                   : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
-              <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
+              <div className="-mx-5 flex scroll-px-5 snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 pt-1 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
                 {places === null
-                  ? Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-[260px] w-[240px] shrink-0 rounded-[22px] lg:w-auto ${s.shimmer}`} aria-hidden />)
+                  ? Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-[260px] w-[min(240px,72vw)] shrink-0 rounded-[22px] lg:w-auto ${s.shimmer}`} aria-hidden />)
                   : places.map((p, i) => {
                     const n = picked.findIndex((x) => x.placeId === p.placeId);
                     return (
@@ -533,7 +533,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                         type="button"
                         aria-pressed={n >= 0}
                         onClick={() => togglePlace(p)}
-                        className={`relative w-[240px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-fm-surface text-left transition lg:w-auto ${n >= 0 ? "ring-2 ring-fm-accent" : "ring-1 ring-fm-line-dim hover:ring-fm-line"} ${s.flip}`}
+                        className={`relative w-[min(240px,72vw)] shrink-0 snap-start overflow-hidden rounded-[22px] bg-fm-surface text-left transition lg:w-auto ${n >= 0 ? "ring-2 ring-fm-accent" : "ring-1 ring-fm-line-dim hover:ring-fm-line"} ${s.flip}`}
                         style={{ animationDelay: `${i * 70}ms` }}
                       >
                         <div className="relative h-[150px] bg-fm-card">
@@ -753,7 +753,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                           {(ALL_TIMES.includes(plan.time) ? ALL_TIMES : [...ALL_TIMES, plan.time].sort()).map((t) => <option key={t} value={t}>{clock(t)}</option>)}
                         </select>
                       </div>
-                      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar" role="group" aria-label={`Spots for ${plan.label}`}>
+                      <div className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 pt-0.5 no-scrollbar" role="group" aria-label={`Spots for ${plan.label}`}>
                         {spotsFor(plan.kind).slice(0, 8).map((p) => {
                           const n = plan.placeIds.indexOf(p.placeId);
                           return (
@@ -871,8 +871,8 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
       <Confetti count={8} />
       <div className="relative mx-auto flex min-h-dvh max-w-[1240px] flex-col px-5 pb-8 pt-6 lg:px-10">
         <nav className="flex h-12 items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 text-[18px] font-extrabold text-fm-ink no-underline">
-            <img src="/leaf-mark.png" alt="" className="h-7 w-7 rounded-lg" /> Leaf
+          <Link href="/" aria-label="Leaf home" className="flex items-center no-underline">
+            <img src="/leaf-logo-white.svg" alt="Leaf" className="h-7 w-auto" />
           </Link>
           <a href="/sign-in?next=/me" className="text-sm font-semibold text-fm-ink-2 no-underline hover:text-fm-ink">Sign in</a>
         </nav>
