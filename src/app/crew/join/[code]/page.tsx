@@ -3,11 +3,22 @@ import { SITE_URL } from "@/lib/site";
 import JoinCrewClient from "./JoinCrewClient";
 import { fetchCrewInvite, firstName, inviteIsEvening, paceLabel } from "./fetch-invite";
 
+/**
+ * Just the code: some share sheets glue the message onto the link
+ * ("…/crew/join/c15a…%20Shawn's birthday…"), and the server would read the
+ * hex letters in those words as more code.
+ */
+function cleanInviteCode(raw: string): string {
+  let s = raw;
+  try { s = decodeURIComponent(raw); } catch { /* keep raw */ }
+  return s.match(/^[a-f0-9]+/i)?.[0] ?? s;
+}
+
 type PageProps = { params: Promise<{ code: string }> };
 
 // og:image / twitter:image come from the colocated opengraph-image.tsx.
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { code } = await params;
+  const code = cleanInviteCode((await params).code);
   const invite = await fetchCrewInvite(code);
   const title = invite ? `Join ${invite.name} on Leaf` : "Join a crew · Leaf";
   const description = invite
@@ -25,6 +36,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 /** /crew/join/<code> — where a crew's shareable invite link lands. */
 export default async function JoinCrewPage({ params }: PageProps) {
-  const { code } = await params;
+  const code = cleanInviteCode((await params).code);
   return <JoinCrewClient code={code} />;
 }

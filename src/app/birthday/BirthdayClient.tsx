@@ -380,9 +380,11 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       ? `${possessive(first)} birthday weekend is coming up and Leaf is planning it: ${weekendLine(sortedPlans)}. Say which ones you're in for:`
       : `${possessive(first)} birthday is coming up and Leaf is planning it. Pick where and when:`;
     try {
-      if (navigator.share) { await navigator.share({ title: created.crewName, text, url: created.inviteLink }); return; }
+      // The link inside the text, on its own line: passed as a separate url,
+      // some share targets glue the text onto the link and break it.
+      if (navigator.share) { await navigator.share({ title: created.crewName, text: `${text}\n${created.inviteLink}` }); return; }
     } catch { /* closed the sheet */ }
-    await navigator.clipboard.writeText(`${text} ${created.inviteLink}`).catch(() => {});
+    await navigator.clipboard.writeText(`${text}\n${created.inviteLink}`).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
