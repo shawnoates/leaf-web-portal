@@ -31,9 +31,8 @@ import NewPlanModal, {
 } from "./NewPlanModal";
 import { PlanMiniMap, PlansRailMap, type MapPin } from "./PlanMaps";
 import {
-  CrewCardStack, CrewQuietCard, GoAgainPopup,
-  type CrewAction, type CrewRow, type GoAgain,
-} from "./CrewCards";
+  GoAgainPopup, NeedsYou,
+  type CrewAction, type CrewRow, type GoAgain } from "./CrewCards";
 import DealsOfferPopup, { ClubNeighborMemberLine, ClubNeighborReturn, dealsOfferDue, stampDealsOffer, type DealsOffer } from "@/components/DealsOfferPopup";
 import FriendModeIntro, { friendModeIntroDue, stampFriendModeIntro, type FriendModeSource } from "@/components/crew/FriendModeIntro";
 import FriendModeSetup from "@/components/dashboard/FriendModeSetup";
@@ -1165,8 +1164,6 @@ function DashboardView({
   const seriesInvites = data.seriesInvites || [];
   const crewActions = data.crewActions || [];
   const crews = data.crews || [];
-  // Crews you're in and that are on — the quiet crew card when nothing needs you.
-  const quietCrews = crews.filter((c) => c.status !== "invited" && c.status !== "off");
   // Start a crew (header, Your crews): null = closed.
   const [startCrew, setStartCrew] = useState<{ people: CrewPerson[]; name: string } | null>(null);
   const hostInvites = data.hostInvites || [];
@@ -1291,11 +1288,7 @@ function DashboardView({
               not their own next plan. One green card: a crew waiting on this person's answer (join, vote,
               IN/OUT, book) first, then "Do this again" for plans they went to,
               paged rather than stacked. */}
-          {crewActions.length > 0 || (data.goAgain || []).length > 0 ? (
-            <CrewCardStack actions={crewActions} goAgain={data.goAgain || []} onRefresh={onRefresh} />
-          ) : quietCrews.length > 0 ? (
-            <CrewQuietCard rows={quietCrews} />
-          ) : null}
+          <NeedsYou actions={crewActions} goAgain={data.goAgain || []} onRefresh={onRefresh} />
 
           {seriesInvites.length > 0 && (
             <SeriesInviteCard invites={seriesInvites} onAnswered={onRefresh} />
@@ -2282,18 +2275,16 @@ function YourCrews({ crews, actions, people, onStart }: {
         ) : null}
       </div>
       {live.length > 0 && (
-        <div className="ccards">
-          {shown.map((c) => <CrewHomeCard key={c.crewId} crew={c} voteDue={votes.has(c.crewId)} />)}
-          <button type="button" className="ccard ccard-start" onClick={() => onStart([], "")}>
-            <span className="ccard-plus" aria-hidden>+</span>
-            <span className="ccard-start-t">Start a crew</span>
-            <span className="ccard-start-d">Pick a few friends and how often. Leaf plans the nights.</span>
-          </button>
+        <div className="rows">
+          {shown.map((c, i) => <CrewHomeRow key={c.crewId} crew={c} voteDue={votes.has(c.crewId)} last={i === shown.length - 1} />)}
         </div>
       )}
-      {live.length > 3 && (
+      {live.length > 0 && (
         <div className="crew-more">
-          <button className="showmore" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${live.length - 3} more crew${live.length - 3 === 1 ? "" : "s"}`}</button>
+          {live.length > 3 && (
+            <button className="showmore" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${live.length - 3} more crew${live.length - 3 === 1 ? "" : "s"}`}</button>
+          )}
+          <button className="showmore crew-start" onClick={() => onStart([], "")}>+ Start a crew</button>
         </div>
       )}
     </section>
@@ -2321,76 +2312,41 @@ function daysToBirthday(mmdd: string | null): number | null {
 }
 
 /**
- * One crew on Home: who's in it and what's next, big enough to read at a
- * glance (the date, the place, who's going), with the one thing to do.
- * A birthday party gets the cake and its countdown.
+ * One crew on Home, one line: its icon (the cake for a party), name, and
+ * what's next (the date and place, the vote, or the birthday countdown).
+ * The answers it needs live in Needs you, so the row just opens it.
  */
-function CrewHomeCard({ crew: c, voteDue }: { crew: CrewRow; voteDue: boolean }) {
+function CrewHomeRow({ crew: c, voteDue, last }: { crew: CrewRow; voteDue: boolean; last: boolean }) {
   const href = `/${c.party ? "birthday" : "crew"}/${c.crewId}`;
   const n = c.next || { phase: "idle" as const };
-  const photo = n.phase === "set" || n.phase === "voting" || n.phase === "over" ? n.photo : null;
-  const faces = c.memberFaces || [];
-  const count = c.memberCount ?? faces.length + 1;
-  const bdayIn = c.party ? daysToBirthday(c.party.birthday) : null;
   const icon = c.party ? "/birthday-cake.jpg" : c.image || c.iconUrl || null;
-
-  let kicker = c.party ? (bdayIn === 0 ? "Birthday today" : bdayIn != null ? `Birthday in ${bdayIn} day${bdayIn === 1 ? "" : "s"}` : "Birthday") : c.status === "paused" ? "Paused" : "Next up";
-  let big: string = c.statusLine || "Nothing planned yet";
-  let small: string | null = null;
-  let progress: number | null = null;
-  let cta: { label: string; primary: boolean } = { label: "Open", primary: false };
-
-  if (n.phase === "set") {
-    big = shortDay(n.at) || "It\u2019s set";
-    small = [clock(n.at), n.venue].filter(Boolean).join(" \u00b7 ") || null;
-    if (!c.party) kicker = n.booked ? "Booked" : "It\u2019s on";
-    if (!n.myRsvp) cta = { label: "Are you in?", primary: true };
-  } else if (n.phase === "voting") {
-    big = n.places && n.places > 1 ? "Picking the night and place" : "Picking the night";
-    small = `${n.answered} of ${n.total} answered${n.venue && !(n.places && n.places > 1) ? ` \u00b7 ${n.venue}` : ""}`;
-    progress = n.total ? Math.min(1, n.answered / n.total) : 0;
-    if (voteDue || !n.voted) cta = { label: "Vote", primary: true };
-  } else if (n.phase === "over") {
-    kicker = "Last time";
-    big = n.venue || "A night out";
-    small = `${shortDay(n.at) || ""}${n.going ? ` \u00b7 ${n.going} went` : ""}`.replace(/^ \u00b7 /, "") || null;
-  } else if (n.phase === "picking") {
-    big = n.waiting ? "Waiting on people to join" : "Leaf is picking a place";
-    small = n.waiting ? "Invite a few more and Leaf starts planning." : "You\u2019ll get a text to vote on dates.";
-  }
-
+  const bdayIn = c.party ? daysToBirthday(c.party.birthday) : null;
+  let line = c.statusLine || "Nothing planned yet";
+  let tone = c.status === "paused" ? "" : "crew-on";
+  if (n.phase === "set") line = [shortDay(n.at), clock(n.at), n.venue, n.going ? `${n.going} going` : null].filter(Boolean).join(" · ");
+  else if (n.phase === "voting") { line = `Voting · ${n.answered} of ${n.total} answered`; if (voteDue) tone = "crew-due"; }
+  else if (n.phase === "over") line = `Last: ${[n.venue, shortDay(n.at)].filter(Boolean).join(" · ")}`;
+  else if (n.phase === "picking") line = n.waiting ? "Waiting on people to join" : "Leaf is picking a place";
+  const bday = bdayIn == null ? null : bdayIn === 0 ? "Birthday today" : `Birthday in ${bdayIn} day${bdayIn === 1 ? "" : "s"}`;
+  const faces = c.memberFaces || [];
   return (
-    <Link href={href} className={`ccard ${c.status === "paused" ? "ccard-paused" : ""} ${c.party ? "ccard-party" : ""}`}>
-      <div className="ccard-media">
-        {photo
+    <Link href={href} className={`row crew-row crew-link ${last ? "last" : ""}`}>
+      <div className={`crew-ico ${c.party ? "crew-ico-party" : ""}`} aria-hidden>
+        {icon
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={photo} alt="" className="ccard-photo" />
-          : <div className="ccard-photo ccard-photo-empty" />}
-        <div className="ccard-ico">
-          {icon
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={icon} alt="" />
-            : <span>{initial(c.name)}</span>}
-        </div>
+          ? <img src={icon} alt="" />
+          : <span className="crew-face">{initial(c.name)}</span>}
       </div>
-      <div className="ccard-body">
-        <div className="ccard-name">{c.name}</div>
-        <div className="ccard-people">
-          <span className="ccard-faces" aria-hidden>
-            {faces.slice(0, 4).map((f, i) => f.avatar
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img key={i} src={f.avatar} alt="" />
-              : <span key={i}>{f.initials || "\u2022"}</span>)}
-          </span>
-          {count} {count === 1 ? "person" : "people"}{c.party?.partySize ? ` \u00b7 about ${c.party.partySize} invited` : ""}
-        </div>
-        <div className="ccard-next">
-          <div className="ccard-kicker">{kicker}</div>
-          <div className="ccard-big">{big}</div>
-          {small && <div className="ccard-small">{small}</div>}
-          {progress != null && <div className="ccard-bar"><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
-        </div>
-        <span className={`ccard-cta ${cta.primary ? "primary" : ""}`}>{cta.label} <span aria-hidden>\u2192</span></span>
+      <div className="row-text">
+        <h3 className="row-title">{c.name}</h3>
+        <div className={`row-meta ${tone}`}>{bday ? <><span className="crew-bday">{bday}</span> · </> : null}{line}</div>
+      </div>
+      <div className="row-act crew-faces" aria-hidden>
+        {faces.slice(0, 3).map((f, i) => f.avatar
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img key={i} src={f.avatar} alt="" />
+          : <span key={i}>{f.initials || "·"}</span>)}
+        {(c.memberCount ?? 0) > 4 && <span className="crew-faces-more">+{(c.memberCount ?? 0) - 4}</span>}
       </div>
     </Link>
   );
@@ -3891,47 +3847,24 @@ const CSS = `
 .leafme .row-meta.crew-due{color:var(--orange)}
 .leafme .crew-more{display:flex;gap:16px;align-items:center}
 .leafme .crew-start{color:var(--green);font-weight:600}
-/* ---- Your crews: cards ---- */
-.leafme .ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-bottom:10px}
-@media (max-width:640px){.leafme .ccards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 10px;padding:0 16px 4px}
-  .leafme .ccards>.ccard{flex:0 0 78%;scroll-snap-align:start}}
-.leafme .ccard{display:flex;flex-direction:column;border-radius:20px;background:var(--green);color:#f2f1ec;overflow:hidden;
-  text-align:left;border:0;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;font:inherit}
-.leafme a.ccard{color:#f2f1ec}
-.leafme .ccard:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(37,58,51,.28)}
-.leafme .ccard-paused{opacity:.62}
-.leafme .ccard-media{position:relative;height:92px}
-.leafme .ccard-photo{width:100%;height:100%;object-fit:cover;display:block}
-.leafme .ccard-photo-empty{background:radial-gradient(120% 140% at 100% 0%,#3b5a4f 0%,#253a33 60%)}
-.leafme .ccard-party .ccard-photo-empty{background:radial-gradient(120% 140% at 100% 0%,#5a3b4f 0%,#253a33 65%)}
-.leafme .ccard-ico{position:absolute;left:14px;bottom:-20px;width:46px;height:46px;border-radius:14px;overflow:hidden;
-  background:#1b2b26;border:3px solid var(--green);display:flex;align-items:center;justify-content:center;
-  color:#c8f25a;font-weight:700}
-.leafme .ccard-ico img{width:100%;height:100%;object-fit:cover}
-.leafme .ccard-body{display:flex;flex-direction:column;gap:8px;padding:28px 16px 16px;flex:1}
-.leafme .ccard-name{font-size:17px;font-weight:600;line-height:1.2}
-.leafme .ccard-people{display:flex;align-items:center;gap:8px;font-size:12px;color:#b9c4be}
-.leafme .ccard-faces{display:inline-flex}
-.leafme .ccard-faces>*{width:22px;height:22px;border-radius:50%;border:2px solid var(--green);object-fit:cover;
-  background:#c8f25a;color:#101a16;font-size:9px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.leafme .ccard-faces>*+*{margin-left:-7px}
-.leafme .ccard-next{margin-top:4px;padding:12px;border-radius:14px;background:rgba(0,0,0,.18);display:flex;flex-direction:column;gap:3px}
-.leafme .ccard-kicker{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#c8f25a}
-.leafme .ccard-party .ccard-kicker{color:#f5c84b}
-.leafme .ccard-big{font-size:18px;line-height:1.2;font-weight:600}
-.leafme .ccard-small{font-size:12.5px;color:#c9d1cb}
-.leafme .ccard-bar{height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px}
-.leafme .ccard-bar span{display:block;height:100%;background:#c8f25a;border-radius:4px}
-.leafme .ccard-cta{margin-top:auto;align-self:flex-start;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;
-  border:1px solid rgba(255,255,255,.22);color:#f2f1ec}
-.leafme .ccard-cta.primary{background:#c8f25a;border-color:#c8f25a;color:#101a16}
-.leafme .ccard-start{background:var(--paper);color:var(--ink);border:1.5px dashed var(--dash);align-items:flex-start;
-  justify-content:center;gap:6px;padding:20px;min-height:180px}
-.leafme .ccard-start:hover{box-shadow:none;border-color:var(--green)}
-.leafme .ccard-plus{width:36px;height:36px;border-radius:12px;background:var(--green-tint);color:var(--green);font-size:22px;
-  display:flex;align-items:center;justify-content:center}
-.leafme .ccard-start-t{font-weight:600;font-size:15px}
-.leafme .ccard-start-d{font-size:12.5px;color:var(--body)}
+/* ---- Your crews: one line each ---- */
+.leafme .crew-link{cursor:pointer}
+.leafme .crew-link:hover .row-title{text-decoration:underline;text-underline-offset:3px}
+.leafme .crew-ico-party{border-radius:12px;background:#1b2b26}
+.leafme .crew-bday{color:#b7791f;font-weight:600}
+.leafme .crew-faces{display:flex;align-items:center}
+.leafme .crew-faces>*{width:24px;height:24px;border-radius:50%;border:2px solid var(--paper);object-fit:cover;
+  background:var(--green-tint);color:var(--green);font-size:9.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.leafme .crew-faces>*+*{margin-left:-8px}
+.leafme .crew-faces-more{background:var(--recessed)!important;color:var(--muted)!important}
+/* ---- Needs you ---- */
+.leafme .ny-tag{flex:none;align-self:center;width:52px;text-align:center;font-family:var(--mono);font-size:9px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;padding:5px 0;border-radius:6px;background:var(--green-tint);color:var(--green)}
+.leafme .ny-vote,.leafme .ny-rsvp{background:#fff4e5;color:var(--orange)}
+.leafme .ny-book{background:#eef3ff;color:#3754a8}
+.leafme .ny-row .row-act{display:flex;gap:6px}
+.leafme .ny-busy{opacity:.55;pointer-events:none}
+.leafme .ny-err{margin-top:8px;font-size:12.5px;color:#b42318}
 .leafme .row{display:flex;gap:14px;padding:12px 4px;border-top:1px solid var(--line)}
 .leafme .row.last{border-bottom:1px solid var(--line)}
 .leafme .row-date{width:38px;flex:none;text-align:center}

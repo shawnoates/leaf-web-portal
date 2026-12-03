@@ -519,3 +519,96 @@ function GoAgainCard({ card: initial, page, onGone, onStarted, onChanged }: {
     </section>
   );
 }
+
+/**
+ * Needs you: every answer someone is waiting on, crews and plans alike, as
+ * one short list under the hero. Quick answers (join, in/out, booked) happen
+ * in the row; anything with choices (a date vote) opens its page.
+ */
+export function NeedsYou({ actions, goAgain, onRefresh }: { actions: CrewAction[]; goAgain: GoAgain[]; onRefresh: () => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const sorted = [...actions].sort((x, y) => actionUrgency(x) - actionUrgency(y));
+  const ordered = [...sorted.filter((a) => a.kind !== "book"), ...sorted.filter((a) => a.kind === "book")];
+  const again = goAgain.filter((g) => !g.meIn).slice(0, 2);
+  if (!ordered.length && !again.length) return null;
+
+  const run = async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    setError("");
+    try { await fn(); await onRefresh(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Something went wrong."); }
+    finally { setBusy(null); }
+  };
+  const when = (o: DateOption | null) => (o ? optionLabel(o) : null);
+  const rows = [
+    ...ordered.map((a) => {
+      const key = `${a.kind}-${a.crewId}-${"cycleId" in a ? a.cycleId : ""}`;
+      const href = `/crew/${a.crewId}`;
+      const call = (fn: string, p: Record<string, unknown>) => Parse.Cloud.run(fn, { crewId: a.crewId, ...p });
+      switch (a.kind) {
+        case "invite":
+          return { key, tag: "Invite", title: `Join ${a.crewName}?`,
+            meta: [`${a.inviterName} invited you`, a.inCount ? `${a.inCount} in` : null].filter(Boolean).join(" · "),
+            act: <>
+              <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, async () => {
+                try { await call("respondToCrewInvite", { accept: true, sms: true }); }
+                catch (e) { if (e instanceof Error && /mobile number/i.test(e.message)) await call("respondToCrewInvite", { accept: true, sms: false }); else throw e; }
+              })}>Join</button>
+              <button className="row-btn ghost" disabled={!!busy} onClick={() => run(key, () => call("respondToCrewInvite", { accept: false }))}>No</button>
+            </> };
+        case "poll":
+          return { key, tag: "Vote", title: "Which nights work?",
+            meta: [a.crewName, `${a.dateOptions.length} night${a.dateOptions.length === 1 ? "" : "s"}`, a.venue?.name].filter(Boolean).join(" · "),
+            act: <Link className="row-btn primary" href={href}>Vote</Link> };
+        case "rsvp":
+          return { key, tag: "RSVP", title: "Are you in?",
+            meta: [a.crewName, when(a.chosenOption), a.venue?.name, a.going ? `${a.going} going` : null].filter(Boolean).join(" · "),
+            act: <>
+              <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, () => call("crewRsvp", { cycleId: a.cycleId, going: true }))}>I&rsquo;m in</button>
+              <button className="row-btn ghost" disabled={!!busy} onClick={() => run(key, () => call("crewRsvp", { cycleId: a.cycleId, going: false }))}>Out</button>
+            </> };
+        case "book":
+          return { key, tag: "Book", title: `Book ${a.venue?.name || "the table"}`,
+            meta: [a.crewName, when(a.chosenOption), a.going ? `table for ${a.going}` : null].filter(Boolean).join(" · "),
+            act: <>
+              {a.bookingUrl && <a className="row-btn ghost" href={a.bookingUrl} target="_blank" rel="noreferrer">Book</a>}
+              <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, () => call("markCrewBooked", { cycleId: a.cycleId }))}>Booked ✓</button>
+            </> };
+        case "again":
+          return { key, tag: "Again", title: `Another night with ${a.crewName}?`,
+            meta: a.venue ? `Last time: ${a.venue}` : "Plan the next one",
+            act: <Link className="row-btn primary" href={href}>Plan it</Link> };
+      }
+    }),
+    ...again.map((g) => {
+      const key = `go-${g.planId}`;
+      const names = g.people.filter((p) => !p.me).map((p) => p.name.split(" ")[0]);
+      return { key, tag: "Again", title: `Do ${g.title} again?`,
+        meta: [names.length ? `With ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` +${names.length - 3}` : ""}` : null, g.inCount ? `${g.inCount} in` : null].filter(Boolean).join(" · "),
+        act: <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, () => Parse.Cloud.run("setGoAgain", { planId: g.planId, in: true }))}>I&rsquo;m in</button> };
+    }),
+  ];
+
+  return (
+    <section className="sect" aria-label="Needs you">
+      <div className="sect-head">
+        <div className="eyebrow">Needs you</div>
+        <div className="sect-meta">{rows.length}</div>
+      </div>
+      <div className="rows">
+        {rows.map((r, i) => (
+          <article key={r.key} className={`row ny-row ${i === rows.length - 1 ? "last" : ""} ${busy === r.key ? "ny-busy" : ""}`}>
+            <span className={`ny-tag ny-${r.tag.toLowerCase()}`}>{r.tag}</span>
+            <div className="row-text">
+              <h3 className="row-title">{r.title}</h3>
+              {r.meta && <div className="row-meta">{r.meta}</div>}
+            </div>
+            <div className="row-act">{r.act}</div>
+          </article>
+        ))}
+      </div>
+      {error && <p className="ny-err">{error}</p>}
+    </section>
+  );
+}
