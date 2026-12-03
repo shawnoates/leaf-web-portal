@@ -67,6 +67,7 @@ const HEROES: Record<string, { lead: string; word: string; tail: string; sub: st
   "plan-own": { lead: "You shouldn't plan your own", word: "birthday", tail: ".", sub: "Tell Leaf what you're into, pick a few spots, and Leaf handles the group chat, the date, and the reservation." },
   "group-chat": { lead: "Skip the group chat. Keep the", word: "birthday", tail: ".", sub: "No more 47 messages and still no plan. Leaf gets everyone to pick a night and a place, and books it." },
   "two-minutes": { lead: "Your", word: "birthday", tail: " plans, in 2 minutes.", sub: "Pick 3 spots you love. Pick a few nights. Invite your people. Leaf handles the rest, from the vote to the table for 12." },
+  friend: { lead: "Your friend's", word: "birthday", tail: ", planned.", sub: "Pick a few spots, invite everyone, and Leaf gets them to vote and books it. Keep it a surprise if you want." },
   after: { lead: "Your", word: "birthday", tail: " first. Then every month.", sub: "The best birthday parties don't end. Leaf plans yours, then turns the group into a monthly night out with the same people." },
 };
 
@@ -84,7 +85,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [busy, setBusy] = useState(false);
 
   // About you (or the friend it's for)
-  const [forOther, setForOther] = useState(false);
+  // From the "your friend's birthday" ad: start on "Someone else's".
+  const [forOther, setForOther] = useState(variant === "friend");
   const [name, setName] = useState("");
   const [theirPhone, setTheirPhone] = useState("");
   const [surprise, setSurprise] = useState(false);
@@ -988,8 +990,6 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
         </nav>
         <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div className="flex flex-col gap-6">
-            {/* Phones: the cake leads (desktop has it floating beside the sample party). */}
-            <img src="/birthday-cake.jpg" alt="" aria-hidden className={`h-24 w-24 rounded-[26px] object-cover shadow-[0_20px_50px_rgba(0,0,0,0.4)] lg:hidden ${s.rise} ${s.bob}`} style={{ ["--r" as string]: "-4deg" }} />
             <span className={`font-fm-mono text-[12px] uppercase tracking-[0.14em] ${s.rise}`} style={{ color: GOLD }}>Birthdays, by Leaf</span>
             <h1 className={`m-0 font-fm-serif text-[60px] font-normal leading-[0.93] sm:text-[80px] lg:text-[104px] ${s.rise}`} style={{ animationDelay: "80ms" }}>
               {hero.lead} <i className={s.cycle}>{hero.word}</i>{hero.tail}
@@ -1056,7 +1056,6 @@ function SamplePartyStage() {
       <div className={`absolute right-[50px] top-[330px] max-w-[230px] rounded-[18px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[13px] leading-snug text-[#e4e7e5] shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "-3deg", animationDelay: "-3s" }}>
         Maya&apos;s birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…
       </div>
-      <img src="/birthday-cake-og.jpg" alt="" className={`absolute left-0 top-[400px] h-[170px] w-[170px] rounded-[32px] object-cover shadow-[0_30px_70px_rgba(0,0,0,0.5)] ${s.bob}`} style={{ ["--r" as string]: "-8deg", animationDelay: "-0.8s" }} />
       <div className={`absolute right-[120px] top-[480px] rounded-2xl px-4 py-2.5 text-[13px] font-extrabold text-fm-canvas shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ background: GOLD, ["--r" as string]: "4deg", animationDelay: "-2.2s" }}>
         Sat · 7 can make it
       </div>
