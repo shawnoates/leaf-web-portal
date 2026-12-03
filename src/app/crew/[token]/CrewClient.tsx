@@ -1801,6 +1801,9 @@ function CycleCard({
   // A set night from a shared happening: the event is the headline, the place under it.
   const hap = settled ? c.happening || null : null;
   const hapTitle = hap?.title && c.venue?.name ? hap.title : null;
+  // "Dinner at Apapachó" already says where: no "at Apapacho" under it.
+  const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const titleNamesPlace = Boolean(hapTitle && plain(hapTitle).includes(plain(c.venue!.name)));
 
   return (
     <Card className="flex flex-col gap-4 lg:gap-5">
@@ -1842,7 +1845,7 @@ function CycleCard({
           )}
           <p className="m-0 text-sm text-fm-muted">
             {settled && c.chosenOption
-              ? [hapTitle ? `at ${c.venue?.name}` : null, chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
+              ? [hapTitle && !titleNamesPlace ? `at ${c.venue?.name}` : null, chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
               : c.venue?.address && placeHref
                 ? <a href={placeHref} target={inApp ? undefined : "_blank"} rel="noreferrer" className="hover:underline underline-offset-4">{c.venue.address}</a>
                 : c.venue?.address || cycleStatusLine(c, names)}
