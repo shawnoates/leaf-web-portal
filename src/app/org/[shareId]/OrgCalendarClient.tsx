@@ -154,6 +154,8 @@ interface Plan {
   /** "Lamar and Shawn" when the plan has a second host; bylines print this
    *  over `hostName`, which stays the one host (their photo, their hello). */
   hostByline?: string | null;
+  /** The second host's first name and photo, for the second face on the byline. */
+  secondHost?: { name: string; photoUrl: string | null } | null;
   /** A night a business made for Leaf: the "Only on Leaf" pill and line. */
   onlyOnLeaf?: OnlyOnLeafInfo;
   /** An outside event Leaf found for Club Neighbor members. */
@@ -323,6 +325,36 @@ function eligibleForWeather(plan: Pick<Plan, "isPoll" | "dateISO">): boolean {
  * Deliberately not color-coded. The eyebrow is uppercase 11px zinc-400; a
  * green-or-blue chip inside it would outshout the plan title two lines down.
  */
+/** Two hosts on a byline: their faces, overlapped. A host with no photo gets
+ *  their initial in a circle, so there are always two. Decorative: the
+ *  "Hosted by Lamar and Shawn" text next to it carries the names. */
+function HostFaces({ faces }: { faces: { name: string; photoUrl: string | null }[] }) {
+  return (
+    <span className="flex flex-shrink-0 -space-x-1" aria-hidden="true">
+      {faces.map((f, i) =>
+        f.photoUrl ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            key={i}
+            src={f.photoUrl}
+            alt=""
+            className="relative w-5 h-5 rounded-full object-cover ring-2 ring-white bg-zinc-100"
+            style={{ zIndex: faces.length - i }}
+          />
+        ) : (
+          <span
+            key={i}
+            className="relative w-5 h-5 rounded-full ring-2 ring-white bg-zinc-200 text-zinc-700 flex items-center justify-center text-[10px] leading-none font-bold tracking-normal normal-case"
+            style={{ zIndex: faces.length - i }}
+          >
+            {(f.name.trim()[0] || "?").toUpperCase()}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
 function WeatherChip({ weather }: { weather: PlanWeather }) {
   const Icon = weather.kind === "wet" ? CloudRain : weather.kind === "nice" ? Sun : Cloud;
   const label = weather.chanceOfRain != null && weather.kind === "wet"
@@ -3714,6 +3746,7 @@ export default function OrgCalendarClient() {
         // guests the seat is empty while Leaf is still filling it.
         hostName: (p.host as Record<string, string>)?.name || "",
         hostByline: (p.host as Record<string, string>)?.byline || null,
+        secondHost: ((p.host as Record<string, unknown>)?.secondHost as { name: string; photoUrl: string | null } | null) || null,
         hostCardName: (p.host as Record<string, string>)?.contactName || (p.host as Record<string, string>)?.name || "",
         hostAvatar: (p.host as Record<string, string>)?.profilePictureUrl || null,
         hasRosterHost: Boolean((p.host as Record<string, unknown>)?.isRosterHost),
@@ -5854,7 +5887,14 @@ export default function OrgCalendarClient() {
                               have one (roster hosts always do; followers only
                               if they set a profile picture), else the brand
                               dot that used to sit here. */}
-                          {plan.hostAvatar ? (
+                          {plan.secondHost ? (
+                            <HostFaces
+                              faces={[
+                                { name: plan.hostName, photoUrl: plan.hostAvatar },
+                                plan.secondHost,
+                              ]}
+                            />
+                          ) : plan.hostAvatar ? (
                             /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                               src={plan.hostAvatar}
@@ -6943,7 +6983,14 @@ export default function OrgCalendarClient() {
                   </p>
                 ) : selectedEvent.hostName ? (
                   <div className="flex items-center gap-2">
-                    {selectedEvent.hostAvatar && (
+                    {selectedEvent.secondHost ? (
+                      <HostFaces
+                        faces={[
+                          { name: selectedEvent.hostName, photoUrl: selectedEvent.hostAvatar },
+                          selectedEvent.secondHost,
+                        ]}
+                      />
+                    ) : selectedEvent.hostAvatar && (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={selectedEvent.hostAvatar}
