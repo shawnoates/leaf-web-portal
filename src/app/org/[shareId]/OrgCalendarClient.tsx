@@ -4840,6 +4840,24 @@ export default function OrgCalendarClient() {
     );
   }, [org, nowBucket]);
 
+  // The pick-list inside "Host something": the organizer's own open
+  // suggestions first, then what followers shared, then the generated ideas.
+  // `from` labels the first two so a host can tell a person's suggestion from
+  // a generated one.
+  const hostPickIdeas = useMemo(() => {
+    if (!org) return [] as { idea: PlanIdea; from: "organizer" | "follower" | null }[];
+    const fromOrganizer = org.planIdeas.filter(
+      (i) => i.isManual && !i.isFeatured && i.sourceKind !== "featured" && i.sourceKind !== "memberShare"
+    );
+    const fromFollowers = org.backstageIdeas.filter((i) => i.sourceKind === "memberShare");
+    const generated = org.backstageIdeas.filter((i) => i.sourceKind !== "memberShare");
+    return [
+      ...fromOrganizer.map((idea) => ({ idea, from: "organizer" as const })),
+      ...fromFollowers.map((idea) => ({ idea, from: "follower" as const })),
+      ...generated.map((idea) => ({ idea, from: null })),
+    ].slice(0, 10);
+  }, [org]);
+
   // ---- Post-follow interest modal ("Which of these would you go to?") -------
   // One list over both suggestion sources — recurring plan ideas
   // (CalendarGeneratedPlan) and the starter cards (aiSourceEvents) — since they
@@ -8252,15 +8270,20 @@ export default function OrgCalendarClient() {
                     </p>
                   </div>
 
-                  {!org.hidePlanIdeas && !customFromDeal && !customFindingEvent && !customExternal && org.backstageIdeas.length > 0 && (
+                  {!org.hidePlanIdeas && !customFromDeal && !customFindingEvent && !customExternal && hostPickIdeas.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs tracking-wider uppercase font-bold text-zinc-500">
                         Or host one of these ideas
                       </p>
                       {/* One compact row: the ideas are a side door, not the
                           main way in, so they don't push the form down. */}
-                      <div className="flex gap-2 overflow-x-auto snap-x -mx-8 md:-mx-16 px-8 md:px-16 pb-1">
-                        {org.backstageIdeas.slice(0, 8).map((idea) => (
+                      {/* No scroll bar: the row bleeds to the panel's edges and
+                          fades out on the right, which is the cue that it
+                          scrolls. The row's own right padding is what lets the
+                          last pill clear the fade. */}
+                      <div className="relative -mx-8 md:-mx-16">
+                      <div className="flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-8 md:scroll-px-16 px-8 md:px-16 pb-1">
+                        {hostPickIdeas.map(({ idea, from }) => (
                           <button
                             type="button"
                             key={idea.id}
@@ -8273,9 +8296,9 @@ export default function OrgCalendarClient() {
                               setHostNote("");
                               setSelectedVenue(null);
                             }}
-                            className="text-left shrink-0 snap-start group flex items-center gap-2 border border-zinc-200 rounded-full pl-1 pr-3.5 py-1 hover:border-zinc-400 max-w-[240px]"
+                            className="text-left shrink-0 snap-start group flex items-center gap-2.5 border border-zinc-200 rounded-full pl-1 pr-4 py-1 min-h-[44px] hover:border-zinc-400 max-w-[260px]"
                           >
-                            <div className="w-8 h-8 shrink-0 overflow-hidden bg-zinc-100 relative rounded-full">
+                            <div className="w-9 h-9 shrink-0 overflow-hidden bg-zinc-100 relative rounded-full">
                               {idea.image ? (
                                 <img
                                   src={idea.image}
@@ -8289,11 +8312,23 @@ export default function OrgCalendarClient() {
                                 </div>
                               )}
                             </div>
-                            <span className="text-xs font-medium tracking-tight truncate">
-                              {idea.title}
+                            <span className="min-w-0">
+                              <span className="block text-[13px] font-medium tracking-tight truncate">
+                                {idea.title}
+                              </span>
+                              {from && (
+                                <span className="block text-[11px] leading-tight text-zinc-500 truncate">
+                                  {from === "follower" ? "Suggested by a follower" : "From the organizer"}
+                                </span>
+                              )}
                             </span>
                           </button>
                         ))}
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-12 md:w-24 bg-gradient-to-r from-white/0 to-white"
+                      />
                       </div>
                     </div>
                   )}
