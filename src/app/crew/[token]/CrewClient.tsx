@@ -644,7 +644,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             )}
 
             {/* One quick question between nights (the server holds it back while there's something to do). */}
-            {me.question && me.status === "in" && <QuickQuestionCard question={me.question} auth={auth} onSaved={reload} />}
+            {me.question && me.status === "in" && !party && <QuickQuestionCard question={me.question} auth={auth} onSaved={reload} />}
 
           </section>
 
@@ -717,7 +717,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </section>
           )}
 
-          {me.tellLeafAsk && !askDone && !(me.needsPace && !paceDone && !crew.oneTime) && (
+          {me.tellLeafAsk && !party && !askDone && !(me.needsPace && !paceDone && !crew.oneTime) && (
             <TellLeafAsk kind={me.tellLeafAsk} pills={pills} carry={carryPills} busy={busy} onDone={(picked) => void finishAsk(picked)} />
           )}
           {askDone && askReceipt && (
@@ -727,7 +727,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </section>
           )}
 
-          {fixedPlace ? (
+          {/* A party's page is the party: no book, no Tell Leaf, no pulse (they come back once it's a crew). */}
+          {party ? null : fixedPlace ? (
             <section className="flex flex-col gap-2 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
               <Eyebrow>Where</Eyebrow>
               <div className="font-fm-serif text-[28px] leading-tight">{fixedPlace.label}</div>
@@ -803,9 +804,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </section>
           )}
 
-          {me.isOwner && (data.crewAnswers || []).some((a) => a.answered > 0) && <CrewAnswersCard answers={data.crewAnswers!} />}
+          {me.isOwner && !party && (data.crewAnswers || []).some((a) => a.answered > 0) && <CrewAnswersCard answers={data.crewAnswers!} />}
 
-          <section className="flex flex-col gap-2.5 lg:max-w-[640px] lg:gap-3">
+          {!party && <section className="flex flex-col gap-2.5 lg:max-w-[640px] lg:gap-3">
             <SectionTitle>Tell Leaf</SectionTitle>
             <p className="m-0 text-sm text-fm-muted">
               Days that never work, places to avoid, anything. Only Leaf reads what you write; the crew sees the topics below with counts, never who said what.
@@ -902,15 +903,15 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 </button>
               </form>
             )}
-          </section>
+          </section>}
 
           {/* Always there: a new crew sees it warming up. */}
-          <CrewPulseCard
+          {!party && <CrewPulseCard
             pulse={data.pulse && data.pulse.score == null ? { ...data.pulse, bandLabel: "Warming up" } : (data.pulse || EMPTY_PULSE)}
             crewName={crew.name}
             shareToken={me.token || null}
             evening={ev}
-          />
+          />}
 
 
           {me.status === "in" && <CrewPhotosSection auth={auth} meId={me.userId || null} title="Photos" skipCycleId={data.lastNight?.cycleId ?? null} />}

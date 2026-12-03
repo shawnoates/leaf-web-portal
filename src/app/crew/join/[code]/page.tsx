@@ -1,18 +1,7 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/site";
 import JoinCrewClient from "./JoinCrewClient";
-import { fetchCrewInvite, firstName, inviteIsEvening, paceLabel } from "./fetch-invite";
-
-/**
- * Just the code: some share sheets glue the message onto the link
- * ("…/crew/join/c15a…%20Shawn's birthday…"), and the server would read the
- * hex letters in those words as more code.
- */
-function cleanInviteCode(raw: string): string {
-  let s = raw;
-  try { s = decodeURIComponent(raw); } catch { /* keep raw */ }
-  return s.match(/^[a-f0-9]+/i)?.[0] ?? s;
-}
+import { cleanInviteCode, fetchCrewInvite, firstName, inviteIsEvening, paceLabel } from "./fetch-invite";
 
 type PageProps = { params: Promise<{ code: string }> };
 

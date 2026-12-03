@@ -21,7 +21,60 @@ import { cadenceLabel, isEvening } from "@/lib/crew";
 type Invite = {
   name: string; ownerName: string; image: string | null; rhythmDays: number; oneTime?: boolean; usualTime?: string | null; joined: number; full: boolean;
   mine: { status: string | null; crewId: string } | null;
+  // A birthday party (still a party, not yet a crew): its invite reads as the party.
+  party?: PartyInvite | null;
 };
+type PartyInvite = {
+  birthday: string | null; partySize: number | null; decider: "host" | "vote"; weekend: boolean;
+  rounds: { places: string[]; nights: { date: string; time: string | null }[]; set: boolean; startsAt: string | { iso: string } | null; label: string | null }[];
+};
+
+const dayFmt = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const timeFmt = (t: string | null) => {
+  if (!t) return "";
+  const [h, m] = t.split(":").map(Number);
+  if (Number.isNaN(h)) return t;
+  return ` ${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
+};
+const bdayFmt = (mmdd: string) => new Date(`2000-${mmdd}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+const iso = (v: string | { iso: string } | null) => (v ? (typeof v === "string" ? v : v.iso) : null);
+
+/** What's planned so far: per round, the places and nights on the vote, or the set night. */
+function PartyPlan({ party }: { party: PartyInvite }) {
+  if (!party.rounds.length) return null;
+  return (
+    <div className="mt-4 space-y-3">
+      {party.rounds.map((r, i) => {
+        const at = iso(r.startsAt);
+        return (
+          <div key={i} className="rounded-xl border border-zinc-200 px-3 py-2.5">
+            {r.label && <p className="m-0 mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{r.label}</p>}
+            {r.set && at ? (
+              <p className="m-0 text-[15px] text-zinc-800">
+                <strong>{new Date(at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</strong>
+                {r.places[0] ? ` at ${r.places[0]}` : ""}
+              </p>
+            ) : (
+              <>
+                {r.places.length > 0 && (
+                  <p className="m-0 text-[15px] text-zinc-800">
+                    <span className="text-zinc-500">{r.places.length > 1 ? "Where: " : "At "}</span>{r.places.join(" · ")}
+                  </p>
+                )}
+                {r.nights.length > 0 && (
+                  <p className="m-0 mt-1 text-[15px] text-zinc-800">
+                    <span className="text-zinc-500">{r.nights.length > 1 ? "When: " : "On "}</span>{r.nights.map((n) => dayFmt(n.date) + timeFmt(n.time)).join(" · ")}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function JoinCrewClient({ code }: { code: string }) {
   const router = useRouter();
@@ -49,7 +102,10 @@ export default function JoinCrewClient({ code }: { code: string }) {
     try {
       const r = (await Parse.Cloud.run("getCrewInvite", { code })) as Invite;
       setInvite(r);
-      if (r.mine?.status === "in") router.replace(`/crew/${r.mine.crewId}`);
+      if (r.mine?.status === "in") { router.replace(`/${r.party ? "birthday" : "crew"}/${r.mine.crewId}`); return; }
+      // A party's invite lives at /birthday/join (old /crew/join links still land here).
+      if (r.party && window.location.pathname.startsWith("/crew/join/")) router.replace(`/birthday/join/${code}`);
+      else if (!r.party && window.location.pathname.startsWith("/birthday/join/")) router.replace(`/crew/join/${code}`);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "This invite link has expired.");
     }
@@ -100,6 +156,8 @@ export default function JoinCrewClient({ code }: { code: string }) {
       // Joining turns on texts about the crew (the terms sit under the
       // button), same as the crew page's invite screen.
       const r = (await Parse.Cloud.run("joinCrewByCode", { code, sms: true, phone: verified || hasPhone ? null : smsPhone || null })) as { crewId: string };
+      // A party: straight to its page (it asks for their birthday there).
+      if (invite?.party) { router.push(`/birthday/${r.crewId}`); return; }
       setJoinedCrewId(r.crewId);
       setBusy(false);
     } catch (err) {
@@ -132,6 +190,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
     );
   }
 
+  const party = invite.party || null;
   const smsOk = hasPhone || smsPhone.replace(/\D/g, "").length >= 10;
 
   if (passed) {
@@ -151,42 +210,60 @@ export default function JoinCrewClient({ code }: { code: string }) {
           ? <img src={invite.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
           : <FriendModeIcon size={48} />}
         <div>
-          <h1 className="text-2xl font-semibold text-leaf-900">{invite.name}</h1>
-          <p className="text-[14px] text-zinc-600">{invite.ownerName} invited you · {cadenceLabel(invite)} · {invite.joined} in</p>
+          <h1 className="text-2xl font-semibold text-leaf-900">{party ? `🎂 ${invite.name}` : invite.name}</h1>
+          <p className="text-[14px] text-zinc-600">
+            {party
+              ? <>{invite.ownerName} invited you{party.birthday ? ` · birthday ${bdayFmt(party.birthday)}` : ""} · {invite.joined} in</>
+              : <>{invite.ownerName} invited you · {cadenceLabel(invite)} · {invite.joined} in</>}
+          </p>
         </div>
       </div>
 
       <Card>
-        <p className="text-[15px] text-zinc-700">
-          Recurring plans with your crew, on your schedule. Leaf picks a place, asks everyone which dates work, and locks {isEvening(invite.usualTime ?? null) ? "the night" : "it in"}.
-        </p>
+        {party ? (
+          <>
+            <p className="m-0 text-[15px] text-zinc-700">
+              {firstOf(invite.ownerName)}&rsquo;s birthday is coming up and Leaf is planning it.{" "}
+              {party.rounds.some((r) => !r.set)
+                ? party.decider === "vote"
+                  ? "Say which nights and places work; the most votes wins."
+                  : `Say which nights and places work, and ${firstOf(invite.ownerName)} makes the final call.`
+                : "Tap I'm in so you get the details."}
+            </p>
+            <PartyPlan party={party} />
+          </>
+        ) : (
+          <p className="text-[15px] text-zinc-700">
+            Recurring plans with your crew, on your schedule. Leaf picks a place, asks everyone which dates work, and locks {isEvening(invite.usualTime ?? null) ? "the night" : "it in"}.
+          </p>
+        )}
 
         {invite.full ? (
           <p className="mt-4 text-[15px] text-zinc-700">This crew is full.</p>
         ) : !signedIn && !joining ? (
           <div className="mt-2">
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => setJoining(true)}>Join</Button>
-              <Button kind="ghost" onClick={() => setPassed(true)}>No thanks</Button>
+              <Button onClick={() => setJoining(true)}>{party ? "I'm in" : "Join"}</Button>
+              <Button kind="ghost" onClick={() => setPassed(true)}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
-              By joining, you agree to get texts about this crew&rsquo;s plans (date polls and the night&rsquo;s details). Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
+              By joining, you agree to get texts about {party ? "this party" : "this crew"}&rsquo;s plans (date polls and the night&rsquo;s details). Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
             </p>
           </div>
         ) : !signedIn ? (
           <div className="mt-4 space-y-2">
-            <p className="text-[14px] text-zinc-600">{codeSent ? "Enter the code we just texted you." : "Your name and number, so the crew knows who joined. We\u2019ll text a code to confirm it."}</p>
+            <p className="text-[14px] text-zinc-600">{codeSent ? "Enter the code we just texted you." : party ? "Your name and number, so the party knows who\u2019s coming. We\u2019ll text a code to confirm it." : "Your name and number, so the crew knows who joined. We\u2019ll text a code to confirm it."}</p>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" disabled={codeSent} />
             <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Your phone" inputMode="tel" autoComplete="tel" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" disabled={codeSent} />
             {codeSent && <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" autoFocus />}
             <div className="flex items-center gap-3 pt-2">
               {codeSent
-                ? <Button onClick={verify} disabled={busy || otp.length < 4}>{busy ? "Joining…" : "Join"}</Button>
+                ? <Button onClick={verify} disabled={busy || otp.length < 4}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
                 : <Button onClick={sendCode} disabled={busy}>{busy ? "Sending…" : "Text me a code"}</Button>}
               <button type="button" className="text-sm text-zinc-500 underline underline-offset-4" onClick={() => { setJoining(false); setError(""); }} disabled={busy}>Back</button>
             </div>
             <p className="mb-0 pt-1 text-[11px] leading-snug text-zinc-500">
-              By joining, you agree to get texts about this crew&rsquo;s plans. Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
+              By joining, you agree to get texts about {party ? "this party" : "this crew"}&rsquo;s plans. Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
             </p>
             {!codeSent && (
               <div className="border-t border-zinc-200 pt-3">
@@ -216,11 +293,11 @@ export default function JoinCrewClient({ code }: { code: string }) {
               </label>
             )}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => join()} disabled={busy || !smsOk}>{busy ? "Joining…" : "Join"}</Button>
-              <Button kind="ghost" onClick={() => setPassed(true)} disabled={busy}>No thanks</Button>
+              <Button onClick={() => join()} disabled={busy || !smsOk}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
+              <Button kind="ghost" onClick={() => setPassed(true)} disabled={busy}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
-              By joining, you agree to get texts about this crew&rsquo;s plans (date polls and the night&rsquo;s details). Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
+              By joining, you agree to get texts about {party ? "this party" : "this crew"}&rsquo;s plans (date polls and the night&rsquo;s details). Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
             </p>
           </div>
         )}

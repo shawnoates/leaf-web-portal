@@ -44,3 +44,15 @@ export function paceLabel(i: Pick<CrewInvitePreview, "rhythmDays" | "oneTime" | 
   };
   return labels[i.rhythmDays] || `Every ${Math.round(i.rhythmDays / 7)} weeks`;
 }
+
+/**
+ * Just the code: some share sheets glue the message onto the link
+ * ("…/crew/join/c15a…%20Shawn's birthday…"), and the server would read the
+ * hex letters in those words as more code.
+ */
+export function cleanInviteCode(raw: string): string {
+  let s = raw;
+  try { s = decodeURIComponent(raw); } catch { /* keep raw */ }
+  return s.match(/^[a-f0-9]+/i)?.[0] ?? s;
+}
+
