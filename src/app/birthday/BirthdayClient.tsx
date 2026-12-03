@@ -103,6 +103,11 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   // Invite
   const [guests, setGuests] = useState<string[]>([]);
   const [guestInput, setGuestInput] = useState("");
+  // Names from the contact picker, by number, for the chips (only numbers go to the server).
+  const [guestNames, setGuestNames] = useState<Record<string, string>>({});
+  // The browser's contact picker (Android Chrome); iPhone Safari has none.
+  const [canPickContacts, setCanPickContacts] = useState(false);
+  useEffect(() => { setCanPickContacts(typeof navigator !== "undefined" && "contacts" in navigator && "ContactsManager" in window); }, []);
   const [created, setCreated] = useState<PartyCreated | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -192,7 +197,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     if (step === "invite") {
       const pending = cleanPhone(guestInput);
       if (pending && !guests.includes(pending)) setGuests((g) => [...g, pending]);
-      if (!guests.length && !pending) return setError("Add at least one person. You'll get a link to share too.");
+      // No numbers is fine: the next screen shares the invite link.
       if (Parse.User.current()) return void create(pending);
       return go("signin");
     }
@@ -230,6 +235,27 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     setError("");
     setGuests((g) => (g.includes(p) ? g : [...g, p]).slice(0, 25));
     setGuestInput("");
+  };
+
+  const pickContacts = async () => {
+    type Contact = { name?: string[]; tel?: string[] };
+    const contacts = (navigator as unknown as { contacts: { select: (props: string[], opts: { multiple: boolean }) => Promise<Contact[]> } }).contacts;
+    try {
+      const picked = await contacts.select(["name", "tel"], { multiple: true });
+      const names: Record<string, string> = {};
+      const phones: string[] = [];
+      let skipped = 0;
+      for (const c of picked) {
+        const phone = (c.tel || []).map(cleanPhone).find(Boolean);
+        if (!phone) { skipped += 1; continue; }
+        phones.push(phone);
+        if (c.name?.[0]) names[phone] = c.name[0];
+      }
+      setGuestNames((m) => ({ ...m, ...names }));
+      setGuests((g) => [...new Set([...g, ...phones])].slice(0, 25));
+      setError(skipped ? `${skipped} ${skipped === 1 ? "contact has" : "contacts have"} no US mobile number, so ${skipped === 1 ? "it was" : "they were"} skipped.` : "");
+      trackMarketingEvent("birthday_contacts_picked", { count: phones.length });
+    } catch { /* closed the picker */ }
   };
 
   const togglePlace = (p: PartyPlace) => {
@@ -553,7 +579,12 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           {step === "invite" && (
             <>
               <h1 className={question}>Who&apos;s coming?</h1>
-              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Add their numbers and Leaf texts each of them. You&apos;ll also get a link to share anywhere.</p>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Add their numbers and Leaf texts each of them. Or skip this and share the invite link to your group chat next.</p>
+              {canPickContacts && (
+                <button type="button" onClick={pickContacts} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-fm-line bg-fm-surface text-[15px] font-bold text-fm-ink transition hover:bg-fm-card">
+                  <Users size={17} aria-hidden /> Choose from contacts
+                </button>
+              )}
               <form className="relative" onSubmit={(e) => { e.preventDefault(); addGuest(); }}>
                 <label className="sr-only" htmlFor="guest-phone">Guest phone number</label>
                 <input id="guest-phone" className={`${field} pr-24`} type="tel" inputMode="tel" autoComplete="off" placeholder="(555) 123-4567" value={guestInput} onChange={(e) => setGuestInput(e.target.value)} />
@@ -564,8 +595,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   {guests.map((g, i) => (
                     <li key={g} className="inline-flex items-center gap-2 rounded-full bg-fm-card py-1.5 pl-3 pr-1.5 text-[13px] font-semibold">
                       <span className="h-2 w-2 rounded-full" style={{ background: CONFETTI[(i + 1) % CONFETTI.length] }} aria-hidden />
-                      {prettyPhone(g)}
-                      <button type="button" aria-label={`Remove ${prettyPhone(g)}`} onClick={() => setGuests((list) => list.filter((x) => x !== g))} className="flex h-6 w-6 items-center justify-center rounded-full text-fm-muted hover:bg-fm-line-dim hover:text-fm-ink">
+                      {guestNames[g] || prettyPhone(g)}
+                      <button type="button" aria-label={`Remove ${guestNames[g] || prettyPhone(g)}`} onClick={() => setGuests((list) => list.filter((x) => x !== g))} className="flex h-6 w-6 items-center justify-center rounded-full text-fm-muted hover:bg-fm-line-dim hover:text-fm-ink">
                         <X size={13} aria-hidden />
                       </button>
                     </li>
@@ -611,7 +642,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   : step === "size" ? "Find my spots"
                   : step === "picks" ? (picked.length ? `Next · ${picked.length} of ${MAX_PLACES} picked` : "Pick at least one")
                   : step === "dates" ? "Next · invite people"
-                  : "Send invites"}
+                  : guests.length || cleanPhone(guestInput) ? "Send invites" : "Skip · share the link instead"}
                 {!busy && <ArrowRight size={17} aria-hidden />}
               </button>
             </div>
@@ -793,7 +824,7 @@ function Sent({ first, created, copied, onShare, onOpen }: { first: string; crea
       <Burst />
       <h1 className={`m-0 font-fm-serif text-[64px] font-normal leading-[0.95] lg:text-[84px] ${s.cycle}`}>It&apos;s happening.</h1>
       <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">
-        {created.invited ? `Leaf texted ${created.invited} ${created.invited === 1 ? "person" : "people"}. ` : ""}You&apos;ll hear from Leaf as they answer.
+        {created.invited ? `Leaf texted ${created.invited} ${created.invited === 1 ? "person" : "people"}. You'll hear from Leaf as they answer.` : "Send the link to your group chat. You'll hear from Leaf as people answer."}
       </p>
       <div className="w-full max-w-[300px] -rotate-2 rounded-[20px] border border-fm-line-dim bg-fm-surface p-4 text-left">
         <span className={label}>Your party page</span>
@@ -805,10 +836,21 @@ function Sent({ first, created, copied, onShare, onOpen }: { first: string; crea
         </p>
       )}
       <div className="flex w-full max-w-[360px] flex-col gap-2.5">
-        <button type="button" onClick={onOpen} className={primary}>See my party page <ArrowRight size={17} aria-hidden /></button>
-        <button type="button" onClick={onShare} className="flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface">
-          {copied ? <><Check size={16} aria-hidden /> Link copied</> : <>{typeof navigator !== "undefined" && "share" in navigator ? <Share size={16} aria-hidden /> : <Copy size={16} aria-hidden />} Share the invite link</>}
-        </button>
+        {(() => {
+          // Nobody texted yet: sharing the link is the next thing to do.
+          const shareFirst = !created.invited;
+          const shareBtn = (
+            <button key="share" type="button" onClick={onShare} className={shareFirst ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
+              {copied ? <><Check size={16} aria-hidden /> Link copied</> : <>{typeof navigator !== "undefined" && "share" in navigator ? <Share size={16} aria-hidden /> : <Copy size={16} aria-hidden />} {shareFirst ? "Share the invite link" : "Share the invite link too"}</>}
+            </button>
+          );
+          const openBtn = (
+            <button key="open" type="button" onClick={onOpen} className={shareFirst ? "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface" : primary}>
+              See my party page <ArrowRight size={17} aria-hidden />
+            </button>
+          );
+          return shareFirst ? [shareBtn, openBtn] : [openBtn, shareBtn];
+        })()}
       </div>
     </div>
   );

@@ -173,7 +173,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     if (!me.inviteLink) return;
     // The link's preview already shows the crew (name, who invited you, how
     // often), so the message stays short: no name, no title field.
-    const text = `Join our crew on Leaf so we can ${ev ? "plan nights out together" : "get together"}: ${me.inviteLink}`;
+    const text = party
+      ? `${crew.name} is coming up and Leaf is planning it. Pick where and when: ${me.inviteLink}`
+      : `Join our crew on Leaf so we can ${ev ? "plan nights out together" : "get together"}: ${me.inviteLink}`;
     try {
       if (navigator.share) { await navigator.share({ text }); setLinkDone("Shared"); return; }
     } catch { return; }
