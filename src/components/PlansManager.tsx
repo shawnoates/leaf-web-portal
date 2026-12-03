@@ -24,7 +24,7 @@ import { hostCandidateLabel, isSeriesLimitError, seriesStatusChip, type SeriesHo
 import { resolveAIEventDate, FLOATING_EVENT_TZ } from "@/lib/ai-event-date";
 import { processImageFile, IMAGE_ACCEPT } from "@/lib/image-utils";
 import VenueSearch from "@/components/VenueSearch";
-import { Calendar, Camera, Check, ImagePlus, Link2, Lock, MapPin, MessageCircle, MessageSquareText, Pencil, Plus, RefreshCw, Repeat, Settings, Sparkles, UserCheck, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Cloud, CloudRain, ImagePlus, Link2, Lock, MapPin, MessageCircle, MessageSquareText, Pencil, Plus, RefreshCw, Repeat, Settings, Sparkles, Sun, UserCheck, Users, X } from "lucide-react";
 
 // Renders a plan cover image with a Calendar-icon placeholder fallback when
 // the src is missing OR 404s (attendee-uploaded / expired signed URLs go
@@ -229,6 +229,54 @@ interface PastPlan {
   requireApproval?: boolean;
   reconfirmMode?: ReconfirmMode;
   hideVenueUntilRsvp?: boolean;
+}
+
+/** One plan's forecast from getCalendarPlanWeather (same payload the public
+ *  calendar's chip reads). The server only answers for outdoor plans in the
+ *  next 14 days, so most cards have none. */
+interface PlanWeather {
+  temp: string;
+  text: string;
+  chanceOfRain: number | null;
+  kind: "nice" | "mild" | "wet";
+}
+
+/** The plan's day as a tile on the cover's upper left: WED / 30 / DEC, the
+ *  Crews tab's date tile in the app. Decorative: the date line under the
+ *  title says the same thing. */
+function CoverDateTile({ iso, timezone }: { iso: string; timezone: string | null }) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const part = (opts: Intl.DateTimeFormatOptions) =>
+    d.toLocaleDateString("en-US", { ...opts, ...(timezone ? { timeZone: timezone } : {}) });
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute left-2 top-2 z-[1] flex h-[46px] w-[38px] flex-col items-center justify-center rounded-[9px] bg-leaf-700 text-white shadow-sm leading-none"
+    >
+      <span className="text-[8px] font-bold uppercase tracking-[0.06em]">{part({ weekday: "short" })}</span>
+      <span className="my-px text-[16px] font-extrabold tabular-nums">{part({ day: "numeric" })}</span>
+      <span className="text-[8px] font-semibold uppercase">{part({ month: "short" })}</span>
+    </div>
+  );
+}
+
+/** The forecast on the cover's upper right: glyph and temperature. */
+function CoverWeather({ weather }: { weather: PlanWeather }) {
+  const Icon = weather.kind === "wet" ? CloudRain : weather.kind === "nice" ? Sun : Cloud;
+  const label = weather.chanceOfRain != null && weather.kind === "wet"
+    ? `${weather.text}, ${weather.chanceOfRain}% chance of rain`
+    : weather.text;
+  return (
+    <span
+      title={label}
+      className="absolute right-2 top-2 z-[1] inline-flex items-center gap-1 rounded-[7px] bg-[rgba(17,17,17,0.78)] px-1.5 py-1 text-[11px] font-semibold leading-none text-white backdrop-blur-[8px]"
+    >
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{weather.temp}&deg;</span>
+      <span className="sr-only">, {label}</span>
+    </span>
+  );
 }
 
 interface EventPhoto {
@@ -760,6 +808,32 @@ export default function PlansManager({
   // This calendar's public shareId (child calendar's own when managing one).
   // Only the featured-suggestion host path needs it.
   const [calendarShareId, setCalendarShareId] = useState<string | null>(null);
+  // Forecasts for the upcoming cards, by plan id. A second, non-blocking call:
+  // a card without one just has no chip.
+  const [planWeather, setPlanWeather] = useState<Record<string, PlanWeather>>({});
+  const weatherPlanIds = useMemo(() => {
+    const horizon = Date.now() + 14 * 24 * 60 * 60 * 1000;
+    return upcomingPlans
+      .filter((p) => {
+        if (p.isPoll) return false;
+        const t = new Date(p.expiryDate).getTime();
+        return Number.isFinite(t) && t >= Date.now() && t <= horizon;
+      })
+      .map((p) => p.objectId)
+      .join(",");
+  }, [upcomingPlans]);
+  useEffect(() => {
+    if (!calendarShareId || !weatherPlanIds) return;
+    let stale = false;
+    Parse.Cloud.run("getCalendarPlanWeather", { shareId: calendarShareId, planIds: weatherPlanIds.split(",") })
+      .then((w: unknown) => {
+        if (!stale) setPlanWeather((w || {}) as Record<string, PlanWeather>);
+      })
+      .catch((err: unknown) => console.warn("[PlansManager] getCalendarPlanWeather failed:", err));
+    return () => {
+      stale = true;
+    };
+  }, [calendarShareId, weatherPlanIds]);
   const [loadingIdeas, setLoadingIdeas] = useState(true);
   const [regenerating, setRegenerating] = useState(false);
   // How many ideas we're still waiting on, so the rail can hold a placeholder
@@ -2009,6 +2083,8 @@ export default function PlansManager({
                   >
                     <div className="relative">
                       <PlanImage src={plan.image} alt={plan.title} className="w-full h-28" />
+                      <CoverDateTile iso={plan.expiryDate} timezone={plan.timezone} />
+                      {planWeather[plan.objectId] && <CoverWeather weather={planWeather[plan.objectId]} />}
                       {plan.promotedFrom && <CrossPromoPhotoBadge source={plan.promotedFrom} />}
                     </div>
                     <div className="p-3">
