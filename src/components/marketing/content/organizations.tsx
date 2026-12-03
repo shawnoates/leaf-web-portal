@@ -95,7 +95,7 @@ export const organizationsContent: MarketingContent = {
         ctaFocusesHero: true,
         features: [
           "1 calendar",
-          "5 AI-suggested plans per week",
+          "5 AI-suggested ideas per week",
           "Up to 50 RSVPs per month",
           "SMS confirmations & reminders",
           "Member hosting",
@@ -118,7 +118,6 @@ export const organizationsContent: MarketingContent = {
         inheritsLabel: "Everything in Free, plus:",
         features: [
           "Unlimited calendars",
-          "15 AI-suggested plans per week",
           "Unlimited RSVPs",
           "Custom branding (logo + color)",
           "Analytics dashboard",
@@ -157,7 +156,7 @@ export const organizationsContent: MarketingContent = {
   faq: [
     {
       q: "What are AI-suggested plans?",
-      a: "Every week, Leaf automatically generates personalized, ready-to-host plans for your calendar based on your location, vibe, and preferences. These include real venues, smart timing, and images — each just needs a host, so you or your members can claim one and run it. Free includes 5 per week; Pro and Concierge get 15.",
+      a: "Every week, Leaf automatically generates personalized, ready-to-host ideas for your calendar based on your location, vibe, and preferences. They land in your dashboard with real venues, smart timing, and images. Each just needs a host, so you can run one yourself or hand it to a co-host. Every calendar gets 5 new ideas per week.",
     },
     {
       q: "Do my members need to download the app?",

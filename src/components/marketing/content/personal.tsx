@@ -94,7 +94,7 @@ export const personalContent: MarketingContent = {
         ctaFocusesHero: true,
         features: [
           "1 calendar",
-          "5 AI-suggested plans per week",
+          "5 AI-suggested ideas per week",
           "Up to 50 RSVPs per month",
           "SMS confirmations & reminders",
           "Co-host with friends",
@@ -117,7 +117,6 @@ export const personalContent: MarketingContent = {
         inheritsLabel: "Everything in Free, plus:",
         features: [
           "Unlimited calendars",
-          "15 AI-suggested plans per week",
           "Unlimited RSVPs",
           "Custom branding (logo + color)",
           "Custom plan-suggestion controls",
@@ -139,7 +138,7 @@ export const personalContent: MarketingContent = {
     },
     {
       q: "What are AI-suggested plans?",
-      a: "Ready-to-host plans that keep your calendar alive between the ones you host — real venues, smart timing, beautiful images. Each one just needs a host: your crew can claim one and run it themselves, so you're not the only one carrying the group chat. Free gets 5 per week; Pro gets 15.",
+      a: "Ready-to-host ideas that land in your dashboard, with real venues, smart timing and beautiful images. Each one just needs a host: run it yourself or hand it to a co-host, so you're not the only one carrying the group chat. Every calendar gets 5 new ideas per week.",
     },
     {
       q: "What counts as an RSVP?",
