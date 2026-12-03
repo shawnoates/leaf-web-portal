@@ -9,6 +9,9 @@
  * About you → the vibe → how many → Leaf's picks (1–4) → nights (1–3) and who
  * decides → invite → sign in (if needed) → sent. The party is made with
  * createBirthdayParty; its page is /birthday/[token].
+ *
+ * "Make it a weekend" on the nights step: pick a Fri–Sun weekend instead,
+ * then build it (2–4 plans, each with a day, a time and its places).
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -21,19 +24,23 @@ import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
 import {
-  PARTY_KINDS, MONTH_NAMES, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
-  possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace,
+  PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
+  possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
 
-type Step = "landing" | "about" | "vibe" | "size" | "picks" | "dates" | "invite" | "signin" | "sent";
-const FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "invite"];
+type Step = "landing" | "about" | "vibe" | "size" | "picks" | "dates" | "weekend" | "invite" | "signin" | "sent";
+const NIGHT_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "invite"];
+const WEEKEND_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "weekend", "invite"];
 const CONFETTI = ["#c8f25a", "#ff7ab6", "#ff9f4a", "#7cc8ff", "#b69cff", "#f5c84b"];
 const GOLD = "#f5c84b";
 const MAX_PLACES = 4;
 const MAX_DATES = 3;
 const SIZES = [{ label: "4–6", value: 6 }, { label: "7–12", value: 12 }, { label: "13–20", value: 18 }, { label: "20+", value: 25 }];
 const TIMES = ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00"];
+// A weekend's plans run from brunch to late.
+const ALL_TIMES = ["10:00", "11:00", "11:30", "12:00", "12:30", "13:00", "14:00", "15:00", "16:00", "17:00", ...TIMES, "22:30", "23:00"];
+const DAY_NAMES = ["Fri", "Sat", "Sun"];
 const PHOTOS = [
   "/photo-row/restaurant-dinner.jpg", "/friend-mode/addons/cake.jpg", "/photo-row/bar-night.jpg", "/friend-mode/crews/dinner.jpg",
   "/friend-mode/addons/champagne.jpg", "/photo-row/kitchen-dinner.jpg", "/friend-mode/crews/crew.jpg", "/photo-row/backyard-lunch.jpg",
@@ -98,6 +105,11 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [dates, setDates] = useState<{ date: string; time: string }[]>([]);
   const [otherDay, setOtherDay] = useState("");
   const [decider, setDecider] = useState<"host" | "vote">("host");
+  // A birthday weekend instead of one night.
+  const [weekendMode, setWeekendMode] = useState(false);
+  const [weekends, setWeekends] = useState<PartyWeekend[] | null>(null);
+  const [weekendStart, setWeekendStart] = useState("");
+  const [plans, setPlans] = useState<WeekendPlan[]>([]);
   // Next year's birthday text: its own consent, unticked (not the party's texts).
   const [textMe, setTextMe] = useState(false);
   // Invite
@@ -115,7 +127,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const bdayAt = bday ? nextBirthdayDate(bday) : null;
   const daysAway = bdayAt ? daysUntil(bdayAt) : null;
   const first = name.trim().split(/\s+/)[0] || "";
+  const FLOW = weekendMode ? WEEKEND_FLOW : NIGHT_FLOW;
   const flowIndex = FLOW.indexOf(step);
+  const weekend = weekends?.find((w) => w.start === weekendStart) || null;
+  const bdayYmd = bdayAt ? `${bdayAt.getFullYear()}-${String(bdayAt.getMonth() + 1).padStart(2, "0")}-${String(bdayAt.getDate()).padStart(2, "0")}` : "";
 
   useEffect(() => { trackMarketingEvent("birthday_page_view", { variant }); }, [variant]);
   // Each step starts at the top (a phone scrolled down the last one).
@@ -158,6 +173,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     birthdayDateIdeas(bday)
       .then((r) => {
         setIdeas(r.options);
+        setWeekends(r.weekends || []);
+        setWeekendStart((r.weekends || []).find((w) => w.birthday)?.start || r.weekends?.[0]?.start || "");
+        setPlans([]);
         // The birthday itself starts picked when it's a weekend night.
         const b = r.options.find((o) => o.birthday);
         setDates(b && ["Fri", "Sat"].includes(b.weekday) ? [{ date: b.date, time: b.time }] : []);
@@ -191,7 +209,20 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       return go("dates");
     }
     if (step === "dates") {
+      if (weekendMode) {
+        if (!weekend) return setError("Pick a weekend.");
+        if (!plans.length || plans[0].date < weekend.start || plans[0].date > weekend.end) setPlans(draftPlans(weekend.start));
+        return go("weekend");
+      }
       if (!dates.length) return setError("Pick at least one night.");
+      return go("invite");
+    }
+    if (step === "weekend") {
+      if (plans.length < MIN_WEEKEND_PLANS) return setError(`A weekend needs at least ${MIN_WEEKEND_PLANS} plans.`);
+      const empty = plans.find((p) => !p.placeIds.length);
+      if (empty) return setError(`Pick a spot for ${empty.label.toLowerCase()}.`);
+      const slots = plans.map((p) => `${p.date} ${p.time}`);
+      if (new Set(slots).size < slots.length) return setError("Two plans are at the same time. Move one.");
       return go("invite");
     }
     if (step === "invite") {
@@ -207,11 +238,18 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     setBusy(true); setError("");
     try {
       const phones = [...new Set([...guests, ...(extra ? [extra] : [])])];
+      const placeArg = (p: PartyPlace) => ({ placeId: p.placeId, name: p.name, address: p.address, lat: p.lat, lng: p.lng });
+      const byId = new Map([...(places || []), ...picked].map((p) => [p.placeId, p]));
       const r = await createBirthdayParty({
         name: first,
         birthday: bday,
-        places: picked.map((p) => ({ placeId: p.placeId, name: p.name, address: p.address, lat: p.lat, lng: p.lng })),
-        options: dates,
+        places: weekendMode ? [] : picked.map(placeArg),
+        options: weekendMode ? [] : dates,
+        weekend: weekendMode && weekend ? {
+          start: weekend.start,
+          end: weekend.end,
+          plans: sortedPlans.map((p) => ({ kind: p.kind, label: p.label, date: p.date, time: p.time, places: p.placeIds.map((id) => byId.get(id)).filter((x): x is PartyPlace => Boolean(x)).map(placeArg) })),
+        } : null,
         decider,
         partySize: size,
         phones,
@@ -219,7 +257,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         area: (() => { const c = center || foundCenter; return c ? { lat: c.lat, lng: c.lng, label: (c.label && c.label !== "Near you" ? c.label : null) || areaText.trim() || null } : null; })(),
       });
       setCreated(r);
-      trackMarketingEvent("birthday_party_created", { places: picked.length, dates: dates.length, guests: phones.length, decider, variant });
+      trackMarketingEvent("birthday_party_created", { places: picked.length, dates: weekendMode ? plans.length : dates.length, guests: phones.length, decider, variant, weekend: weekendMode });
       go("sent");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't plan the party. Try again.");
@@ -278,9 +316,47 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     setOtherDay("");
   };
 
+  // ── The weekend's plans ──
+  const sortedPlans = [...plans].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  // The spots a plan can go to: its kind's first (picked ones before the rest), then everything else Leaf found.
+  const spotsFor = (kind: string) => {
+    const all = [...picked, ...(places || []).filter((p) => !picked.some((x) => x.placeId === p.placeId))];
+    return [...all.filter((p) => p.kind === kind), ...all.filter((p) => p.kind !== kind)];
+  };
+  const defaultSpots = (kind: string, used: Set<string>) => {
+    const mine = picked.filter((p) => p.kind === kind).map((p) => p.placeId);
+    if (mine.length) return mine.slice(0, MAX_PLACES);
+    const first = spotsFor(kind).find((p) => p.kind === kind && !used.has(p.placeId)) || spotsFor(kind).find((p) => !used.has(p.placeId));
+    return first ? [first.placeId] : [];
+  };
+  const draftPlans = (start: string): WeekendPlan[] => {
+    const used = new Set<string>();
+    return draftWeekendPlans(kinds, start).map((p, i) => {
+      const placeIds = defaultSpots(p.kind, used);
+      placeIds.forEach((id) => used.add(id));
+      return { ...p, id: `${p.kind}-${i}`, placeIds };
+    });
+  };
+  const updatePlan = (id: string, patch: Partial<WeekendPlan>) => setPlans((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  const togglePlanSpot = (plan: WeekendPlan, placeId: string) => {
+    setError("");
+    if (plan.placeIds.includes(placeId)) return updatePlan(plan.id, { placeIds: plan.placeIds.filter((x) => x !== placeId) });
+    if (plan.placeIds.length >= MAX_PLACES) return setError(`Up to ${MAX_PLACES} spots a plan.`);
+    updatePlan(plan.id, { placeIds: [...plan.placeIds, placeId] });
+  };
+  const addPlan = () => {
+    if (!weekend || plans.length >= MAX_WEEKEND_PLANS) return;
+    const kind = [...kinds, ...Object.keys(WEEKEND_SLOTS)].find((k) => WEEKEND_SLOTS[k] && !plans.some((p) => p.kind === k)) || "dinner";
+    const slot = WEEKEND_SLOTS[kind];
+    const used = new Set(plans.flatMap((p) => p.placeIds));
+    setPlans((list) => [...list, { id: `${kind}-${Date.now()}`, kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, slot.day), time: slot.time, placeIds: defaultSpots(kind, used) }]);
+  };
+
   const share = async () => {
     if (!created) return;
-    const text = `${possessive(first)} birthday is coming up and Leaf is planning it. Pick where and when:`;
+    const text = weekendMode && plans.length
+      ? `${possessive(first)} birthday weekend is coming up and Leaf is planning it: ${weekendLine(sortedPlans)}. Say which ones you're in for:`
+      : `${possessive(first)} birthday is coming up and Leaf is planning it. Pick where and when:`;
     try {
       if (navigator.share) { await navigator.share({ title: created.crewName, text, url: created.inviteLink }); return; }
     } catch { /* closed the sheet */ }
@@ -292,7 +368,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const preview = (
     <LivePreview
       first={first} bdayAt={bdayAt} daysAway={daysAway} areaLabel={center?.label && center.label !== "Near you" ? center.label : areaText.trim()}
-      size={size} picked={picked} dates={dates} guests={guests.length} step={step}
+      size={size} picked={picked} dates={weekendMode ? sortedPlans : dates} guests={guests.length} step={step}
     />
   );
 
@@ -325,7 +401,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         </div>
 
         {/* Phones: a peek at the party page above each step. */}
-        {step !== "sent" && first && <div className="mt-4 lg:hidden"><PeekStrip first={first} daysAway={daysAway} picked={picked} dates={dates} /></div>}
+        {step !== "sent" && first && <div className="mt-4 lg:hidden"><PeekStrip first={first} daysAway={daysAway} picked={picked} dates={weekendMode ? sortedPlans : dates} /></div>}
 
         <div key={step} className={`flex flex-1 flex-col gap-5 pt-6 lg:gap-6 lg:pt-10 ${stepClass}`}>
           {step === "about" && (
@@ -500,8 +576,61 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
           {step === "dates" && (
             <>
-              <h1 className={question}>Which nights could work?</h1>
-              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Pick up to {MAX_DATES}. Your friends say which work for them.</p>
+              <h1 className={question}>{weekendMode ? "Which weekend?" : "Which nights could work?"}</h1>
+              {(weekends?.length ?? 0) > 0 && <div className="grid grid-cols-2 gap-1 rounded-full bg-[#16231e] p-1" role="radiogroup" aria-label="One night or a weekend">
+                {([{ v: false, t: "One night" }, { v: true, t: "A whole weekend" }] as const).map((o) => (
+                  <button
+                    key={o.t}
+                    type="button"
+                    role="radio"
+                    aria-checked={weekendMode === o.v}
+                    onClick={() => { setError(""); setWeekendMode(o.v); }}
+                    className={`h-10 rounded-full text-[14px] font-bold transition ${weekendMode === o.v ? "bg-fm-accent text-fm-canvas" : "text-fm-ink-2 hover:text-fm-ink"}`}
+                  >
+                    {o.t}
+                  </button>
+                ))}
+              </div>}
+              {weekendMode ? (
+                <>
+                  <p className="-mt-1 m-0 text-[15px] text-fm-ink-2">Dinner Friday, something Saturday, brunch Sunday. Friends say which ones they&apos;re in for.</p>
+                  <div className="flex flex-col gap-2">
+                    {weekends === null && Array.from({ length: 3 }, (_, i) => <div key={i} className={`h-[72px] rounded-2xl ${s.shimmer}`} aria-hidden />)}
+                    {(weekends || []).map((w) => {
+                      const on = w.start === weekendStart;
+                      return (
+                        <button
+                          key={w.start}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => { setError(""); setWeekendStart(w.start); }}
+                          className={`flex items-center gap-4 rounded-2xl px-4 py-3 text-left transition ${on ? "border-2 bg-fm-surface" : "border border-fm-line-dim bg-[#16231e] hover:border-fm-line"}`}
+                          style={on ? { borderColor: w.birthday ? GOLD : "#c8f25a" } : undefined}
+                        >
+                          <span className="flex gap-1" aria-hidden>
+                            {[0, 1, 2].map((i) => {
+                              const d = addDays(w.start, i);
+                              const isBday = d === bdayYmd;
+                              return (
+                                <span key={d} className="flex h-12 w-10 flex-col items-center justify-center rounded-xl text-[9px] font-bold uppercase" style={isBday ? { background: GOLD, color: "#0f1a16" } : { background: "#1f2e28", color: "#9fb0a8" }}>
+                                  {DAY_NAMES[i]}
+                                  <span className="text-[17px] font-extrabold normal-case" style={isBday ? undefined : { color: "#eef2ef" }}>{new Date(`${d}T12:00:00`).getDate()}</span>
+                                </span>
+                              );
+                            })}
+                          </span>
+                          <span className="flex flex-col gap-0.5">
+                            <span className="text-[15px] font-bold">{shortDay(w.start).split(", ")[1]} – {shortDay(w.end).split(", ")[1]}</span>
+                            <span className="text-[13px]" style={{ color: w.birthday ? GOLD : "#8a9b93" }}>{w.birthday ? "Your birthday weekend" : w.end < bdayYmd ? "The weekend before" : "The weekend after"}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+              <>
+              <p className="-mt-1 m-0 text-[15px] text-fm-ink-2">Pick up to {MAX_DATES}. Your friends say which work for them.</p>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4 xl:grid-cols-6">
                 {ideas === null && Array.from({ length: 6 }, (_, i) => <div key={i} className={`h-[78px] rounded-2xl ${s.shimmer}`} aria-hidden />)}
                 {(ideas || []).map((o) => {
@@ -573,6 +702,85 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   </label>
                 ))}
               </fieldset>
+              </>
+              )}
+            </>
+          )}
+
+          {step === "weekend" && weekend && (
+            <>
+              <h1 className={question}>Build your weekend</h1>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">
+                {shortDay(weekend.start)} – {shortDay(weekend.end).split(", ")[1]}. {MIN_WEEKEND_PLANS}–{MAX_WEEKEND_PLANS} plans. Pick a spot for each, or a few and let your friends vote.
+              </p>
+              <ol className="m-0 flex list-none flex-col gap-3 p-0">
+                {sortedPlans.map((plan, i) => {
+                  const color = CONFETTI[i % CONFETTI.length];
+                  const dayIndex = Math.round((new Date(`${plan.date}T12:00:00Z`).getTime() - new Date(`${weekend.start}T12:00:00Z`).getTime()) / 86_400_000);
+                  return (
+                    <li key={plan.id} className="flex flex-col gap-3 rounded-[22px] bg-fm-surface p-4" style={{ boxShadow: `inset 4px 0 0 ${color}` }}>
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: `${color}22`, color }}>{KIND_ICONS[plan.kind] || <Sparkles size={18} aria-hidden />}</span>
+                        <select
+                          aria-label="What"
+                          value={plan.kind}
+                          onChange={(e) => {
+                            const kind = e.target.value;
+                            const slot = WEEKEND_SLOTS[kind];
+                            const used = new Set(plans.filter((p) => p.id !== plan.id).flatMap((p) => p.placeIds));
+                            updatePlan(plan.id, { kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, slot.day), time: slot.time, placeIds: defaultSpots(kind, used) });
+                          }}
+                          className="h-9 min-w-0 flex-1 rounded-xl border border-fm-line-dim bg-fm-canvas px-2 text-[15px] font-bold text-fm-ink"
+                        >
+                          {PARTY_KINDS.filter((k) => WEEKEND_SLOTS[k.key]).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+                        </select>
+                        {plans.length > MIN_WEEKEND_PLANS && (
+                          <button type="button" aria-label={`Remove ${plan.label}`} onClick={() => setPlans((list) => list.filter((p) => p.id !== plan.id))} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fm-muted hover:bg-fm-card hover:text-fm-ink">
+                            <X size={16} aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex gap-1" role="radiogroup" aria-label={`Day for ${plan.label}`}>
+                          {DAY_NAMES.map((d, di) => (
+                            <button key={d} type="button" role="radio" aria-checked={dayIndex === di} onClick={() => updatePlan(plan.id, { date: addDays(weekend.start, di) })}
+                              className={`h-9 w-12 rounded-xl text-[13px] font-bold transition ${dayIndex === di ? "bg-fm-accent text-fm-canvas" : "bg-fm-canvas text-fm-ink-2 hover:text-fm-ink"}`}>
+                              {d}
+                            </button>
+                          ))}
+                        </div>
+                        <select aria-label={`Time for ${plan.label}`} value={plan.time} onChange={(e) => updatePlan(plan.id, { time: e.target.value })} className="h-9 flex-1 rounded-xl border border-fm-line-dim bg-fm-canvas px-2 text-[14px] font-bold text-fm-ink">
+                          {(ALL_TIMES.includes(plan.time) ? ALL_TIMES : [...ALL_TIMES, plan.time].sort()).map((t) => <option key={t} value={t}>{clock(t)}</option>)}
+                        </select>
+                      </div>
+                      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar" role="group" aria-label={`Spots for ${plan.label}`}>
+                        {spotsFor(plan.kind).slice(0, 8).map((p) => {
+                          const n = plan.placeIds.indexOf(p.placeId);
+                          return (
+                            <button key={p.placeId} type="button" aria-pressed={n >= 0} onClick={() => togglePlanSpot(plan, p.placeId)}
+                              className={`flex w-[150px] shrink-0 flex-col overflow-hidden rounded-2xl bg-fm-canvas text-left transition ${n >= 0 ? "ring-2 ring-fm-accent" : "ring-1 ring-fm-line-dim hover:ring-fm-line"}`}>
+                              <span className="relative block h-[70px] bg-fm-card">
+                                {p.photo && <img src={p.photo} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+                                {n >= 0 && <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-fm-accent text-fm-canvas"><Check size={14} aria-hidden /></span>}
+                              </span>
+                              <span className="truncate px-2.5 pt-2 text-[13px] font-bold">{p.name}</span>
+                              <span className="truncate px-2.5 pb-2 text-[11.5px] text-fm-muted">{[p.kindLabel || p.category, miles(p.distanceKm)].filter(Boolean).join(" · ")}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="m-0 text-[12.5px] text-fm-muted">
+                        {plan.placeIds.length === 0 ? "Pick a spot." : plan.placeIds.length === 1 ? "Set: it's on as soon as someone's in." : `Friends vote on these ${plan.placeIds.length}. You can pick one any time.`}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+              {plans.length < MAX_WEEKEND_PLANS && (
+                <button type="button" onClick={addPlan} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-fm-line text-[14px] font-bold text-fm-ink-2 transition hover:text-fm-ink">
+                  <Plus size={16} aria-hidden /> Add a plan
+                </button>
+              )}
             </>
           )}
 
@@ -605,7 +813,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               )}
               <span className={label}>What they&apos;ll get</span>
               <div className="max-w-[330px] self-start rounded-[20px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[14px] leading-snug text-[#e4e7e5]">
-                Leaf: {possessive(first || "Your")} birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…
+                {weekendMode && plans.length
+                  ? <>Leaf: {possessive(first || "Your")} birthday weekend is coming up and Leaf is planning it: {weekendLine(sortedPlans)}. Say which ones you&apos;re in for: leaf.link/…</>
+                  : <>Leaf: {possessive(first || "Your")} birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…</>}
               </div>
               <p className="m-0 text-[12px] leading-relaxed text-fm-muted">Leaf sends one text with STOP to opt out. Only add people who&apos;d want to hear about your party.</p>
               <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
@@ -641,7 +851,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 {busy ? "Planning…" : step === "about" || step === "vibe" ? "Next"
                   : step === "size" ? "Find my spots"
                   : step === "picks" ? (picked.length ? `Next · ${picked.length} of ${MAX_PLACES} picked` : "Pick at least one")
-                  : step === "dates" ? "Next · invite people"
+                  : step === "dates" ? (weekendMode ? "Next · build the weekend" : "Next · invite people")
+                  : step === "weekend" ? `Next · ${plans.length} plans, invite people`
                   : guests.length || cleanPhone(guestInput) ? "Send invites" : "Skip · share the link instead"}
                 {!busy && <ArrowRight size={17} aria-hidden />}
               </button>

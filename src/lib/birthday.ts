@@ -43,6 +43,62 @@ export function miles(km: number | null | undefined): string | null {
 
 export type PartyDate = { date: string; time: string; weekday: string; birthday: boolean };
 
+/** A Fri–Sun weekend to offer; `birthday`: the birthday falls in it. */
+export type PartyWeekend = { start: string; end: string; birthday: boolean };
+
+/** One plan of a birthday weekend, as the flow builds it. */
+export type WeekendPlan = { id: string; kind: string; label: string; date: string; time: string; placeIds: string[] };
+
+/** When each kind of plan usually happens: the weekend's day (0 = Fri) and time. Same as the server's WEEKEND_SLOTS. */
+export const WEEKEND_SLOTS: Record<string, { day: number; time: string }> = {
+  dinner: { day: 0, time: "20:00" },
+  comedy: { day: 0, time: "19:30" },
+  drinks: { day: 0, time: "21:30" },
+  bowling: { day: 1, time: "14:00" },
+  games: { day: 1, time: "15:00" },
+  surprise: { day: 1, time: "19:00" },
+  karaoke: { day: 1, time: "22:00" },
+  dancing: { day: 1, time: "23:00" },
+  brunch: { day: 2, time: "12:00" },
+};
+export const MIN_WEEKEND_PLANS = 2;
+export const MAX_WEEKEND_PLANS = 4;
+
+/** 'YYYY-MM-DD' plus n days. */
+export function addDays(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A first draft of the weekend from the vibes picked: each on its usual day
+ * and time, no two at once, by time; dinner and brunch fill in below two.
+ */
+export function draftWeekendPlans(kinds: string[], start: string): Omit<WeekendPlan, "id" | "placeIds">[] {
+  const wanted = [...new Set(kinds.filter((k) => WEEKEND_SLOTS[k]))];
+  for (const k of ["dinner", "brunch", "karaoke"]) {
+    if (wanted.length >= MIN_WEEKEND_PLANS) break;
+    if (!wanted.includes(k)) wanted.push(k);
+  }
+  const taken = new Set<string>();
+  const plans: Omit<WeekendPlan, "id" | "placeIds">[] = [];
+  for (const kind of wanted) {
+    if (plans.length >= MAX_WEEKEND_PLANS) break;
+    const slot = WEEKEND_SLOTS[kind];
+    const date = addDays(start, slot.day);
+    if (taken.has(`${date} ${slot.time}`)) continue;
+    taken.add(`${date} ${slot.time}`);
+    plans.push({ kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date, time: slot.time });
+  }
+  return plans.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+}
+
+/** "Fri dinner, Sat karaoke, Sun brunch". */
+export function weekendLine(plans: { label: string; date: string }[]): string {
+  return plans.map((p) => `${shortDay(p.date).split(",")[0]} ${p.label.toLowerCase()}`).join(", ");
+}
+
 export type PartyCreated = {
   crewId: string;
   token: string;
@@ -78,7 +134,7 @@ export async function birthdaySuggestions(params: {
   return Parse.Cloud.run("birthdaySuggestions", params);
 }
 
-export async function birthdayDateIdeas(birthday: string): Promise<{ birthday: string; daysAway: number; options: PartyDate[] }> {
+export async function birthdayDateIdeas(birthday: string): Promise<{ birthday: string; daysAway: number; options: PartyDate[]; weekends?: PartyWeekend[] }> {
   return Parse.Cloud.run("birthdayDateIdeas", { birthday, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 }
 
@@ -92,6 +148,12 @@ export async function createBirthdayParty(params: {
   phones: string[];
   /** "Text me before my birthday": its own consent, for next year's (setMyBirthday's box too). */
   marketingOptIn?: boolean;
+  /** A birthday weekend instead of one night: 2–4 plans, each with its own places (then `places` and `options` are unused). */
+  weekend?: {
+    start: string;
+    end: string;
+    plans: { kind: string; label: string; date: string; time: string; places: { placeId: string; name: string; address: string | null; lat: number | null; lng: number | null }[] }[];
+  } | null;
   area?: { lat: number; lng: number; label: string | null } | null;
 }): Promise<PartyCreated> {
   return Parse.Cloud.run("createBirthdayParty", { ...params, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });

@@ -18,6 +18,8 @@ export type PartyInfo = {
   partySize: number | null;
   decider: "host" | "vote";
   keepGoing: boolean;
+  /** A birthday weekend: its span and plans (each plan is a round in `open`, with `weekendPlan`). */
+  weekend?: { start: string; end: string; plans: { kind: string | null; label: string; date: string; time: string }[] } | null;
 };
 
 export type DateOption = { date: string; time: string | null };
@@ -73,6 +75,8 @@ export type CycleView = {
   /** A party the birthday person decides ('host'): they pick the night (pickPartyNight). */
   decider?: "host" | "vote" | null;
   canPickNight?: boolean;
+  /** One plan of a birthday weekend. */
+  weekendPlan?: { index: number; kind: string | null; label: string } | null;
   /** When the vote closed and the birthday person was asked to pick. */
   hostAskedAt?: string | { iso: string } | null;
   /** "Have Leaf book it": Leaf's team is booking a party's table. */

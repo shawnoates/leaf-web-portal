@@ -90,6 +90,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // A birthday party (/birthday): its own page until it becomes a crew.
   const party = crew.party || null;
   usePartyPath(Boolean(party));
+  // A birthday weekend: its plans in order (each is a round).
+  const weekend = party?.weekend || null;
+  const rounds = weekend ? [...open].sort((a, b) => (a.weekendPlan?.index ?? 0) - (b.weekendPlan?.index ?? 0)) : open;
   // The book's rows (newer servers): Places in the carousel, Happenings and
   // Discover under it. Older ones send one list.
   const book = data.bookPlaces ?? data.book;
@@ -173,7 +176,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     if (!me.inviteLink) return;
     // The link's preview already shows the crew (name, who invited you, how
     // often), so the message stays short: no name, no title field.
-    const text = party
+    const text = weekend
+      ? `${crew.name} weekend is coming up and Leaf is planning it. Say which plans you're in for: ${me.inviteLink}`
+      : party
       ? `${crew.name} is coming up and Leaf is planning it. Pick where and when: ${me.inviteLink}`
       : `Join our crew on Leaf so we can ${ev ? "plan nights out together" : "get together"}: ${me.inviteLink}`;
     try {
@@ -468,7 +473,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               </div>
             </div>
             {!inApp && membersButton}
-            {party && <PartyCountdown party={party} cycle={open[0] || null} title={crew.name} />}
+            {party && <PartyCountdown party={party} cycle={open[0] || null} cycles={rounds} title={crew.name} />}
           </div>
 
           {me.isOwner && !party && (
@@ -619,10 +624,12 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               />
             )}
 
+            {weekend && rounds.length > 0 && <WeekendAgenda cycles={rounds} auth={auth} busy={busy} onAct={act} />}
+
             {open.length > 0 && (
               <div className={`grid grid-cols-1 gap-3 lg:gap-4 ${open.length > 1 ? "lg:grid-cols-2" : ""}`}>
-                {open.map((c) => (
-                  <div key={c.cycleId} className="flex min-w-0 flex-col gap-3">
+                {rounds.map((c) => (
+                  <div key={c.cycleId} id={`plan-${c.cycleId}`} className="flex min-w-0 scroll-mt-6 flex-col gap-3">
                     {c.canPickNight && <PickNightCard cycle={c} auth={auth} onDone={reload} />}
                     <CycleCard key={`${c.cycleId}:${c.options.length}`} cycle={c} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} />
                     {costs[c.cycleId] && (
@@ -3061,8 +3068,12 @@ function usePartyPath(isParty: boolean) {
 }
 
 /** "Maya's Birthday": the day, a countdown to it (or to the set night), and Add to calendar once it's set. */
-function PartyCountdown({ party, cycle, title }: { party: NonNullable<CrewPage["crew"]["party"]>; cycle: CycleView | null; title: string }) {
+function PartyCountdown({ party, cycle: first, cycles = [], title }: { party: NonNullable<CrewPage["crew"]["party"]>; cycle: CycleView | null; cycles?: CycleView[]; title: string }) {
+  const weekend = party.weekend || null;
   const [now, setNow] = useState<number | null>(null);
+  // A weekend counts down to its first plan that's still ahead.
+  const cycle = weekend ? cycles.find((c) => (c.state === "locked" || c.state === "booked") && (toDate(c.startsAt)?.getTime() ?? 0) > (now ?? 0)) || null : first;
+  const set = cycles.filter((c) => (c.state === "locked" || c.state === "booked") && toDate(c.startsAt));
   useEffect(() => {
     const tick = () => setNow(Date.now());
     const t0 = setTimeout(tick, 0);
@@ -3073,6 +3084,7 @@ function PartyCountdown({ party, cycle, title }: { party: NonNullable<CrewPage["
   const locked = Boolean(lockedAt);
   const target = (() => {
     if (lockedAt) return lockedAt;
+    if (weekend) return new Date(`${weekend.plans[0]?.date || weekend.start}T${weekend.plans[0]?.time || "12:00"}:00`);
     if (!party.birthday || now === null) return null;
     const [mo, d] = party.birthday.split("-").map(Number);
     const n = new Date(now);
@@ -3084,11 +3096,17 @@ function PartyCountdown({ party, cycle, title }: { party: NonNullable<CrewPage["
   const parts = ms === null ? null : [[Math.floor(ms / 86_400_000), "Days"], [Math.floor(ms / 3_600_000) % 24, "Hrs"], [Math.floor(ms / 60_000) % 60, "Min"]] as const;
   const label = target ? target.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null;
   const ics = () => {
-    if (!locked || !target) return;
+    if (!locked && !set.length) return;
     const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-    const end = new Date(target.getTime() + 3 * 3_600_000);
-    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Leaf//Birthday//EN", "BEGIN:VEVENT", `UID:${cycle!.cycleId}@leaf`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(target)}`, `DTEND:${stamp(end)}`,
-      `SUMMARY:${title.replace(/[,;\n]/g, " ")}`, cycle!.venue?.name ? `LOCATION:${[cycle!.venue.name, cycle!.venue.address].filter(Boolean).join(" ").replace(/[,;\n]/g, " ")}` : "", `URL:${window.location.href}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+    const clean = (x: string) => x.replace(/[,;\n]/g, " ");
+    // A weekend: every plan that's set, in one file.
+    const events = (weekend ? set : cycle && target ? [cycle] : []).map((c) => {
+      const at = weekend ? toDate(c.startsAt)! : target!;
+      const name = weekend && c.weekendPlan ? `${title}: ${c.weekendPlan.label}` : title;
+      return ["BEGIN:VEVENT", `UID:${c.cycleId}@leaf`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(new Date(at.getTime() + 3 * 3_600_000))}`,
+        `SUMMARY:${clean(name)}`, c.venue?.name ? `LOCATION:${clean([c.venue.name, c.venue.address].filter(Boolean).join(" "))}` : "", `URL:${window.location.href}`, "END:VEVENT"];
+    });
+    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Leaf//Birthday//EN", ...events.flat(), "END:VCALENDAR"].filter(Boolean).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" }));
     a.download = "birthday.ics";
@@ -3097,7 +3115,9 @@ function PartyCountdown({ party, cycle, title }: { party: NonNullable<CrewPage["
   return (
     <div className="flex flex-col gap-3">
       <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-[#f5c84b]">
-        {locked ? `It's on · ${label}` : label ? `Birthday · ${label}` : "Birthday"}
+        {weekend
+          ? `Birthday weekend · ${new Date(`${weekend.start}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${new Date(`${weekend.end}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+          : locked ? `It's on · ${label}` : label ? `Birthday · ${label}` : "Birthday"}
         {party.partySize ? ` · about ${party.partySize} people` : ""}
       </span>
       {parts && (
@@ -3110,9 +3130,9 @@ function PartyCountdown({ party, cycle, title }: { party: NonNullable<CrewPage["
           ))}
         </div>
       )}
-      {locked && (
+      {(weekend ? set.length > 0 : locked) && (
         <button type="button" onClick={ics} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
-          <CalendarDays size={15} aria-hidden /> Add to calendar
+          <CalendarDays size={15} aria-hidden /> {weekend ? `Add the weekend to calendar (${set.length} ${set.length === 1 ? "plan" : "plans"})` : "Add to calendar"}
         </button>
       )}
     </div>
@@ -3143,11 +3163,11 @@ function PickNightCard({ cycle: c, auth, onDone }: { cycle: CycleView; auth: Cre
   return (
     <section className="flex flex-col gap-4 rounded-[28px] border-2 border-[#f5c84b] bg-fm-surface p-5 lg:p-7">
       <Eyebrow>Your call</Eyebrow>
-      <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">Pick the night</h2>
+      <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">{c.weekendPlan ? `Pick the spot for ${c.weekendPlan.label.toLowerCase()}` : "Pick the night"}</h2>
       <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
-        {c.hostAskedAt ? "The votes are in. " : "Lock it in any time. "}Leaf books it and tells everyone.
+        {c.weekendPlan ? "Your friends are voting. Pick one any time and it's set. " : c.hostAskedAt ? "The votes are in. " : "Lock it in any time. "}Leaf books it and tells everyone.
       </p>
-      <div className="flex flex-col gap-2" role="radiogroup" aria-label="Night">
+      <div className={`flex flex-col gap-2 ${c.weekendPlan ? "hidden" : ""}`} role="radiogroup" aria-label="Night">
         {c.options.map((o, i) => (
           <button key={`${o.date}-${o.time}`} type="button" role="radio" aria-checked={option === i} onClick={() => setOption(i)} className={tile(option === i)}>
             <span className="text-[15px] font-semibold">{optionLabel(o)}</span>
@@ -3168,6 +3188,79 @@ function PickNightCard({ cycle: c, auth, onDone }: { cycle: CycleView; auth: Cre
       )}
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
       <Button onClick={pick} disabled={busy || !c.options.length}>{busy ? "Locking it in…" : "Lock it in"}</Button>
+    </section>
+  );
+}
+
+/**
+ * A birthday weekend's agenda: its plans by day, where each one stands, and
+ * IN / OUT per plan (the plan's own RSVP), with "I'm in for all of it".
+ */
+function WeekendAgenda({ cycles, auth, busy, onAct }: { cycles: CycleView[]; auth: CrewAuth; busy: string | null; onAct: (key: string, fn: () => Promise<unknown>) => Promise<void> }) {
+  const when = (c: CycleView) => toDate(c.startsAt) || (c.options[0] ? new Date(`${c.options[0].date}T${c.options[0].time || "19:00"}:00`) : null);
+  const days = new Map<string, CycleView[]>();
+  for (const c of [...cycles].sort((a, b) => (when(a)?.getTime() ?? 0) - (when(b)?.getTime() ?? 0))) {
+    const at = when(c);
+    const key = at ? at.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "Soon";
+    days.set(key, [...(days.get(key) || []), c]);
+  }
+  const settled = (c: CycleView) => c.state === "locked" || c.state === "booked";
+  const open = cycles.filter((c) => settled(c) && c.myRsvp !== "in");
+  const allIn = cycles.every((c) => !settled(c) || c.myRsvp === "in") && cycles.some(settled);
+  const inForAll = () => onAct("weekend-all", async () => {
+    for (const c of open) await run("crewRsvp", auth, { cycleId: c.cycleId, going: true });
+  });
+  return (
+    <section className="flex flex-col gap-4 rounded-[28px] bg-fm-surface p-5 lg:p-7" aria-label="The weekend">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">The weekend</h2>
+        <span className="pb-1 text-xs text-fm-muted">{cycles.length} plans</span>
+      </div>
+      {[...days.entries()].map(([day, list]) => (
+        <div key={day} className="flex flex-col gap-2">
+          <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-[#f5c84b]">{day}</span>
+          {list.map((c) => {
+            const at = when(c);
+            const spots = c.placeOptions?.length || 0;
+            const status = settled(c) ? (c.venue?.name || "Set")
+              : c.state === "polling" && spots > 1 ? `Voting on ${spots} spots`
+              : c.waitingForQuorum ? "Set once someone's in" : "Being planned";
+            return (
+              <div key={c.cycleId} className="flex items-center gap-3 rounded-[18px] bg-fm-canvas px-3.5 py-3">
+                <a href={`#plan-${c.cycleId}`} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
+                  <span className="w-14 shrink-0 text-[13px] font-bold text-fm-ink-2">{at ? timeLabel(`${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`) : ""}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[15px] font-bold text-fm-ink">{c.weekendPlan?.label || c.venue?.name || "Plan"}</span>
+                    <span className="truncate text-[12.5px] text-fm-muted">{status}</span>
+                  </span>
+                </a>
+                {settled(c) ? (
+                  <div role="group" aria-label={`Your RSVP for ${c.weekendPlan?.label || "this plan"}`} className="flex shrink-0 gap-1 rounded-full border border-fm-line-dim p-0.5">
+                    {([["in", "In", true], ["out", "Out", false]] as const).map(([key, text, going]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={c.myRsvp === key}
+                        disabled={busy !== null}
+                        onClick={() => onAct(`${key}-${c.cycleId}`, () => run("crewRsvp", auth, { cycleId: c.cycleId, going }))}
+                        className={`h-8 rounded-full px-3.5 text-[13px] font-bold transition disabled:opacity-60 ${c.myRsvp === key ? (key === "in" ? "bg-fm-accent text-fm-canvas" : "bg-fm-ink text-fm-canvas") : "text-fm-ink-2 hover:text-fm-ink"}`}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="shrink-0 text-[12px] text-fm-muted">RSVP once it&rsquo;s set</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {open.length > 0 && (
+        <Button onClick={inForAll} disabled={busy !== null}>{busy === "weekend-all" ? "Saving…" : open.length === cycles.length ? "I'm in for all of it" : `I'm in for the rest (${open.length})`}</Button>
+      )}
+      {allIn && <p className="m-0 text-center text-sm font-semibold text-fm-accent">You&rsquo;re in for everything that&rsquo;s set. See you there.</p>}
     </section>
   );
 }
