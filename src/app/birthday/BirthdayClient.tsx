@@ -947,7 +947,7 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
           <Link href="/" aria-label="Leaf home" className="flex items-center no-underline">
             <img src="/leaf-logo-white.svg" alt="Leaf" className="h-7 w-auto" />
           </Link>
-          <a href="/sign-in?next=/me" className="text-sm font-semibold text-fm-ink-2 no-underline hover:text-fm-ink">Sign in</a>
+          <a href="/me" className="text-sm font-semibold text-fm-ink-2 no-underline hover:text-fm-ink">Sign in</a>
         </nav>
         <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div className="flex flex-col gap-6">
