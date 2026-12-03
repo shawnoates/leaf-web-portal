@@ -2284,7 +2284,7 @@ function PlanRow({
   const unread = unreadCount(plan);
 
   return (
-    <article className={`row ${last ? "last" : ""}`}>
+    <article className={`row plan-row ${last ? "last" : ""}`}>
       <div className="row-date">
         <div className="d">{dayNum(plan.date)}</div>
         <div className="m">{monthAbbr(plan.date)}</div>
@@ -3769,7 +3769,7 @@ const CSS = `
 .leafme .ny-row .row-act{display:flex;gap:6px}
 .leafme .ny-busy{opacity:.55;pointer-events:none}
 .leafme .ny-row .row-act{align-items:center}
-.leafme .ny-link{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;margin-left:4px}
+.leafme .ny-link{font-family:var(--sans);font-size:12px;font-weight:400;color:var(--ink);text-decoration:underline;text-underline-offset:3px;margin-left:4px}
 .leafme .ny-icon{width:34px;height:34px;border-radius:50%;border:1px solid var(--edge);background:var(--paper);color:var(--ink);
   font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .leafme .ny-icon.yes{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -4124,6 +4124,12 @@ const CSS = `
   .leafme .row-btn{margin-top:9px;font-size:11.5px;padding:12px 16px;border-radius:8px}
   .leafme .row-text{flex-basis:calc(100% - 46px)}
   /* Crew rows stay on one line: icon, name and status, a small button. */
+  /* Your plans: the button stays beside the plan, like Needs you's ✓ / ✕;
+     a long label (a booking fee) wraps inside the button instead. */
+  .leafme .row.plan-row{flex-wrap:nowrap;align-items:center}
+  .leafme .plan-row .row-text{flex:1 1 auto;flex-basis:auto}
+  .leafme .plan-row .row-act{flex:none;flex-basis:auto;order:0;margin:0;max-width:118px;align-self:center}
+  .leafme .plan-row .row-btn{margin-top:0;padding:9px 12px;white-space:normal;text-align:center;line-height:1.25;justify-content:center}
   /* Needs you: no date column, so the buttons line up under the text. */
   .leafme .ny-row .row-text{flex-basis:100%}
   .leafme .ny-row .row-act{flex-basis:100%;margin-left:0}
