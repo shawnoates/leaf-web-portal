@@ -62,7 +62,7 @@ export const organizationsContent: MarketingContent = {
     },
     {
       title: "Member hosting",
-      body: "Members browse suggested plans and host on behalf of your community. Distributed leadership.",
+      body: "Members propose a plan, their own or one of your calendar's ideas, and host on behalf of your community. Distributed leadership.",
     },
     {
       title: "Full control",
@@ -172,7 +172,7 @@ export const organizationsContent: MarketingContent = {
     },
     {
       q: "What's the difference between member hosting and co-host management?",
-      a: "Member hosting (included on every plan) lets anyone you've added as a member claim a suggested plan and run that single event. Co-host management (Pro and Concierge) lets you invite trusted people who can manage every plan, approve RSVPs, and co-run the whole calendar.",
+      a: "Member hosting (included on every plan) lets anyone you've added as a member propose a plan, their own or one of your calendar's ideas, and run that single event with your approval. Co-host management (Pro and Concierge) lets you invite trusted people who can manage every plan, approve RSVPs, and co-run the whole calendar.",
     },
     {
       q: "What counts as an RSVP?",
