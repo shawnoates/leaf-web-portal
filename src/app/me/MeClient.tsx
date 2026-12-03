@@ -3769,7 +3769,7 @@ const CSS = `
 .leafme .ny-row .row-act{display:flex;gap:6px}
 .leafme .ny-busy{opacity:.55;pointer-events:none}
 .leafme .ny-row .row-act{align-items:center}
-.leafme .ny-link{font-size:12px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;margin-right:6px}
+.leafme .ny-link{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;margin-left:4px}
 .leafme .ny-icon{width:34px;height:34px;border-radius:50%;border:1px solid var(--edge);background:var(--paper);color:var(--ink);
   font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .leafme .ny-icon.yes{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -4127,8 +4127,10 @@ const CSS = `
   /* Needs you: no date column, so the buttons line up under the text. */
   .leafme .ny-row .row-text{flex-basis:100%}
   .leafme .ny-row .row-act{flex-basis:100%;margin-left:0}
-  /* Booking's ✓ / ✕ sit at the right edge, the link beside them. */
-  .leafme .ny-row .row-act:has(.ny-icon){justify-content:flex-end}
+  /* Booking's ✓ / ✕ are small: they stay beside the text. */
+  .leafme .ny-row:has(.ny-icon){flex-wrap:nowrap}
+  .leafme .ny-row:has(.ny-icon) .row-text{flex:1 1 auto;flex-basis:auto}
+  .leafme .ny-row:has(.ny-icon) .row-act{flex-basis:auto;align-self:center}
   .leafme .row.crew-row{flex-wrap:nowrap;align-items:center}
   .leafme .row.crew-row .crew-ico{width:40px;height:40px}
   .leafme .row.crew-row .row-text{flex:1 1 auto;flex-basis:auto;min-width:0}
