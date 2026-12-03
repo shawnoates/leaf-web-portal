@@ -528,7 +528,9 @@ function GoAgainCard({ card: initial, page, onGone, onStarted, onChanged }: {
 /** A row from elsewhere on Home (a hosting invite) for the Needs you list. */
 export type NeedsRow = { key: string; tag: string; title: string; meta: string | null; act: ReactNode;
   /** A small "Link" after the title (a booking site). */
-  link?: string | null };
+  link?: string | null;
+  /** Small enough (one button, or ✓ / ✕) to sit beside the text on phones. */
+  inline?: boolean };
 
 export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh }: {
   actions: CrewAction[]; goAgain: GoAgain[];
@@ -569,7 +571,7 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
               <button className="row-btn ghost" disabled={!!busy} onClick={() => run(key, () => call("respondToCrewInvite", { accept: false }))}>No</button>
             </> };
         case "poll":
-          return { key, tag: "Vote", title: "Which nights work?",
+          return { key, tag: "Vote", title: "Which nights work?", inline: true,
             meta: [a.crewName, `${a.dateOptions.length} night${a.dateOptions.length === 1 ? "" : "s"}`, a.venue?.name].filter(Boolean).join(" · "),
             act: <Link className="row-btn primary" href={href}>Vote</Link> };
         case "rsvp":
@@ -580,14 +582,14 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
               <button className="row-btn ghost" disabled={!!busy} onClick={() => run(key, () => call("crewRsvp", { cycleId: a.cycleId, going: false }))}>Out</button>
             </> };
         case "book":
-          return { key, tag: "Book", title: `Book ${a.venue?.name || "it"}?`, link: a.bookingUrl,
+          return { key, tag: "Book", title: `Book ${a.venue?.name || "it"}?`, link: a.bookingUrl, inline: true,
             meta: [a.crewName, when(a.chosenOption), a.going ? `${a.going} going` : null].filter(Boolean).join(" · "),
             act: <>
               <button className="ny-icon yes" aria-label="Booked" title="Booked" disabled={!!busy} onClick={() => run(key, () => call("markCrewBooked", { cycleId: a.cycleId }))}>✓</button>
               <button className="ny-icon" aria-label="Doesn't need booking" title="Doesn't need booking" disabled={!!busy} onClick={() => run(key, () => call("markCrewNoBooking", { cycleId: a.cycleId }))}>✕</button>
             </> };
         case "again":
-          return { key, tag: "Again", title: `Another night with ${a.crewName}?`,
+          return { key, tag: "Again", title: `Another night with ${a.crewName}?`, inline: true,
             meta: a.venue ? `Last time: ${a.venue}` : "Plan the next one",
             act: <Link className="row-btn primary" href={href}>Plan it</Link> };
       }
@@ -599,7 +601,7 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
     ...again.map((g) => {
       const key = `go-${g.planId}`;
       const names = g.people.filter((p) => !p.me).map((p) => p.name.split(" ")[0]);
-      return { key, tag: "Again", title: "Do this again?",
+      return { key, tag: "Again", title: "Do this again?", inline: true,
         meta: [g.title, names.length ? `With ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` +${names.length - 3}` : ""}` : null, g.inCount ? `${g.inCount} in` : null].filter(Boolean).join(" · "),
         act: <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, () => Parse.Cloud.run("setGoAgain", { planId: g.planId, in: true }))}>I&rsquo;m in</button> };
     }),
@@ -613,7 +615,7 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
       </div>
       <div className="rows">
         {rows.map((r, i) => (
-          <article key={r.key} className={`row ny-row ${i === rows.length - 1 ? "last" : ""} ${busy === r.key ? "ny-busy" : ""}`}>
+          <article key={r.key} className={`row ny-row ${r.inline ? "ny-inline" : ""} ${i === rows.length - 1 ? "last" : ""} ${busy === r.key ? "ny-busy" : ""}`}>
             <div className="row-text">
               <span className={`ny-tag ny-${r.tag.toLowerCase()}`}>{r.tag}</span>
               <h3 className="row-title">{r.title}{r.link && <> <a className="ny-link" href={r.link} target="_blank" rel="noreferrer">Link</a></>}</h3>
