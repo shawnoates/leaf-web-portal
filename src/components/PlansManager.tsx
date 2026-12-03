@@ -2151,19 +2151,11 @@ export default function PlansManager({
                         </div>
                       </div>
                     </div>
-                    {/* Hover overlay — two-action panel over the cover image. */}
-                    <div className="absolute inset-x-0 top-0 h-28 bg-zinc-900/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none group-hover:pointer-events-auto">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedPlan(plan);
-                        }}
-                        className="inline-flex items-center gap-1.5 bg-white text-zinc-900 text-[11px] font-bold uppercase tracking-widest px-2.5 py-1.5 rounded-full hover:bg-zinc-50 transition-colors"
-                      >
-                        <Calendar className="w-3 h-3" />
-                        Details
-                      </button>
+                    {/* Hover overlay — Chat over the cover image. No Details
+                        button: clicking anywhere on the card opens the plan,
+                        and one centered button stays clear of the date tile
+                        and the forecast in the cover's corners. */}
+                    <div className="absolute inset-x-0 top-0 h-28 bg-zinc-900/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none group-hover:pointer-events-auto">
                       <button
                         type="button"
                         onClick={(e) => {
