@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Parse from "@/lib/parse-client";
 import SubscriptionModal from "@/components/SubscriptionModal";
 import CreatePlanModal, { type CreatePlanPrefill, type ReconfirmMode } from "@/components/CreatePlanModal";
@@ -24,7 +23,7 @@ import { hostCandidateLabel, isSeriesLimitError, seriesStatusChip, type SeriesHo
 import { resolveAIEventDate, FLOATING_EVENT_TZ } from "@/lib/ai-event-date";
 import { processImageFile, IMAGE_ACCEPT } from "@/lib/image-utils";
 import VenueSearch from "@/components/VenueSearch";
-import { Calendar, Camera, Check, Cloud, CloudRain, ImagePlus, Link2, Lock, MapPin, MessageCircle, MessageSquareText, Pencil, Plus, RefreshCw, Repeat, Settings, Sparkles, Sun, UserCheck, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Cloud, CloudRain, ImagePlus, Link2, Lock, MapPin, MessageCircle, MessageSquareText, Pencil, Plus, RefreshCw, Repeat, Sparkles, Sun, UserCheck, Users, X } from "lucide-react";
 
 // Renders a plan cover image with a Calendar-icon placeholder fallback when
 // the src is missing OR 404s (attendee-uploaded / expired signed URLs go
@@ -844,7 +843,6 @@ export default function PlansManager({
   // How many ideas we're still waiting on, so the rail can hold a placeholder
   // for each instead of appearing complete and then growing under the cursor.
   const [pendingIdeaCount, setPendingIdeaCount] = useState(0);
-  const [hidePlanIdeas, setHidePlanIdeas] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
 
   // Assign-a-host: members eligible to be assigned as a suggestion's host,
@@ -1022,12 +1020,6 @@ export default function PlansManager({
     try {
       const result = await Parse.Cloud.run("getOrgDashboard", { calendarId: orgId });
       setIsOwner(!!result.isOwner);
-      if (orgId !== calendarId && result.calendars) {
-        const child = result.calendars.find((c: { objectId: string; hidePlanIdeas?: boolean }) => c.objectId === calendarId);
-        setHidePlanIdeas((child ? child.hidePlanIdeas : result.hidePlanIdeas) || false);
-      } else {
-        setHidePlanIdeas(result.hidePlanIdeas || false);
-      }
       setTier(result.tier);
       setTierLoaded(true);
     } catch (err) {
@@ -1876,7 +1868,10 @@ export default function PlansManager({
     setShowCreateModal(true);
   }
 
-  const suggestedCount = hidePlanIdeas ? 0 : planIdeas.length + aiStarterPlans.length;
+  // The calendar's stored "suggested plans off" setting is not read here: it
+  // was about what members see, its switch is gone, and this rail is the
+  // manager's own. The public calendar still honours it.
+  const suggestedCount = planIdeas.length + aiStarterPlans.length;
   const mobileTab = mobileSuggested ? "suggested" : planTense;
   const mobileTabs: { id: "upcoming" | "past" | "suggested"; label: string; pick: () => void }[] = [
     { id: "upcoming", label: "Upcoming", pick: () => { setMobileSuggested(false); setPlanTense("upcoming"); } },
@@ -2253,36 +2248,23 @@ export default function PlansManager({
         <section className={mobileSuggested ? undefined : "max-lg:hidden"}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-400">
-              Suggested Plans{hidePlanIdeas ? "" : ` (${planIdeas.length + aiStarterPlans.length})`}
+              Suggested Plans ({suggestedCount})
             </h2>
-            {!hidePlanIdeas && (
-              <button
-                onClick={handleRegenerate}
-                disabled={regenerating}
-                className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 transition-colors disabled:opacity-50"
-              >
-                {tierLoaded && tier === "starter" ? (
-                  <Lock className="w-3.5 h-3.5" />
-                ) : (
-                  <RefreshCw className={`w-3.5 h-3.5 ${regenerating ? "animate-spin" : ""}`} />
-                )}
-                {regenerating ? "Generating..." : "Regenerate"}
-              </button>
-            )}
+            <button
+              onClick={handleRegenerate}
+              disabled={regenerating}
+              className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 transition-colors disabled:opacity-50"
+            >
+              {tierLoaded && tier === "starter" ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <RefreshCw className={`w-3.5 h-3.5 ${regenerating ? "animate-spin" : ""}`} />
+              )}
+              {regenerating ? "Generating..." : "Regenerate"}
+            </button>
           </div>
 
-          {hidePlanIdeas ? (
-            <div className="border border-zinc-200 rounded-xl p-6 text-center space-y-3">
-              <p className="text-sm text-zinc-500">Suggested plans are turned off for this calendar.</p>
-              <Link
-                href={`/dashboard/${orgId}?tab=calendars&editCal=${calendarId}`}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-900 transition-colors"
-              >
-                <Settings className="w-3.5 h-3.5" />
-                Calendar settings
-              </Link>
-            </div>
-          ) : loadingIdeas ? (
+          {loadingIdeas ? (
             <div className="flex items-center justify-center py-10">
               <div className="w-5 h-5 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin" />
             </div>
