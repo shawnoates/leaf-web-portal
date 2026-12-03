@@ -11,6 +11,15 @@ import Parse from "@/lib/parse-client";
 
 export type CrewAuth = { token: string } | { crewId: string };
 
+/** A birthday party's settings (crew-party.js on the server). `birthday`: 'MM-DD'. */
+export type PartyInfo = {
+  birthdayOfId: string | null;
+  birthday: string | null;
+  partySize: number | null;
+  decider: "host" | "vote";
+  keepGoing: boolean;
+};
+
 export type DateOption = { date: string; time: string | null };
 
 export type Venue = {
@@ -61,6 +70,11 @@ export type CycleState = "picking" | "polling" | "locked" | "booked" | "done" | 
 export type CycleView = {
   /** A set night at a time its place is closed (its opening hours). */
   closedThen?: boolean;
+  /** A party the birthday person decides ('host'): they pick the night (pickPartyNight). */
+  decider?: "host" | "vote" | null;
+  canPickNight?: boolean;
+  /** When the vote closed and the birthday person was asked to pick. */
+  hostAskedAt?: string | { iso: string } | null;
   /** The happening behind the night, when it came from one shared into the book. */
   happening?: { title: string | null; description: string | null; imageUrl: string | null; videoUrl: string | null; sourceUrl: string | null } | null;
   cycleId: string;
@@ -267,6 +281,12 @@ export type CrewPage = {
     nextRoundAt?: string | null;
     /** A one-time crew after its night: offer "Do it again?". */
     lastOneTime?: { happened: boolean; venue: string | null; at: string | { iso: string } | null } | null;
+    /**
+     * A birthday party (/birthday): the page shows the party, not a crew.
+     * `keepGoing`: the night happened and the birthday person can make it a
+     * crew that keeps meeting (keepBirthdayCrew). Null once it's a crew.
+     */
+    party?: PartyInfo | null;
   };
   me: Member & { isOwner: boolean; token: string; rhythmDays?: number | null; smsOptIn?: boolean; hasPhone?: boolean; phoneLast4?: string | null; calendarSynced?: boolean; inviteLink?: string | null; needsSeed?: boolean; needsPace?: boolean; tellLeafAsk?: "member" | "organizer" | null; question?: QuickQuestion | null; hostTurn?: { kind: "now"; cycleId: string; canPass: boolean } | { kind: "next" } | { kind: "skipped" } | null; hiddenTips?: string[]; bookNudges?: boolean;
     /** Birthdays on: their own "where do you want to go?" (pickBirthdayPlace), and whether Leaf knows their birthday. */

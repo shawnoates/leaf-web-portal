@@ -1,0 +1,98 @@
+/* /birthday's motion. Everything here stops for "reduce motion". */
+
+@keyframes hue {
+  0%, 100% { color: #c8f25a; }
+  25% { color: #ff7ab6; }
+  50% { color: #ff9f4a; }
+  75% { color: #7cc8ff; }
+}
+.cycle { animation: hue 6s linear infinite; }
+
+@keyframes fall {
+  0% { transform: translateY(-40px) rotate(0deg); }
+  100% { transform: translateY(110vh) rotate(540deg); }
+}
+.confetti {
+  position: absolute;
+  top: 0;
+  width: 9px;
+  height: 13px;
+  border-radius: 2px;
+  opacity: 0.85;
+  animation: fall 9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes drift {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.strip {
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  animation: drift 40s linear infinite;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-8px) rotate(var(--r, 0deg)); }
+}
+.bob { animation: bob 5s ease-in-out infinite; }
+
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.6s ease-out both; }
+
+/* A step coming in: from the right going forward, from the left going back. */
+@keyframes inRight {
+  0% { opacity: 0; transform: translateX(36px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes inLeft {
+  0% { opacity: 0; transform: translateX(-36px); }
+  100% { opacity: 1; transform: none; }
+}
+.stepForward { animation: inRight 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.stepBack { animation: inLeft 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.pop { animation: pop 0.35s ease-out; }
+
+@keyframes flip {
+  0% { opacity: 0; transform: perspective(800px) rotateY(60deg) translateY(10px); }
+  100% { opacity: 1; transform: none; }
+}
+.flip { animation: flip 0.6s ease-out both; }
+
+@keyframes land {
+  0% { opacity: 0; transform: translateY(-28px) rotate(-8deg); }
+  100% { opacity: 1; transform: rotate(var(--r, 0deg)); }
+}
+.land { animation: land 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+
+@keyframes shimmer {
+  0% { background-position: -300px 0; }
+  100% { background-position: 300px 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, #1b2b25 0, #25392f 50%, #1b2b25 100%);
+  background-size: 600px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes blink { 50% { opacity: 0.35; } }
+.blink { animation: blink 1s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cycle, .confetti, .strip, .bob, .rise, .stepForward, .stepBack, .pop, .flip, .land, .shimmer, .blink {
+    animation: none !important;
+  }
+  .confetti { display: none; }
+}

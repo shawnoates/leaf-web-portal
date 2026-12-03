@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import BirthdayClient from "./BirthdayClient";
+
+const TITLE = "Your birthday, planned · Leaf";
+const DESCRIPTION =
+  "Pick a few spots you love and a few nights that work. Leaf gets your friends to vote, books the table, and keeps everyone posted. Free, works over text.";
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  // The image is ./opengraph-image.tsx.
+  openGraph: { title: "Your birthday, planned.", description: DESCRIPTION, url: "/birthday", siteName: "Leaf", type: "website" },
+  twitter: { card: "summary_large_image", title: "Your birthday, planned.", description: DESCRIPTION },
+};
+
+/**
+ * /birthday: where the birthday ads land. `utm_content` (the ad someone
+ * clicked) picks the headline, so the page says what the ad said.
+ */
+export default async function BirthdayPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { utm_content: raw } = await searchParams;
+  const variant = typeof raw === "string" ? raw : "default";
+  return <BirthdayClient variant={variant} />;
+}

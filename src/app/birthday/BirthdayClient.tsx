@@ -1,0 +1,836 @@
+"use client";
+
+/**
+ * /birthday: Leaf plans your birthday. Where ads land, so it should feel like
+ * a party, not a form: one question per screen on a phone (the button pinned
+ * under the thumb, a confetti progress bar), and on desktop the party page
+ * building on the left as you answer.
+ *
+ * About you → the vibe → how many → Leaf's picks (1–4) → nights (1–3) and who
+ * decides → invite → sign in (if needed) → sent. The party is made with
+ * createBirthdayParty; its page is /birthday/[token].
+ */
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft, ArrowRight, Check, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
+} from "lucide-react";
+import Parse from "@/lib/parse-client";
+import LeafSignIn from "@/components/LeafSignIn";
+import { trackMarketingEvent } from "@/components/marketing/analytics";
+import {
+  PARTY_KINDS, MONTH_NAMES, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
+  possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace,
+} from "@/lib/birthday";
+import s from "./birthday.module.css";
+
+type Step = "landing" | "about" | "vibe" | "size" | "picks" | "dates" | "invite" | "signin" | "sent";
+const FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "invite"];
+const CONFETTI = ["#c8f25a", "#ff7ab6", "#ff9f4a", "#7cc8ff", "#b69cff", "#f5c84b"];
+const GOLD = "#f5c84b";
+const MAX_PLACES = 4;
+const MAX_DATES = 3;
+const SIZES = [{ label: "4–6", value: 6 }, { label: "7–12", value: 12 }, { label: "13–20", value: 18 }, { label: "20+", value: 25 }];
+const TIMES = ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00"];
+const PHOTOS = [
+  "/photo-row/restaurant-dinner.jpg", "/friend-mode/addons/cake.jpg", "/photo-row/bar-night.jpg", "/friend-mode/crews/dinner.jpg",
+  "/friend-mode/addons/champagne.jpg", "/photo-row/kitchen-dinner.jpg", "/friend-mode/crews/crew.jpg", "/photo-row/backyard-lunch.jpg",
+];
+const KIND_ICONS: Record<string, ReactNode> = {
+  dinner: <UtensilsCrossed size={20} aria-hidden />,
+  karaoke: <Mic size={20} aria-hidden />,
+  drinks: <Martini size={20} aria-hidden />,
+  bowling: <CircleDot size={20} aria-hidden />,
+  dancing: <Music size={20} aria-hidden />,
+  brunch: <Coffee size={20} aria-hidden />,
+  games: <Gamepad2 size={20} aria-hidden />,
+  comedy: <Smile size={20} aria-hidden />,
+  surprise: <Sparkles size={20} aria-hidden />,
+};
+const SUGGEST = ["rooftop", "private room", "live music", "tacos", "a big table", "late night"];
+
+/** The ad someone clicked (utm_content) picks the headline they land on. */
+const HEROES: Record<string, { lead: string; word: string; tail: string; sub: string }> = {
+  default: { lead: "Your", word: "birthday", tail: ", planned.", sub: "Pick a few spots you love and a few nights that work. Leaf gets your friends to vote, books the table, and keeps everyone posted. You just show up." },
+  "plan-own": { lead: "You shouldn't plan your own", word: "birthday", tail: ".", sub: "Tell Leaf what you're into, pick a few spots, and Leaf handles the group chat, the date, and the reservation." },
+  "group-chat": { lead: "Skip the group chat. Keep the", word: "birthday", tail: ".", sub: "No more 47 messages and still no plan. Leaf gets everyone to pick a night and a place, and books it." },
+  "two-minutes": { lead: "Your", word: "birthday", tail: " plans, in 2 minutes.", sub: "Pick 3 spots you love. Pick a few nights. Invite your people. Leaf handles the rest, from the vote to the table for 12." },
+  after: { lead: "Your", word: "birthday", tail: " first. Then every month.", sub: "The best birthday parties don't end. Leaf plans yours, then turns the group into a monthly night out with the same people." },
+};
+
+const primary = "flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-fm-accent px-6 text-[15px] font-extrabold text-fm-canvas transition hover:brightness-105 disabled:opacity-50";
+const field = "h-12 w-full rounded-2xl border border-fm-line-dim bg-fm-surface px-4 text-base font-semibold text-fm-ink placeholder:font-normal placeholder:text-fm-muted focus:border-fm-accent focus:outline-none";
+const label = "font-fm-mono text-[11px] uppercase tracking-[0.12em] text-fm-muted";
+const question = "m-0 font-fm-serif text-[34px] font-normal leading-[1.02] lg:text-[52px]";
+
+export default function BirthdayClient({ variant = "default" }: { variant?: string }) {
+  const router = useRouter();
+  const hero = HEROES[variant] || HEROES.default;
+  const [step, setStep] = useState<Step>("landing");
+  const [dir, setDir] = useState<"forward" | "back">("forward");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // About you
+  const [name, setName] = useState("");
+  const [month, setMonth] = useState(0);
+  const [day, setDay] = useState(0);
+  const [areaText, setAreaText] = useState("");
+  const [center, setCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
+  const [foundCenter, setFoundCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
+  const [locating, setLocating] = useState(false);
+  // The vibe
+  const [kinds, setKinds] = useState<string[]>([]);
+  const [popped, setPopped] = useState<string | null>(null);
+  const [vibeText, setVibeText] = useState("");
+  // How many
+  const [size, setSize] = useState(10);
+  // Leaf's picks
+  const [places, setPlaces] = useState<PartyPlace[] | null>(null);
+  // The answers the places on screen were found for (a ref: setting it mustn't re-run the fetch).
+  const placesKey = useRef("");
+  const [picked, setPicked] = useState<PartyPlace[]>([]);
+  // Dates
+  const [ideas, setIdeas] = useState<PartyDate[] | null>(null);
+  const [ideasFor, setIdeasFor] = useState("");
+  const [dates, setDates] = useState<{ date: string; time: string }[]>([]);
+  const [otherDay, setOtherDay] = useState("");
+  const [decider, setDecider] = useState<"host" | "vote">("host");
+  // Invite
+  const [guests, setGuests] = useState<string[]>([]);
+  const [guestInput, setGuestInput] = useState("");
+  const [created, setCreated] = useState<PartyCreated | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const bday = month && day ? mmdd(month, day) : "";
+  const bdayAt = bday ? nextBirthdayDate(bday) : null;
+  const daysAway = bdayAt ? daysUntil(bdayAt) : null;
+  const first = name.trim().split(/\s+/)[0] || "";
+  const flowIndex = FLOW.indexOf(step);
+
+  useEffect(() => { trackMarketingEvent("birthday_page_view", { variant }); }, [variant]);
+  // Each step starts at the top (a phone scrolled down the last one).
+  useEffect(() => { if (step !== "landing") window.scrollTo({ top: 0 }); }, [step]);
+
+  const go = (next: Step, back = false) => { setError(""); setDir(back ? "back" : "forward"); setStep(next); };
+  const back = () => {
+    if (step === "signin") return go("invite", true);
+    const i = FLOW.indexOf(step);
+    go(i > 0 ? FLOW[i - 1] : "landing", true);
+  };
+
+  // Leaf's picks: fetched on the way to that step, again only if the answers changed.
+  const searchKey = `${center?.lat},${center?.lng}|${areaText.trim()}|${[...kinds].sort().join(",")}|${vibeText.trim()}|${size >= 13 ? "big" : "small"}`;
+  useEffect(() => {
+    if (step !== "picks" || placesKey.current === searchKey) return;
+    let gone = false;
+    placesKey.current = searchKey;
+    let done = false;
+    setPlaces(null);
+    birthdaySuggestions({ kinds, text: vibeText.trim(), partySize: size, lat: center?.lat ?? null, lng: center?.lng ?? null, area: center ? null : areaText.trim() })
+      .then((r) => {
+        done = true;
+        if (gone) return;
+        setPlaces(r.places);
+        // Where the typed area is (for the party), without changing the search.
+        if (r.center && !center) setFoundCenter(r.center);
+        setPicked((p) => p.filter((x) => r.places.some((y) => y.placeId === x.placeId)));
+      })
+      .catch(() => { done = true; if (!gone) { setPlaces([]); setError("Couldn't find places just now. Try again."); } });
+    // Left before it came back: search again next time.
+    return () => { gone = true; if (!done) placesKey.current = ""; };
+  }, [step, searchKey, kinds, vibeText, size, center, areaText]);
+
+  // The nights around the birthday.
+  useEffect(() => {
+    if (!bday || ideasFor === bday) return;
+    setIdeasFor(bday);
+    setIdeas(null);
+    birthdayDateIdeas(bday)
+      .then((r) => {
+        setIdeas(r.options);
+        // The birthday itself starts picked when it's a weekend night.
+        const b = r.options.find((o) => o.birthday);
+        setDates(b && ["Fri", "Sat"].includes(b.weekday) ? [{ date: b.date, time: b.time }] : []);
+      })
+      .catch(() => setIdeas([]));
+  }, [bday, ideasFor]);
+
+  const locate = () => {
+    if (!navigator.geolocation) { setError("Type a neighborhood instead."); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setCenter({ lat: p.coords.latitude, lng: p.coords.longitude, label: "Near you" }); setAreaText("Near you"); setLocating(false); },
+      () => { setLocating(false); setError("Couldn't get your location. Type a neighborhood instead."); },
+      { timeout: 8000 },
+    );
+  };
+
+  const next = () => {
+    setError("");
+    if (step === "about") {
+      if (!first) return setError("Whose birthday is it?");
+      if (!bday) return setError("Pick the month and day.");
+      if (!center && !areaText.trim()) return setError("Where do you want to celebrate? A neighborhood works.");
+      trackMarketingEvent("birthday_step", { step: "about" });
+      return go("vibe");
+    }
+    if (step === "vibe") return go("size");
+    if (step === "size") return go("picks");
+    if (step === "picks") {
+      if (!picked.length) return setError("Pick at least one place.");
+      return go("dates");
+    }
+    if (step === "dates") {
+      if (!dates.length) return setError("Pick at least one night.");
+      return go("invite");
+    }
+    if (step === "invite") {
+      const pending = cleanPhone(guestInput);
+      if (pending && !guests.includes(pending)) setGuests((g) => [...g, pending]);
+      if (!guests.length && !pending) return setError("Add at least one person. You'll get a link to share too.");
+      if (Parse.User.current()) return void create(pending);
+      return go("signin");
+    }
+  };
+
+  const create = async (extra: string | null = null) => {
+    setBusy(true); setError("");
+    try {
+      const phones = [...new Set([...guests, ...(extra ? [extra] : [])])];
+      const r = await createBirthdayParty({
+        name: first,
+        birthday: bday,
+        places: picked.map((p) => ({ placeId: p.placeId, name: p.name, address: p.address, lat: p.lat, lng: p.lng })),
+        options: dates,
+        decider,
+        partySize: size,
+        phones,
+        area: (() => { const c = center || foundCenter; return c ? { lat: c.lat, lng: c.lng, label: (c.label && c.label !== "Near you" ? c.label : null) || areaText.trim() || null } : null; })(),
+      });
+      setCreated(r);
+      trackMarketingEvent("birthday_party_created", { places: picked.length, dates: dates.length, guests: phones.length, decider, variant });
+      go("sent");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't plan the party. Try again.");
+      if (step === "signin") setStep("invite");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addGuest = () => {
+    const p = cleanPhone(guestInput);
+    if (!p) { setError("Enter a 10-digit phone number."); return; }
+    setError("");
+    setGuests((g) => (g.includes(p) ? g : [...g, p]).slice(0, 25));
+    setGuestInput("");
+  };
+
+  const togglePlace = (p: PartyPlace) => {
+    setError("");
+    setPicked((list) => list.some((x) => x.placeId === p.placeId)
+      ? list.filter((x) => x.placeId !== p.placeId)
+      : list.length >= MAX_PLACES ? (setError(`Up to ${MAX_PLACES}. Tap one to swap it out.`), list) : [...list, p]);
+  };
+  const toggleDate = (d: { date: string; time: string }) => {
+    setError("");
+    setDates((list) => list.some((x) => x.date === d.date)
+      ? list.filter((x) => x.date !== d.date)
+      : list.length >= MAX_DATES ? (setError(`Up to ${MAX_DATES} nights.`), list) : [...list, d].sort((a, b) => a.date.localeCompare(b.date)));
+  };
+  const addOtherDay = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(otherDay)) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (otherDay <= today) { setError("Pick a day after today."); return; }
+    toggleDate({ date: otherDay, time: "19:30" });
+    setOtherDay("");
+  };
+
+  const share = async () => {
+    if (!created) return;
+    const text = `${possessive(first)} birthday is coming up and Leaf is planning it. Pick where and when:`;
+    try {
+      if (navigator.share) { await navigator.share({ title: created.crewName, text, url: created.inviteLink }); return; }
+    } catch { /* closed the sheet */ }
+    await navigator.clipboard.writeText(`${text} ${created.inviteLink}`).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const preview = (
+    <LivePreview
+      first={first} bdayAt={bdayAt} daysAway={daysAway} areaLabel={center?.label && center.label !== "Near you" ? center.label : areaText.trim()}
+      size={size} picked={picked} dates={dates} guests={guests.length} step={step}
+    />
+  );
+
+  if (step === "landing") {
+    return <Landing hero={hero} onStart={() => { trackMarketingEvent("birthday_cta_click", { variant }); go("about"); }} />;
+  }
+
+  const stepClass = dir === "forward" ? s.stepForward : s.stepBack;
+  return (
+    <main className="min-h-dvh bg-fm-canvas font-fm-sans text-fm-ink lg:grid lg:grid-cols-2">
+      {/* Desktop: the party page, building as you answer. */}
+      <aside className="relative hidden overflow-hidden border-r border-[#1f2e28] bg-[#0c1411] lg:block">
+        <div className="sticky top-0 flex h-dvh flex-col gap-6 px-14 py-12">{preview}</div>
+      </aside>
+
+      <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 lg:px-14 lg:pt-10">
+        <div className="flex items-center gap-4">
+          {step !== "sent" && (
+            <button type="button" onClick={back} aria-label="Back" className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fm-ink-2 transition hover:bg-fm-surface">
+              <ArrowLeft size={20} aria-hidden />
+            </button>
+          )}
+          {flowIndex >= 0 && (
+            <div className="flex flex-1 gap-1.5" role="progressbar" aria-label="Progress" aria-valuemin={1} aria-valuemax={FLOW.length} aria-valuenow={flowIndex + 1}>
+              {FLOW.map((f, i) => (
+                <span key={f} className="h-1.5 flex-1 rounded-full transition-colors duration-500" style={{ background: i <= flowIndex ? CONFETTI[i] : "#25352f" }} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Phones: a peek at the party page above each step. */}
+        {step !== "sent" && first && <div className="mt-4 lg:hidden"><PeekStrip first={first} daysAway={daysAway} picked={picked} dates={dates} /></div>}
+
+        <div key={step} className={`flex flex-1 flex-col gap-5 pt-6 lg:gap-6 lg:pt-10 ${stepClass}`}>
+          {step === "about" && (
+            <>
+              <h1 className={question}>Whose birthday are we planning?</h1>
+              <label className="flex flex-col gap-2">
+                <span className={label}>First name</span>
+                <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" maxLength={30} />
+              </label>
+              <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+                <legend className={`${label} mb-2`}>The big day</legend>
+                <div className="grid grid-cols-[1.4fr_1fr] gap-2">
+                  <select aria-label="Month" className={field} value={month || ""} onChange={(e) => { const m = Number(e.target.value); setMonth(m); if (day > daysInMonth(m)) setDay(0); }}>
+                    <option value="" disabled>Month</option>
+                    {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                  </select>
+                  <select aria-label="Day" className={field} value={day || ""} onChange={(e) => setDay(Number(e.target.value))}>
+                    <option value="" disabled>Day</option>
+                    {Array.from({ length: month ? daysInMonth(month) : 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+                  </select>
+                </div>
+              </fieldset>
+              {bdayAt && daysAway !== null && (
+                <p className={`m-0 self-start rounded-2xl px-4 py-2.5 text-[14px] font-bold text-fm-canvas ${s.bob}`} style={{ background: "#ff7ab6" }} aria-live="polite">
+                  {daysAway === 0 ? "That's today! Let's plan next year's." : `That's in ${daysAway} day${daysAway === 1 ? "" : "s"}, and it's a ${bdayAt.toLocaleDateString(undefined, { weekday: "long" })}.`}
+                </p>
+              )}
+              <label className="flex flex-col gap-2">
+                <span className={label}>Where do you want to celebrate?</span>
+                <span className="relative block">
+                  <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
+                  <input className={`${field} pl-11`} value={areaText} onChange={(e) => { setAreaText(e.target.value); setCenter(null); setFoundCenter(null); }} placeholder="Neighborhood or city" autoComplete="address-level2" />
+                </span>
+              </label>
+              <button type="button" onClick={locate} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
+                <LocateFixed size={15} aria-hidden /> {locating ? "Finding you…" : "Use my location"}
+              </button>
+            </>
+          )}
+
+          {step === "vibe" && (
+            <>
+              <h1 className={question}>What&apos;s your kind of night{first ? `, ${first}` : ""}?</h1>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Pick as many as you like.</p>
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                {PARTY_KINDS.map((k, i) => {
+                  const on = kinds.includes(k.key);
+                  const color = CONFETTI[i % CONFETTI.length];
+                  return (
+                    <button
+                      key={k.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => { setKinds((list) => (on ? list.filter((x) => x !== k.key) : [...list, k.key])); setPopped(k.key); }}
+                      onAnimationEnd={() => setPopped(null)}
+                      className={`flex h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border text-[13px] font-bold transition ${on ? "bg-fm-surface text-fm-ink" : "border-fm-line-dim bg-[#16231e] text-fm-ink-2 hover:border-fm-line"} ${popped === k.key ? s.pop : ""}`}
+                      style={on ? { borderColor: color, borderWidth: 2, color } : undefined}
+                    >
+                      {KIND_ICONS[k.key]}
+                      <span className={on ? "text-fm-ink" : ""}>{k.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="flex flex-col gap-2">
+                <span className={label}>Anything else?</span>
+                <input className={field} value={vibeText} onChange={(e) => setVibeText(e.target.value)} placeholder="tacos and a big table" maxLength={80} />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {SUGGEST.filter((x) => !vibeText.toLowerCase().includes(x)).slice(0, 4).map((x) => (
+                  <button key={x} type="button" onClick={() => setVibeText((t) => (t.trim() ? `${t.trim()}, ${x}` : x))} className="rounded-full bg-fm-surface px-3.5 py-2 text-[13px] text-fm-ink-2 transition hover:text-fm-ink">
+                    + {x}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === "size" && (
+            <>
+              <h1 className={question}>How many people are you thinking?</h1>
+              <div className="flex flex-col items-center gap-1 pt-2">
+                <span className="font-fm-serif text-[120px] leading-[0.9] lg:text-[150px]" aria-live="polite">{size >= 30 ? "30+" : size}</span>
+                <span className="text-[13px] text-fm-muted">including you</span>
+              </div>
+              <div className="flex flex-wrap justify-center px-4" aria-hidden>
+                {Array.from({ length: Math.min(size, 30) }, (_, i) => (
+                  <span key={i} className={`-m-1 h-9 w-9 rounded-full border-[3px] border-fm-canvas ${i === Math.min(size, 30) - 1 ? s.pop : ""}`} style={{ background: CONFETTI[i % CONFETTI.length] }} />
+                ))}
+              </div>
+              <label className="flex flex-col gap-2 pt-2">
+                <span className={label}>Drag to set</span>
+                <input type="range" min={2} max={30} value={size} onChange={(e) => setSize(Number(e.target.value))} className="w-full accent-[#c8f25a]" />
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {SIZES.map((b) => {
+                  const on = b.value === 6 ? size <= 6 : b.value === 12 ? size >= 7 && size <= 12 : b.value === 18 ? size >= 13 && size <= 20 : size > 20;
+                  return (
+                    <button key={b.label} type="button" aria-pressed={on} onClick={() => setSize(b.value)} className={`h-11 rounded-full border text-[14px] font-bold transition ${on ? "border-fm-accent bg-fm-accent text-fm-canvas" : "border-fm-line text-fm-ink"}`}>
+                      {b.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="m-0 text-[13px] leading-relaxed text-fm-muted">
+                {size >= 13 ? "Leaf will look for places that take big groups and reservations." : "At 13 or more, Leaf looks for places that take big groups and reservations."}
+              </p>
+            </>
+          )}
+
+          {step === "picks" && (
+            <>
+              <h1 className={question}>
+                {places === null ? `Leaf is finding spots${center?.label && center.label !== "Near you" ? ` near ${center.label}` : areaText.trim() && areaText !== "Near you" ? ` near ${areaText.trim()}` : ""}…`
+                  : places.length ? `Leaf found ${places.length} spots${areaText.trim() && areaText !== "Near you" ? ` near ${areaText.trim()}` : " near you"}` : "Nothing came up"}
+              </h1>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">
+                {places?.length === 0 ? "Try another vibe or a different neighborhood." : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.`}
+              </p>
+              <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
+                {places === null
+                  ? Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-[260px] w-[240px] shrink-0 rounded-[22px] lg:w-auto ${s.shimmer}`} aria-hidden />)
+                  : places.map((p, i) => {
+                    const n = picked.findIndex((x) => x.placeId === p.placeId);
+                    return (
+                      <button
+                        key={p.placeId}
+                        type="button"
+                        aria-pressed={n >= 0}
+                        onClick={() => togglePlace(p)}
+                        className={`relative w-[240px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-fm-surface text-left transition lg:w-auto ${n >= 0 ? "ring-2 ring-fm-accent" : "ring-1 ring-fm-line-dim hover:ring-fm-line"} ${s.flip}`}
+                        style={{ animationDelay: `${i * 70}ms` }}
+                      >
+                        <div className="relative h-[150px] bg-fm-card">
+                          {p.photo && <img src={p.photo} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+                          {(p.goodForGroups || p.reservable) && (
+                            <span className="absolute left-2.5 top-2.5 rounded-lg bg-fm-canvas/85 px-2 py-1 text-[11px] font-bold text-fm-accent">
+                              {p.goodForGroups ? "Good for groups" : "Takes reservations"}
+                            </span>
+                          )}
+                          <span className={`absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-extrabold ${n >= 0 ? "bg-fm-accent text-fm-canvas" : "border-2 border-white/90 bg-black/20"}`}>
+                            {n >= 0 ? n + 1 : ""}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-1 px-3.5 pb-3.5 pt-3">
+                          <span className="truncate text-[16px] font-extrabold">{p.name}</span>
+                          <span className="truncate text-[12.5px] text-fm-muted">
+                            {[p.category || p.kindLabel, p.price, p.shortAddress?.split(",")[0]].filter(Boolean).join(" · ")}
+                          </span>
+                          {p.rating && <span className="inline-flex items-center gap-1 text-[12px] text-fm-ink-2"><Star size={12} className="fill-current text-[#f5c84b]" aria-hidden />{p.rating.toFixed(1)} ({p.reviews.toLocaleString()})</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+              {picked.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={label}>Picked</span>
+                  {picked.map((p, i) => (
+                    <span key={p.placeId} className="inline-flex items-center gap-1.5 rounded-full border border-fm-accent bg-fm-surface py-1 pl-1 pr-3 text-[12.5px] font-bold">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-fm-accent text-[11px] text-fm-canvas">{i + 1}</span>{p.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {step === "dates" && (
+            <>
+              <h1 className={question}>Which nights could work?</h1>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Pick up to {MAX_DATES}. Your friends say which work for them.</p>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4 xl:grid-cols-6">
+                {ideas === null && Array.from({ length: 6 }, (_, i) => <div key={i} className={`h-[78px] rounded-2xl ${s.shimmer}`} aria-hidden />)}
+                {(ideas || []).map((o) => {
+                  const on = dates.some((d) => d.date === o.date);
+                  const d = new Date(`${o.date}T12:00:00`);
+                  return (
+                    <button
+                      key={o.date}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={`${shortDay(o.date)}${o.birthday ? ", your birthday" : ""}`}
+                      onClick={() => toggleDate({ date: o.date, time: o.time })}
+                      className={`flex h-[78px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold uppercase transition ${on ? (o.birthday ? "text-fm-canvas" : "border-2 border-fm-accent bg-fm-surface text-fm-accent") : "border border-fm-line-dim bg-[#16231e] text-fm-muted hover:border-fm-line"}`}
+                      style={o.birthday ? (on ? { background: GOLD } : { borderColor: GOLD, color: GOLD, borderWidth: 2 }) : undefined}
+                    >
+                      {o.weekday}
+                      <span className={`text-[22px] font-extrabold normal-case ${on && o.birthday ? "" : "text-fm-ink"}`}>{d.getDate()}</span>
+                      {o.birthday && <span className="text-[9px] tracking-wider">Birthday</span>}
+                    </button>
+                  );
+                })}
+                {dates.filter((d) => !(ideas || []).some((o) => o.date === d.date)).map((d) => (
+                  <button key={d.date} type="button" aria-pressed onClick={() => toggleDate(d)} className="flex h-[78px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-fm-accent bg-fm-surface text-[11px] font-bold uppercase text-fm-accent">
+                    {shortDay(d.date).split(",")[0]}
+                    <span className="text-[22px] font-extrabold text-fm-ink">{new Date(`${d.date}T12:00:00`).getDate()}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="sr-only" htmlFor="other-day">Another day</label>
+                <input id="other-day" type="date" value={otherDay} onChange={(e) => setOtherDay(e.target.value)} className={`${field} h-11 flex-1 font-normal`} />
+                <button type="button" onClick={addOtherDay} disabled={!otherDay} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-fm-line px-4 text-[13px] font-semibold text-fm-ink-2 disabled:opacity-50">
+                  <Plus size={15} aria-hidden /> Another day
+                </button>
+              </div>
+              {dates.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className={label}>What time?</span>
+                  {dates.map((d) => {
+                    const isBday = (ideas || []).some((o) => o.date === d.date && o.birthday);
+                    return (
+                      <label key={d.date} className="flex items-center justify-between gap-3 rounded-2xl bg-fm-surface px-4 py-2.5 text-[14px]" style={isBday ? { color: GOLD } : undefined}>
+                        <span className="font-semibold">{shortDay(d.date)}{isBday ? " · your birthday" : ""}</span>
+                        <select
+                          value={d.time}
+                          onChange={(e) => setDates((list) => list.map((x) => (x.date === d.date ? { ...x, time: e.target.value } : x)))}
+                          className="h-9 rounded-xl border border-fm-line-dim bg-fm-canvas px-2 text-[14px] font-bold text-fm-ink"
+                          aria-label={`Time on ${shortDay(d.date)}`}
+                        >
+                          {TIMES.map((t) => <option key={t} value={t}>{clock(t)}</option>)}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+                <legend className={`${label} mb-2`}>Who makes the final call?</legend>
+                {([
+                  { v: "host", t: "I'll decide", d: "Guests say what works for them. You pick the night." },
+                  { v: "vote", t: "Let my guests vote", d: "Most votes wins when the poll closes." },
+                ] as const).map((o) => (
+                  <label key={o.v} className={`flex cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 transition ${decider === o.v ? "border-2 border-fm-accent bg-fm-surface" : "border border-fm-line-dim bg-[#16231e]"}`}>
+                    <input type="radio" name="decider" checked={decider === o.v} onChange={() => setDecider(o.v)} className="mt-1 accent-[#c8f25a]" />
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-[15px] font-bold">{o.t}</span>
+                      <span className="text-[13px] text-fm-muted">{o.d}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            </>
+          )}
+
+          {step === "invite" && (
+            <>
+              <h1 className={question}>Who&apos;s coming?</h1>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Add their numbers and Leaf texts each of them. You&apos;ll also get a link to share anywhere.</p>
+              <form className="relative" onSubmit={(e) => { e.preventDefault(); addGuest(); }}>
+                <label className="sr-only" htmlFor="guest-phone">Guest phone number</label>
+                <input id="guest-phone" className={`${field} pr-24`} type="tel" inputMode="tel" autoComplete="off" placeholder="(555) 123-4567" value={guestInput} onChange={(e) => setGuestInput(e.target.value)} />
+                <button type="submit" className="absolute right-1.5 top-1.5 h-9 rounded-xl bg-fm-card px-4 text-[13px] font-bold text-fm-ink">Add</button>
+              </form>
+              {guests.length > 0 && (
+                <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                  {guests.map((g, i) => (
+                    <li key={g} className="inline-flex items-center gap-2 rounded-full bg-fm-card py-1.5 pl-3 pr-1.5 text-[13px] font-semibold">
+                      <span className="h-2 w-2 rounded-full" style={{ background: CONFETTI[(i + 1) % CONFETTI.length] }} aria-hidden />
+                      {prettyPhone(g)}
+                      <button type="button" aria-label={`Remove ${prettyPhone(g)}`} onClick={() => setGuests((list) => list.filter((x) => x !== g))} className="flex h-6 w-6 items-center justify-center rounded-full text-fm-muted hover:bg-fm-line-dim hover:text-fm-ink">
+                        <X size={13} aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <span className={label}>What they&apos;ll get</span>
+              <div className="max-w-[330px] self-start rounded-[20px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[14px] leading-snug text-[#e4e7e5]">
+                Leaf: {possessive(first || "Your")} birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…
+              </div>
+              <p className="m-0 text-[12px] leading-relaxed text-fm-muted">Leaf sends one text with STOP to opt out. Only add people who&apos;d want to hear about your party.</p>
+            </>
+          )}
+
+          {step === "signin" && (
+            <>
+              <h1 className={question}>Last step: your number</h1>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">So Leaf can send you updates as people answer, and you can get back to your party page.</p>
+              <LeafSignIn
+                tone="dark"
+                firstMethod="phone"
+                askName
+                phoneNote="Leaf texts you about your party's plans. Reply STOP any time."
+                onSignedIn={async () => { await create(); }}
+              />
+            </>
+          )}
+
+          {step === "sent" && created && (
+            <Sent first={first} created={created} copied={copied} onShare={share} onOpen={() => router.push(`/birthday/${encodeURIComponent(created.token)}`)} />
+          )}
+
+          {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
+
+          {FLOW.includes(step) && (
+            <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-fm-canvas from-70% to-transparent pb-1 pt-6">
+              <button type="button" className={primary} disabled={busy} onClick={next}>
+                {busy ? "Planning…" : step === "about" || step === "vibe" ? "Next"
+                  : step === "size" ? "Find my spots"
+                  : step === "picks" ? (picked.length ? `Next · ${picked.length} of ${MAX_PLACES} picked` : "Pick at least one")
+                  : step === "dates" ? "Next · invite people"
+                  : "Send invites"}
+                {!busy && <ArrowRight size={17} aria-hidden />}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** The first screen: the headline, drifting party photos, one button. */
+function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: () => void }) {
+  return (
+    <main className="relative min-h-dvh overflow-hidden bg-fm-canvas font-fm-sans text-fm-ink">
+      <Confetti count={8} />
+      <div className="relative mx-auto flex min-h-dvh max-w-[1240px] flex-col px-5 pb-8 pt-6 lg:px-10">
+        <nav className="flex h-12 items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 text-[18px] font-extrabold text-fm-ink no-underline">
+            <img src="/leaf-mark.png" alt="" className="h-7 w-7 rounded-lg" /> Leaf
+          </Link>
+          <a href="/sign-in?next=/me" className="text-sm font-semibold text-fm-ink-2 no-underline hover:text-fm-ink">Sign in</a>
+        </nav>
+        <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
+          <div className="flex flex-col gap-6">
+            <span className={`font-fm-mono text-[12px] uppercase tracking-[0.14em] ${s.rise}`} style={{ color: GOLD }}>Birthdays, by Leaf</span>
+            <h1 className={`m-0 font-fm-serif text-[60px] font-normal leading-[0.93] sm:text-[80px] lg:text-[104px] ${s.rise}`} style={{ animationDelay: "80ms" }}>
+              {hero.lead} <i className={s.cycle}>{hero.word}</i>{hero.tail}
+            </h1>
+            <p className={`m-0 max-w-[520px] text-[17px] leading-relaxed text-fm-ink-2 lg:text-[20px] ${s.rise}`} style={{ animationDelay: "160ms" }}>{hero.sub}</p>
+            <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5 ${s.rise}`} style={{ animationDelay: "240ms" }}>
+              <button type="button" onClick={onStart} className="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
+                Plan my birthday <ArrowRight size={18} aria-hidden />
+              </button>
+              <span className="text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app needed</span>
+            </div>
+            <ol className={`m-0 mt-2 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3 ${s.rise}`} style={{ animationDelay: "360ms" }}>
+              {[
+                { n: "01", t: "Pick spots", d: "Leaf suggests places that fit your crowd." },
+                { n: "02", t: "Friends vote", d: "Everyone answers from one text. No group chat." },
+                { n: "03", t: "Leaf books it", d: "The table, the reminders, a cake split if you want one." },
+              ].map((x, i) => (
+                <li key={x.n} className="flex flex-col gap-1.5 rounded-[18px] border border-fm-line-dim bg-[#16231e] p-4">
+                  <span className="font-fm-mono text-[11px]" style={{ color: CONFETTI[i + 0] === "#c8f25a" ? "#c8f25a" : CONFETTI[i] }}>{x.n}</span>
+                  <span className="text-[15px] font-bold">{x.t}</span>
+                  <span className="text-[13px] leading-snug text-fm-muted">{x.d}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <SamplePartyStage />
+        </div>
+      </div>
+      <div className="relative overflow-hidden pb-6" aria-hidden>
+        <div className={s.strip}>
+          {[...PHOTOS, ...PHOTOS].map((src, i) => (
+            <img key={i} src={src} alt="" loading="lazy" className="h-[110px] w-[160px] rounded-2xl object-cover lg:h-[130px] lg:w-[190px]" style={{ transform: `rotate(${(i % 3) - 1}deg)` }} />
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** Landing's right side: a sample party page and a few floating cards. Decoration. */
+function SamplePartyStage() {
+  return (
+    <div className="relative hidden h-[600px] lg:block" aria-hidden>
+      <div className={`absolute left-[60px] top-2 flex h-[590px] w-[300px] flex-col gap-3 rounded-[40px] border-8 border-[#0b0f0d] bg-fm-canvas px-[18px] py-10 shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${s.bob}`} style={{ ["--r" as string]: "-4deg" }}>
+        <span className="font-fm-mono text-[10px] tracking-[0.12em]" style={{ color: GOLD }}>SAT · BIRTHDAY</span>
+        <span className="font-fm-serif text-[42px] leading-[0.95]">Maya&apos;s Birthday</span>
+        <div className="flex gap-1.5">
+          {[["43", "DAYS"], ["22", "HRS"], ["10", "MIN"]].map(([n, l]) => (
+            <span key={l} className="flex flex-1 flex-col items-center rounded-xl bg-fm-surface py-2"><span className="font-fm-serif text-[24px]">{n}</span><span className="text-[9px] text-fm-muted">{l}</span></span>
+          ))}
+        </div>
+        <img src="/photo-row/restaurant-dinner.jpg" alt="" className="h-[150px] w-full rounded-2xl object-cover" />
+        <span className="text-[15px] font-bold">Dinner, then karaoke</span>
+        <span className="-mt-2 text-[12px] text-fm-muted">Guests are voting · 5 to 3</span>
+        <div className="flex pl-1.5">
+          {CONFETTI.slice(0, 5).map((c) => <span key={c} className="-ml-1.5 h-[30px] w-[30px] rounded-full border-[3px] border-fm-canvas" style={{ background: c }} />)}
+        </div>
+      </div>
+      <div className={`absolute right-5 top-[60px] flex w-[210px] flex-col gap-2 rounded-[20px] border border-fm-line-dim bg-fm-surface p-3 shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "6deg", animationDelay: "-1.5s" }}>
+        <img src="/photo-row/bar-night.jpg" alt="" className="h-[100px] w-full rounded-xl object-cover" />
+        <span className="text-[13px] font-bold">Private karaoke room</span>
+        <span className="-mt-1 text-[11px] text-fm-muted">3 votes</span>
+      </div>
+      <div className={`absolute right-[50px] top-[330px] max-w-[230px] rounded-[18px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[13px] leading-snug text-[#e4e7e5] shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "-3deg", animationDelay: "-3s" }}>
+        Maya&apos;s birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…
+      </div>
+      <div className={`absolute right-[120px] top-[480px] rounded-2xl px-4 py-2.5 text-[13px] font-extrabold text-fm-canvas shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ background: GOLD, ["--r" as string]: "4deg", animationDelay: "-2.2s" }}>
+        Sat · 7 can make it
+      </div>
+    </div>
+  );
+}
+
+/** Confetti drifting down the page. Decoration; gone with "reduce motion". */
+function Confetti({ count }: { count: number }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          className={s.confetti}
+          style={{ left: `${(i * 97) % 100}%`, background: CONFETTI[i % CONFETTI.length], animationDelay: `-${(i * 1.3) % 9}s`, animationDuration: `${8 + (i % 4)}s`, width: i % 2 ? 7 : 10 }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Desktop's left half: the party page as it'll look, filling in as you go. */
+function LivePreview({ first, bdayAt, daysAway, areaLabel, size, picked, dates, guests, step }: {
+  first: string; bdayAt: Date | null; daysAway: number | null; areaLabel: string; size: number;
+  picked: PartyPlace[]; dates: { date: string; time: string }[]; guests: number; step: Step;
+}) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
+  const ms = bdayAt ? Math.max(0, bdayAt.getTime() - now.getTime()) : 0;
+  const hrs = Math.floor(ms / 3_600_000) % 24;
+  const mins = Math.floor(ms / 60_000) % 60;
+  return (
+    <>
+      <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>Live preview · your party page</span>
+      <h2 className="m-0 font-fm-serif text-[84px] font-normal leading-[0.9] xl:text-[96px]">
+        {first ? <>{possessive(first)}<br />Birthday</> : <span className="text-fm-line">Your<br />Birthday</span>}
+      </h2>
+      <div className="flex max-w-[420px] gap-2.5">
+        {[[daysAway ?? "–", "Days"], [bdayAt ? String(hrs).padStart(2, "0") : "–", "Hrs"], [bdayAt ? String(mins).padStart(2, "0") : "–", "Min"]].map(([n, l], i) => (
+          <span key={String(l)} className="flex flex-1 flex-col items-center rounded-2xl bg-fm-surface py-3">
+            <span className={`font-fm-serif text-[38px] leading-none ${i === 2 && bdayAt ? s.blink : ""}`}>{n}</span>
+            <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
+          </span>
+        ))}
+      </div>
+      <span className="text-[15px] text-fm-ink-2">
+        {[bdayAt ? bdayAt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null, areaLabel || null, step !== "about" && step !== "vibe" ? `about ${size} people` : null].filter(Boolean).join(" · ") || "Answer on the right and watch it come together."}
+      </span>
+      <div className="relative mt-2 h-[260px]">
+        {picked.length === 0 && (
+          <div className="absolute left-0 top-6 flex h-[200px] w-[220px] -rotate-2 items-center justify-center rounded-[20px] border-2 border-dashed border-fm-line-dim text-[13px] text-fm-muted">Your spots land here</div>
+        )}
+        {picked.map((p, i) => (
+          <div key={p.placeId} className={`absolute w-[210px] overflow-hidden rounded-[20px] border-2 border-fm-accent bg-fm-surface shadow-[0_24px_60px_rgba(0,0,0,0.5)] ${s.land}`} style={{ left: i * 150, top: 10 + (i % 2) * 34, ["--r" as string]: `${i % 2 ? 4 : -5}deg` }}>
+            <div className="h-[130px] bg-fm-card">{p.photo && <img src={p.photo} alt="" className="h-full w-full object-cover" />}</div>
+            <div className="px-3 py-2.5"><span className="block truncate text-[14px] font-bold">{p.name}</span><span className="block truncate text-[11.5px] text-fm-muted">{[p.category, p.price].filter(Boolean).join(" · ")}</span></div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {dates.length ? dates.map((d) => (
+          <span key={d.date} className={`rounded-xl bg-fm-surface px-3.5 py-2.5 text-[13px] font-semibold ${s.land}`}>{shortDay(d.date)} · {clock(d.time)}</span>
+        )) : <span className="rounded-xl border border-dashed border-fm-line-dim px-3.5 py-2.5 text-[13px] text-fm-muted">Nights</span>}
+        <span className={`rounded-xl px-3.5 py-2.5 text-[13px] ${guests ? "bg-fm-surface font-semibold" : "border border-dashed border-fm-line-dim text-fm-muted"}`}>
+          <Users size={13} className="mr-1.5 inline" aria-hidden />{guests ? `${guests} invited` : "Guests"}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** Phones: a slim strip of the party so far, above each step. */
+function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway: number | null; picked: PartyPlace[]; dates: { date: string }[] }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-[#0c1411] px-3.5 py-2.5" aria-label="Your party so far">
+      <span className="min-w-0 flex-1 truncate font-fm-serif text-[20px] leading-none">{possessive(first)} Birthday</span>
+      {daysAway !== null && <span className="shrink-0 font-fm-mono text-[11px]" style={{ color: GOLD }}>{daysAway}d</span>}
+      {picked.length > 0 && <span className="shrink-0 rounded-full bg-fm-surface px-2 py-0.5 text-[11px] font-bold">{picked.length} spot{picked.length > 1 ? "s" : ""}</span>}
+      {dates.length > 0 && <span className="shrink-0 rounded-full bg-fm-surface px-2 py-0.5 text-[11px] font-bold">{dates.length} night{dates.length > 1 ? "s" : ""}</span>}
+    </div>
+  );
+}
+
+/** Sent: a confetti burst, the share link, and the way to the party page. */
+function Sent({ first, created, copied, onShare, onOpen }: { first: string; created: PartyCreated; copied: boolean; onShare: () => void; onOpen: () => void }) {
+  return (
+    <div className="relative flex flex-1 flex-col items-center justify-center gap-5 text-center">
+      <Burst />
+      <h1 className={`m-0 font-fm-serif text-[64px] font-normal leading-[0.95] lg:text-[84px] ${s.cycle}`}>It&apos;s happening.</h1>
+      <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">
+        {created.invited ? `Leaf texted ${created.invited} ${created.invited === 1 ? "person" : "people"}. ` : ""}You&apos;ll hear from Leaf as they answer.
+      </p>
+      <div className="w-full max-w-[300px] -rotate-2 rounded-[20px] border border-fm-line-dim bg-fm-surface p-4 text-left">
+        <span className={label}>Your party page</span>
+        <span className="mt-1 block font-fm-serif text-[28px] leading-tight">{possessive(first)} Birthday</span>
+      </div>
+      {created.textYourself.length > 0 && (
+        <p className="m-0 max-w-[340px] text-[13px] text-fm-muted">
+          Leaf couldn&apos;t text {created.textYourself.map((p) => prettyPhone(p.replace(/\D/g, "").slice(-10))).join(", ")}. Send them the link yourself.
+        </p>
+      )}
+      <div className="flex w-full max-w-[360px] flex-col gap-2.5">
+        <button type="button" onClick={onOpen} className={primary}>See my party page <ArrowRight size={17} aria-hidden /></button>
+        <button type="button" onClick={onShare} className="flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface">
+          {copied ? <><Check size={16} aria-hidden /> Link copied</> : <>{typeof navigator !== "undefined" && "share" in navigator ? <Share size={16} aria-hidden /> : <Copy size={16} aria-hidden />} Share the invite link</>}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** One burst of confetti from the middle (canvas, no library). Skipped for "reduce motion". */
+function Burst() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const bits = Array.from({ length: 90 }, (_, i) => ({
+      a: Math.random() * Math.PI * 2, v: 4 + Math.random() * 7, c: CONFETTI[i % CONFETTI.length], w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, spin: Math.random() * 0.3 - 0.15,
+    }));
+    const cv = ref.current;
+    if (!cv || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.offsetWidth; const h = cv.offsetHeight;
+    cv.width = w * dpr; cv.height = h * dpr; ctx.scale(dpr, dpr);
+    const parts = bits.map((b) => ({ ...b, x: w / 2, y: h * 0.42, vx: Math.cos(b.a) * b.v, vy: Math.sin(b.a) * b.v - 4, r: 0 }));
+    let frame = 0; let raf = 0;
+    const tick = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of parts) {
+        p.vy += 0.18; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.spin;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.max(0, 1 - frame / 150);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+      }
+      frame += 1;
+      if (frame < 150) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
+}

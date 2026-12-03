@@ -1,0 +1,140 @@
+/**
+ * Birthday parties (/birthday): the calls the flow makes and the shapes they
+ * return. Server side: leaflets-server cloud/friend-mode/crew-party.js and
+ * the birthday functions in friend-mode-functions.js.
+ *
+ * The first two need no sign-in (the flow shows them before it asks).
+ */
+
+import Parse from "@/lib/parse-client";
+
+export type PartyKind = { key: string; label: string };
+
+export type PartyPlace = {
+  placeId: string;
+  name: string;
+  address: string | null;
+  shortAddress: string | null;
+  category: string | null;
+  rating: number | null;
+  reviews: number;
+  lat: number | null;
+  lng: number | null;
+  photo: string | null;
+  price: string | null;
+  reservable: boolean;
+  goodForGroups: boolean;
+  kind: string | null;
+  kindLabel: string | null;
+};
+
+export type PartyDate = { date: string; time: string; weekday: string; birthday: boolean };
+
+export type PartyCreated = {
+  crewId: string;
+  token: string;
+  link: string;
+  partyLink: string;
+  inviteLink: string;
+  invited: number;
+  textYourself: string[];
+  crewName: string;
+};
+
+/** The vibe tiles, in the order the flow shows them. */
+export const PARTY_KINDS: PartyKind[] = [
+  { key: "dinner", label: "Dinner" },
+  { key: "karaoke", label: "Karaoke" },
+  { key: "drinks", label: "Drinks" },
+  { key: "bowling", label: "Bowling" },
+  { key: "dancing", label: "Dancing" },
+  { key: "brunch", label: "Brunch" },
+  { key: "games", label: "Games" },
+  { key: "comedy", label: "Comedy" },
+  { key: "surprise", label: "Surprise me" },
+];
+
+export async function birthdaySuggestions(params: {
+  kinds: string[];
+  text?: string;
+  partySize: number;
+  lat?: number | null;
+  lng?: number | null;
+  area?: string | null;
+}): Promise<{ center: { lat: number; lng: number; label: string | null } | null; places: PartyPlace[] }> {
+  return Parse.Cloud.run("birthdaySuggestions", params);
+}
+
+export async function birthdayDateIdeas(birthday: string): Promise<{ birthday: string; daysAway: number; options: PartyDate[] }> {
+  return Parse.Cloud.run("birthdayDateIdeas", { birthday, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+}
+
+export async function createBirthdayParty(params: {
+  name: string;
+  birthday: string;
+  places: { placeId: string; name: string; address: string | null; lat: number | null; lng: number | null }[];
+  options: { date: string; time: string }[];
+  decider: "host" | "vote";
+  partySize: number;
+  phones: string[];
+  area?: { lat: number; lng: number; label: string | null } | null;
+}): Promise<PartyCreated> {
+  return Parse.Cloud.run("createBirthdayParty", { ...params, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** 'MM-DD' for a month (1–12) and day. */
+export function mmdd(month: number, day: number): string {
+  return `${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function daysInMonth(month: number): number {
+  return [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] || 31;
+}
+
+/** "Sat, Jan 16" for 'YYYY-MM-DD'. */
+export function shortDay(ymd: string): string {
+  const d = new Date(`${ymd}T12:00:00`);
+  return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+/** "8pm" / "7:30pm" for 'HH:mm'. */
+export function clock(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const hr = h % 12 || 12;
+  return `${hr}${m ? `:${String(m).padStart(2, "0")}` : ""}${h >= 12 ? "pm" : "am"}`;
+}
+
+/** "Maya's" / "James'". */
+export function possessive(name: string): string {
+  const n = name.trim().split(/\s+/)[0] || "Your";
+  return /s$/i.test(n) ? `${n}'` : `${n}'s`;
+}
+
+/** The next time 'MM-DD' comes round, as a local date at midnight. */
+export function nextBirthdayDate(md: string, now = new Date()): Date {
+  const [m, d] = md.split("-").map(Number);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let at = new Date(now.getFullYear(), m - 1, d);
+  if (at < today) at = new Date(now.getFullYear() + 1, m - 1, d);
+  return at;
+}
+
+/** Whole days until then (0 on the day). */
+export function daysUntil(at: Date, now = new Date()): number {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((at.getTime() - today.getTime()) / 86_400_000);
+}
+
+/** 10 digits, or null. */
+export function cleanPhone(raw: string): string | null {
+  const d = raw.replace(/\D/g, "");
+  const ten = d.length === 11 && d.startsWith("1") ? d.slice(1) : d;
+  return ten.length === 10 ? ten : null;
+}
+
+export function prettyPhone(ten: string): string {
+  return `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}`;
+}

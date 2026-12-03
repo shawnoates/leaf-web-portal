@@ -14,6 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Play, Plus, Search, Settings, UserPlus, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import Parse from "@/lib/parse-client";
@@ -38,7 +39,7 @@ import { FriendModeSwitch } from "@/components/crew/FriendModeGlyphs";
 import {
   type EventMatch,
   type MeetupOffer,
-  type ThemeVote, RHYTHM_LABELS, crewHref, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, spotHref, tellLeafReceipt, timeLabel, toDate,
+  type ThemeVote, RHYTHM_LABELS, crewHref, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, spotHref, tellLeafReceipt, timeLabel, toDate,
   type BookSpot, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
   type CrewAddOn, type CrewSplit, type LastNight, type QuickQuestion, type CrewAnswer,
 } from "@/lib/crew";
@@ -86,6 +87,9 @@ function splitName(name: string): [string, string | undefined] {
 function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; reload: () => Promise<void> }) {
   const embedded = useCrewEmbedded();
   const { crew, me, members, names, open, past } = data;
+  // A birthday party (/birthday): its own page until it becomes a crew.
+  const party = crew.party || null;
+  usePartyPath(Boolean(party));
   // The book's rows (newer servers): Places in the carousel, Happenings and
   // Discover under it. Older ones send one list.
   const book = data.bookPlaces ?? data.book;
@@ -462,9 +466,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               </div>
             </div>
             {!inApp && membersButton}
+            {party && <PartyCountdown party={party} cycle={open[0] || null} title={crew.name} />}
           </div>
 
-          {me.isOwner && (
+          {me.isOwner && !party && (
             <div className="flex items-center gap-4 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-semibold">Friend Mode</div>
@@ -494,14 +499,15 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
           {crew.joinedCount < crew.quorum && (
             <p className="m-0 text-sm text-fm-ink-2">
-              Waiting on {crew.quorum - crew.joinedCount} more to join before Leaf plans the first {night}.
+              {party ? "Leaf sends the vote as soon as someone joins." : `Waiting on ${crew.quorum - crew.joinedCount} more to join before Leaf plans the first ${night}.`}
             </p>
           )}
         </div>
 
         {/* What needs you */}
         <div className="mt-7 flex min-w-0 flex-col gap-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:gap-14">
-          {crew.lastOneTime && (
+          {party?.keepGoing && me.isOwner && <KeepGoingCard auth={auth} crewName={crew.name} onDone={reload} />}
+          {crew.lastOneTime && !party && (
             <section className="flex flex-col gap-3 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
               <Eyebrow>{crew.lastOneTime.happened ? `That was the ${ev ? "night" : "day"}` : "It didn't come together"}</Eyebrow>
               <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">
@@ -525,7 +531,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           <section className="flex flex-col gap-3 lg:gap-5">
             <div className="hidden items-center justify-between lg:flex">
               <SectionTitle>Up next</SectionTitle>
-              {canStart && !proposing && !fixedPlace && <div className="flex gap-2">{startButtons}</div>}
+              {canStart && !party && !proposing && !fixedPlace && <div className="flex gap-2">{startButtons}</div>}
             </div>
 
             {crew.importing && <ImportingCard startedAt={crew.importing.startedAt} onTick={reload} />}
@@ -587,7 +593,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               </Card>
             )}
 
-            {canStart && !proposing && !fixedPlace && <div className="flex lg:hidden">{startButtons}</div>}
+            {canStart && !party && !proposing && !fixedPlace && <div className="flex lg:hidden">{startButtons}</div>}
             {proposing && (
               <ProposeNight
                 auth={auth}
@@ -615,6 +621,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               <div className={`grid grid-cols-1 gap-3 lg:gap-4 ${open.length > 1 ? "lg:grid-cols-2" : ""}`}>
                 {open.map((c) => (
                   <div key={c.cycleId} className="flex min-w-0 flex-col gap-3">
+                    {c.canPickNight && <PickNightCard cycle={c} auth={auth} onDone={reload} />}
                     <CycleCard key={`${c.cycleId}:${c.options.length}`} cycle={c} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} />
                     {costs[c.cycleId] && (
                       <CrewMoneyCard kind="cost" split={costs[c.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [c.cycleId]: next }))} />
@@ -3015,4 +3022,158 @@ function WeatherLine({ w, on }: { w: { temp: string | null; text: string | null;
   const line = [temp, sky].filter(Boolean).join(" · ");
   if (!line) return null;
   return <span className={`text-xs ${on ? "" : "text-fm-ink-2"}`}>{line}</span>;
+}
+
+/**
+ * Party mode's address: /birthday/<token> while the crew is a birthday party,
+ * /crew/<token> once it's a crew. Same token, same data; only the path moves.
+ */
+function usePartyPath(isParty: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    const path = window.location.pathname;
+    const m = path.match(/^\/(crew|birthday)\/([^/]+)$/);
+    if (!m) return;
+    const want = isParty ? "birthday" : "crew";
+    if (m[1] !== want) router.replace(`/${want}/${m[2]}${window.location.search}`);
+  }, [isParty, router]);
+}
+
+/** "Maya's Birthday": the day, a countdown to it (or to the set night), and Add to calendar once it's set. */
+function PartyCountdown({ party, cycle, title }: { party: NonNullable<CrewPage["crew"]["party"]>; cycle: CycleView | null; title: string }) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const t0 = setTimeout(tick, 0);
+    const t = setInterval(tick, 30_000);
+    return () => { clearTimeout(t0); clearInterval(t); };
+  }, []);
+  const lockedAt = cycle && (cycle.state === "locked" || cycle.state === "booked") ? toDate(cycle.startsAt) : null;
+  const locked = Boolean(lockedAt);
+  const target = (() => {
+    if (lockedAt) return lockedAt;
+    if (!party.birthday || now === null) return null;
+    const [mo, d] = party.birthday.split("-").map(Number);
+    const n = new Date(now);
+    let at = new Date(n.getFullYear(), mo - 1, d);
+    if (at.getTime() < new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()) at = new Date(n.getFullYear() + 1, mo - 1, d);
+    return at;
+  })();
+  const ms = target && now !== null ? Math.max(0, target.getTime() - now) : null;
+  const parts = ms === null ? null : [[Math.floor(ms / 86_400_000), "Days"], [Math.floor(ms / 3_600_000) % 24, "Hrs"], [Math.floor(ms / 60_000) % 60, "Min"]] as const;
+  const label = target ? target.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null;
+  const ics = () => {
+    if (!locked || !target) return;
+    const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const end = new Date(target.getTime() + 3 * 3_600_000);
+    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Leaf//Birthday//EN", "BEGIN:VEVENT", `UID:${cycle!.cycleId}@leaf`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(target)}`, `DTEND:${stamp(end)}`,
+      `SUMMARY:${title.replace(/[,;\n]/g, " ")}`, cycle!.venue?.name ? `LOCATION:${[cycle!.venue.name, cycle!.venue.address].filter(Boolean).join(" ").replace(/[,;\n]/g, " ")}` : "", `URL:${window.location.href}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" }));
+    a.download = "birthday.ics";
+    a.click();
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-[#f5c84b]">
+        {locked ? `It's on · ${label}` : label ? `Birthday · ${label}` : "Birthday"}
+        {party.partySize ? ` · about ${party.partySize} people` : ""}
+      </span>
+      {parts && (
+        <div className="flex max-w-[360px] gap-2" aria-label={`${parts[0][0]} days to go`}>
+          {parts.map(([n, l]) => (
+            <span key={l} className="flex flex-1 flex-col items-center rounded-2xl bg-fm-surface py-2.5">
+              <span className="font-fm-serif text-[30px] leading-none">{l === "Days" ? n : String(n).padStart(2, "0")}</span>
+              <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {locked && (
+        <button type="button" onClick={ics} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
+          <CalendarDays size={15} aria-hidden /> Add to calendar
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The birthday person decides ("I'll decide"): pick the night, and the place when there's a choice. */
+function PickNightCard({ cycle: c, auth, onDone }: { cycle: CycleView; auth: CrewAuth; onDone: () => Promise<void> }) {
+  const counts = c.options.map((_, i) => Object.values(c.votes || {}).filter((v) => v.includes(i)).length);
+  const best = counts.reduce((b, n, i) => (n > counts[b] ? i : b), 0);
+  const places = c.placeOptions || [];
+  const bestPlace = places.reduce((b, p, i) => (p.votes > (places[b]?.votes ?? -1) ? i : b), 0);
+  const [option, setOption] = useState(best);
+  const [place, setPlace] = useState(bestPlace);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pick = async () => {
+    setBusy(true); setError("");
+    try {
+      await run("pickPartyNight", auth, { cycleId: c.cycleId, option, ...(places.length > 1 ? { place } : {}) });
+      await onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't lock it in.");
+      setBusy(false);
+    }
+  };
+  const tile = (on: boolean) => `flex items-center justify-between gap-3 rounded-[18px] border px-4 py-3 text-left transition ${on ? "border-2 border-fm-accent bg-fm-card" : "border-fm-line hover:border-fm-ink-2"}`;
+  return (
+    <section className="flex flex-col gap-4 rounded-[28px] border-2 border-[#f5c84b] bg-fm-surface p-5 lg:p-7">
+      <Eyebrow>Your call</Eyebrow>
+      <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">Pick the night</h2>
+      <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
+        {c.hostAskedAt ? "The votes are in. " : "Lock it in any time. "}Leaf books it and tells everyone.
+      </p>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label="Night">
+        {c.options.map((o, i) => (
+          <button key={`${o.date}-${o.time}`} type="button" role="radio" aria-checked={option === i} onClick={() => setOption(i)} className={tile(option === i)}>
+            <span className="text-[15px] font-semibold">{optionLabel(o)}</span>
+            <span className="text-xs text-fm-ink-2">{counts[i]} can make it</span>
+          </button>
+        ))}
+      </div>
+      {places.length > 1 && (
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Place">
+          <Eyebrow>Where</Eyebrow>
+          {places.map((p, i) => (
+            <button key={p.locationId} type="button" role="radio" aria-checked={place === i} onClick={() => setPlace(i)} className={tile(place === i)}>
+              <span className="truncate text-[15px] font-semibold">{p.name}</span>
+              <span className="shrink-0 text-xs text-fm-ink-2">{p.votes} {p.votes === 1 ? "vote" : "votes"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
+      <Button onClick={pick} disabled={busy || !c.options.length}>{busy ? "Locking it in…" : "Lock it in"}</Button>
+    </section>
+  );
+}
+
+/** After the party: keep the same people going, a night every four weeks. */
+function KeepGoingCard({ auth, crewName, onDone }: { auth: CrewAuth; crewName: string; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const keep = async () => {
+    setBusy(true); setError("");
+    try {
+      await run("keepBirthdayCrew", auth, {});
+      await onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't do that just now.");
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-3 rounded-[28px] border border-fm-accent bg-fm-surface p-5 lg:p-7">
+      <Eyebrow>That was {crewName}</Eyebrow>
+      <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">Keep this group going?</h2>
+      <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
+        Same people, a night out every month. Leaf finds the date, picks the place, and asks who&rsquo;s in. Anyone can step out.
+      </p>
+      {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
+      <div><Button onClick={keep} disabled={busy}>{busy ? "Starting…" : "Keep it going"}</Button></div>
+    </section>
+  );
 }
