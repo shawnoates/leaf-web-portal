@@ -16,6 +16,10 @@ export interface CalActivePlan {
   timezone: string | null;
   time: string | null;
   hostName: string;
+  /** A second person named on the byline (display only), and the joined
+   *  names ("Lamar and Shawn") the server sends with them. */
+  secondHost?: { id: string; name: string } | null;
+  hostByline?: string | null;
   /** The Leaf roster host cancelled and nobody has taken the seat — `hostName`
    *  is then "Needs a host", not a person. Optional until the server deploy. */
   awaitingHost?: boolean;

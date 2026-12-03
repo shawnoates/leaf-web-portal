@@ -87,7 +87,7 @@ export default function EmbedCalendarPage() {
         time: p.expiryDate ? formatTime(p.expiryDate) : "",
         description: p.description || "",
         image: p.image || "",
-        hostName: p.host?.name || "Community Member",
+        hostName: p.host?.byline || p.host?.name || "Community Member",
         onlyOnLeaf: (p.onlyOnLeaf as OnlyOnLeafInfo) ?? null,
         attendeeCount: p.rsvpCount || 0,
         location: p.location

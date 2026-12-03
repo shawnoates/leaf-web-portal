@@ -3206,6 +3206,8 @@ export default function OrgDashboardPage() {
             timezone: selectedActivePlan.timezone ?? null,
             time: selectedActivePlan.time,
             hostName: selectedActivePlan.hostName,
+            secondHost: selectedActivePlan.secondHost ?? null,
+            hostByline: selectedActivePlan.hostByline ?? null,
             awaitingHost: selectedActivePlan.awaitingHost === true,
             rsvpCount: selectedActivePlan.rsvpCount,
             location: selectedActivePlan.location,

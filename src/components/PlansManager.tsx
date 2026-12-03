@@ -243,6 +243,10 @@ interface UpcomingPlan {
   time: string | null;
   rsvpCount: number;
   host: { name: string; isRoster?: boolean } | null;
+  /** A second person named on the byline (display only), and the joined
+   *  names ("Lamar and Shawn") the server sends with them. */
+  secondHost?: { id: string; name: string } | null;
+  hostByline?: string | null;
   /** Roster host cancelled; `host.name` is "Needs a host". */
   awaitingHost?: boolean;
   /** True when `host.name` is a virtual-host persona rather than a real person.
@@ -968,6 +972,8 @@ export default function PlansManager({
         timezone: string | null;
         time: string | null;
         hostName: string;
+        secondHost?: { id: string; name: string } | null;
+        hostByline?: string | null;
         hostIsRoster?: boolean;
         awaitingHost?: boolean;
         rsvpCount: number;
@@ -1002,6 +1008,8 @@ export default function PlansManager({
         time: p.time,
         rsvpCount: p.rsvpCount,
         host: p.hostName ? { name: p.hostName, isRoster: p.hostIsRoster === true } : null,
+        secondHost: p.secondHost ?? null,
+        hostByline: p.hostByline ?? null,
         awaitingHost: p.awaitingHost === true,
         location: p.location ? { name: p.location.name, address: p.location.address } : null,
         locations: p.locations,
@@ -1983,7 +1991,7 @@ export default function PlansManager({
                             on every card, survives name truncation, and costs
                             no width against the RSVP count. */}
                         <span className="flex items-center gap-1.5 min-w-0">
-                          <span className={`truncate ${plan.awaitingHost ? "text-rose-600" : ""}`}>{plan.host?.name || "You"}</span>
+                          <span className={`truncate ${plan.awaitingHost ? "text-rose-600" : ""}`}>{plan.hostByline || plan.host?.name || "You"}</span>
                         </span>
                         <div className="flex items-center gap-2 shrink-0 ml-2">
                           <span>{plan.rsvpCount} RSVPs</span>
@@ -2520,6 +2528,8 @@ export default function PlansManager({
             timezone: selectedPlan.timezone,
             time: selectedPlan.time,
             hostName: selectedPlan.host?.name || "You",
+            secondHost: selectedPlan.secondHost ?? null,
+            hostByline: selectedPlan.hostByline ?? null,
             hostIsRoster: selectedPlan.host?.isRoster === true,
             awaitingHost: selectedPlan.awaitingHost === true,
             rsvpCount: selectedPlan.rsvpCount,

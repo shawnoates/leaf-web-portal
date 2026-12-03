@@ -41,6 +41,8 @@ type PlanShareInfo = {
   meetingSpot?: string | null;
   host: {
     name: string;
+    // "Lamar and Shawn" when the plan has a second host.
+    byline?: string | null;
     // The plan's own host's photo and hello (intro-video.js); absent from
     // servers that predate them.
     photoUrl?: string | null;
@@ -194,7 +196,7 @@ async function planShareMetadata({
   const inviteHeadline = mode === "invite" ? await fetchInviteHeadline(eventGroupId, i) : null;
   const title = inviteHeadline ? `${inviteHeadline}: ${info.title}` : info.title;
   const descParts: string[] = [];
-  if (info.host?.name) descParts.push(`Hosted by ${info.host.name}`);
+  if (info.host?.name) descParts.push(`Hosted by ${info.host.byline || info.host.name}`);
   if (info.location?.name) descParts.push(info.location.name);
   if (info.calendarName) descParts.push(info.calendarName);
   const description =
@@ -401,6 +403,7 @@ export default async function PlanSharePage({ params, searchParams }: PageProps)
       location={info.location}
       meetingSpot={info.meetingSpot ?? null}
       hostName={info.host?.name ?? null}
+      hostByline={info.host?.byline ?? null}
       hostIntro={info.host ? { photoUrl: info.host.photoUrl ?? null, introVideo: info.host.introVideo ?? null } : null}
       rosterHost={info.rosterHost ?? null}
       calendarName={info.calendarName}

@@ -151,6 +151,9 @@ interface Plan {
   image: string;
   hostId: string | null;
   hostName: string;
+  /** "Lamar and Shawn" when the plan has a second host; bylines print this
+   *  over `hostName`, which stays the one host (their photo, their hello). */
+  hostByline?: string | null;
   /** A night a business made for Leaf: the "Only on Leaf" pill and line. */
   onlyOnLeaf?: OnlyOnLeafInfo;
   /** An outside event Leaf found for Club Neighbor members. */
@@ -3703,6 +3706,7 @@ export default function OrgCalendarClient() {
         // left off rather than guessing a name ("Community Member") or telling
         // guests the seat is empty while Leaf is still filling it.
         hostName: (p.host as Record<string, string>)?.name || "",
+        hostByline: (p.host as Record<string, string>)?.byline || null,
         hostCardName: (p.host as Record<string, string>)?.contactName || (p.host as Record<string, string>)?.name || "",
         hostAvatar: (p.host as Record<string, string>)?.profilePictureUrl || null,
         hasRosterHost: Boolean((p.host as Record<string, unknown>)?.isRosterHost),
@@ -5831,7 +5835,7 @@ export default function OrgCalendarClient() {
                           ) : (
                             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: org.brandColor || "#18181b" }} />
                           )}
-                          Hosted by {plan.hostName}
+                          Hosted by {plan.hostByline || plan.hostName}
                         </p>
                       ) : null}
                       {/* Per-plan leaf-host chat pill — owner-only.
@@ -6919,7 +6923,7 @@ export default function OrgCalendarClient() {
                       />
                     )}
                     <p className="text-sm font-bold uppercase tracking-widest text-zinc-900">
-                      Hosted by {selectedEvent.hostName}
+                      Hosted by {selectedEvent.hostByline || selectedEvent.hostName}
                     </p>
                   </div>
                 ) : null}

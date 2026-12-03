@@ -116,7 +116,7 @@ function hostLine(plan: CalActivePlan): string {
     return `Leaf hosting${plan.leafHostPersona?.name ? ` · ${plan.leafHostPersona.name}` : ""}`;
   if (plan.leafHostState === "leaf_arranging") return "Leaf is arranging this";
   if (plan.awaitingHost) return "Needs a host · host cancelled";
-  return `${plan.hostName} hosting`;
+  return `${plan.hostByline || plan.hostName} hosting`;
 }
 
 /** Month-over-month percentage change, or null when there is no last-month

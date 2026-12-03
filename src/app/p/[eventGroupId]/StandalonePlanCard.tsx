@@ -41,6 +41,9 @@ type Props = {
   // revealed with it after RSVP; null when the host never set one.
   meetingSpot?: string | null;
   hostName: string | null;
+  /** "Lamar and Shawn" when the plan has a second host; the byline prints it
+   *  over `hostName`, which stays the one host on the "Your host" card. */
+  hostByline?: string | null;
   // The plan's own host's face: their photo and, when they recorded one,
   // their 30-second hello (intro-video.js). Rendered as a "Your host" block
   // only when there is a hello — a photo alone changes nothing on this page.
@@ -97,6 +100,7 @@ export default function StandalonePlanCard({
   location,
   meetingSpot = null,
   hostName,
+  hostByline,
   hostIntro,
   rosterHost,
   calendarName,
@@ -219,7 +223,7 @@ export default function StandalonePlanCard({
               <Ticket className="w-3.5 h-3.5" aria-hidden /> {admissionWords(external).eyebrow}
             </div>
           ) : hostName ? (
-            <div className="text-sm text-zinc-500">Hosted by {hostName}</div>
+            <div className="text-sm text-zinc-500">Hosted by {hostByline || hostName}</div>
           ) : null}
 
           {external && priceLine(external) ? (

@@ -49,6 +49,10 @@ export type PlanDetailData = {
   timezone: string | null;
   time: string | null;
   hostName: string;
+  /** A second person named on the byline. Display only: `hostName` stays the host. */
+  secondHost?: { id: string; name: string } | null;
+  /** "Lamar and Shawn", from the server, when there is a second host. */
+  hostByline?: string | null;
   /** The named host is a paid Leaf roster host on `assignedHost`, not the owner. */
   hostIsRoster?: boolean;
   /** The roster host cancelled and the seat is still empty. */
@@ -334,6 +338,26 @@ export default function PlanDetailModal({
   const [changeHostError, setChangeHostError] = useState<string | null>(null);
   const [hostNameOverride, setHostNameOverride] = useState<string | null>(null);
 
+  // Second host: a second name on the byline ("Hosted by Lamar and Shawn").
+  // `undefined` = untouched this session, so the plan's own value shows.
+  const [secondHostOverride, setSecondHostOverride] = useState<{ id: string; name: string } | null | undefined>(undefined);
+  const [bylineOverride, setBylineOverride] = useState<string | null>(null);
+  const [showSecondHost, setShowSecondHost] = useState(false);
+  const [secondCandidates, setSecondCandidates] = useState<
+    { id: string; name: string; isCurrentHost: boolean; isSelf: boolean }[] | null
+  >(null);
+  const [secondBusyId, setSecondBusyId] = useState<string | null>(null);
+  const [secondHostError, setSecondHostError] = useState<string | null>(null);
+  const secondHost = secondHostOverride === undefined ? plan.secondHost ?? null : secondHostOverride;
+  const hostNameNow = hostNameOverride || plan.hostName;
+  // The server's joined names until something changes here; after that the
+  // answer to the change, or the same join done locally after a host change.
+  const hostByline = !secondHost
+    ? hostNameNow
+    : bylineOverride
+      || (secondHostOverride === undefined && !hostNameOverride && plan.hostByline)
+      || `${hostNameNow.trim().split(/\s+/)[0]} and ${secondHost.name}`;
+
   // AI-assisted host purchase sheet, opened from the Change host popup —
   // attaches (and pays for, unless Concierge-tier) an AI-assisted host that
   // replaces whoever is currently hosting this plan, live RSVPs included.
@@ -530,6 +554,11 @@ export default function PlanDetailModal({
         ? await Parse.Cloud.run("changeSeriesHost", { seriesId: plan.planSeriesId, hostUserId: candidate.id })
         : await Parse.Cloud.run("changePlanHost", { eventGroupId: plan.objectId, newHostUserId: candidate.id });
       setHostNameOverride(res?.hostName || candidate.name);
+      // The second host taking over leaves the second seat empty (the server
+      // clears it too); either way the joined names are recomputed.
+      setBylineOverride(null);
+      if (secondHost?.id === candidate.id) setSecondHostOverride(null);
+      setSecondCandidates(null); // its "current host" flags are stale now
       // Reflect the new current-host flag in the loaded candidate list.
       setHostCandidates((prev) =>
         prev ? prev.map((c) => ({ ...c, isCurrentHost: c.id === candidate.id })) : prev
@@ -540,6 +569,42 @@ export default function PlanDetailModal({
       setChangeHostError(err instanceof Error ? err.message : "Couldn't change the host");
     } finally {
       setChangingHostId(null);
+    }
+  };
+
+  const openSecondHost = async () => {
+    setShowSecondHost(true);
+    setShowChangeHost(false);
+    setSecondHostError(null);
+    if (secondCandidates) return; // already loaded
+    try {
+      const res = await Parse.Cloud.run("getPlanHostCandidates", { eventGroupId: plan.objectId });
+      setSecondCandidates(res?.candidates || []);
+    } catch (err) {
+      setSecondHostError(err instanceof Error ? err.message : "Couldn't load people to add");
+      setSecondCandidates([]);
+    }
+  };
+
+  // Add (a user id) or remove (null) the second host.
+  const handleSetSecondHost = async (userId: string | null) => {
+    setSecondBusyId(userId || "remove");
+    setSecondHostError(null);
+    try {
+      const res = (await Parse.Cloud.run("setPlanSecondHost", { eventGroupId: plan.objectId, userId })) as {
+        secondHost?: { id: string; name: string } | null;
+        hostByline?: string | null;
+      };
+      setSecondHostOverride(res?.secondHost ?? null);
+      setBylineOverride(res?.hostByline ?? null);
+      setShowSecondHost(false);
+      onChanged();
+    } catch (err) {
+      setSecondHostError(err instanceof Error ? err.message : "Couldn't update the second host");
+      // A failed remove has no open picker to show the error in.
+      if (!userId) setShowSecondHost(true);
+    } finally {
+      setSecondBusyId(null);
     }
   };
 
@@ -767,7 +832,7 @@ export default function PlanDetailModal({
                     </span>
                   </>
                 ) : (
-                  <>Hosted by {hostNameOverride || plan.hostName}</>
+                  <>Hosted by {hostByline}</>
                 )}
                 {plan.hostIsRoster && !hostNameOverride && (
                   <span className="ml-2 normal-case tracking-normal font-medium text-xs text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">
@@ -779,11 +844,30 @@ export default function PlanDetailModal({
                   needs-host queue), not by picking a follower here. */}
               {!plan.isPoll && !plan.hostIsRoster && !isPromoted && (
                 <button
-                  onClick={openChangeHost}
+                  onClick={() => { setShowSecondHost(false); openChangeHost(); }}
                   className="text-xs font-medium text-zinc-500 hover:text-zinc-900 underline underline-offset-2 transition-colors"
                 >
                   Change host
                 </button>
+              )}
+              {/* A second name on the byline. Needs a host to stand next to. */}
+              {!plan.isPoll && !plan.hostIsRoster && !isPromoted && !(plan.awaitingHost && !hostNameOverride) && (
+                secondHost ? (
+                  <button
+                    onClick={() => handleSetSecondHost(null)}
+                    disabled={!!secondBusyId}
+                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900 underline underline-offset-2 transition-colors disabled:opacity-50"
+                  >
+                    {secondBusyId === "remove" ? "Removing…" : `Remove ${secondHost.name}`}
+                  </button>
+                ) : (
+                  <button
+                    onClick={openSecondHost}
+                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900 underline underline-offset-2 transition-colors"
+                  >
+                    Add second host
+                  </button>
+                )
               )}
             </div>
 
@@ -883,6 +967,62 @@ export default function PlanDetailModal({
                   ) : (
                     <p className="text-sm text-zinc-400 text-center py-6 px-4">
                       {plan.planSeriesId ? "Nobody has followed or RSVP'd yet." : "No followers or members to assign yet."}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Second-host picker — the Change host list minus the host. */}
+            {showSecondHost && (
+              <div className="border border-zinc-200 rounded-xl overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-100">
+                  <p className="text-xs font-bold uppercase tracking-widest text-zinc-500">
+                    Add a second host
+                  </p>
+                  <button
+                    onClick={() => setShowSecondHost(false)}
+                    aria-label="Close"
+                    className="p-1 rounded-full hover:bg-zinc-100 transition-colors"
+                  >
+                    <X className="w-4 h-4 text-zinc-400" />
+                  </button>
+                </div>
+                <p className="text-xs text-zinc-500 px-4 pt-3">
+                  Their name joins the byline. {hostNameNow.trim().split(/\s+/)[0]} stays the host: the hello, the checklist and any payments stay with them.
+                </p>
+                {secondHostError && (
+                  <p className="text-xs text-red-500 px-4 pt-3">{secondHostError}</p>
+                )}
+                <div className="max-h-64 overflow-y-auto p-1 mt-2">
+                  {!secondCandidates ? (
+                    <div className="flex items-center justify-center py-6">
+                      <div className="w-5 h-5 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin" />
+                    </div>
+                  ) : secondCandidates.filter((c) => !c.isCurrentHost).length > 0 ? (
+                    secondCandidates.filter((c) => !c.isCurrentHost).map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={() => handleSetSecondHost(c.id)}
+                        disabled={!!secondBusyId}
+                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg hover:bg-zinc-50 transition-colors text-left disabled:cursor-default disabled:hover:bg-transparent"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-7 h-7 rounded-full bg-zinc-100 flex items-center justify-center shrink-0">
+                            <Users className="w-3.5 h-3.5 text-zinc-400" />
+                          </span>
+                          <span className="text-sm font-medium text-zinc-900 truncate">
+                            {c.name}{c.isSelf ? " (you)" : ""}
+                          </span>
+                        </span>
+                        {secondBusyId === c.id ? (
+                          <span className="w-4 h-4 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin shrink-0" />
+                        ) : null}
+                      </button>
+                    ))
+                  ) : (
+                    <p className="text-sm text-zinc-400 text-center py-6 px-4">
+                      No followers or members to add yet.
                     </p>
                   )}
                 </div>
