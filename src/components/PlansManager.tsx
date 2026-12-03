@@ -242,8 +242,8 @@ interface PlanWeather {
 }
 
 /** The plan's day as a tile on the cover's upper left: WED / 30 / DEC, the
- *  Crews tab's date tile in the app. Decorative: the date line under the
- *  title says the same thing. */
+ *  Crews tab's date tile in the app. The card's only date, so it carries a
+ *  spoken label. */
 function CoverDateTile({ iso, timezone }: { iso: string; timezone: string | null }) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
@@ -251,7 +251,8 @@ function CoverDateTile({ iso, timezone }: { iso: string; timezone: string | null
     d.toLocaleDateString("en-US", { ...opts, ...(timezone ? { timeZone: timezone } : {}) });
   return (
     <div
-      aria-hidden="true"
+      role="img"
+      aria-label={part({ weekday: "long", month: "long", day: "numeric" })}
       className="absolute left-2 top-2 z-[1] flex h-[46px] w-[38px] flex-col items-center justify-center rounded-[9px] bg-leaf-700 text-white shadow-sm leading-none"
     >
       <span className="text-[8px] font-bold uppercase tracking-[0.06em]">{part({ weekday: "short" })}</span>
@@ -2089,9 +2090,6 @@ export default function PlansManager({
                     </div>
                     <div className="p-3">
                       <h4 className="font-medium text-sm mb-1 truncate">{plan.title}</h4>
-                      <p className="text-xs text-zinc-400 mb-1">
-                        {new Date(plan.expiryDate).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(plan.timezone ? { timeZone: plan.timezone } : {}) })}
-                      </p>
                       <div className="flex items-center justify-between text-xs text-zinc-400">
                         {/* Byline. A virtual host reads as a person here by
                             design (the persona fronts the plan publicly), so
