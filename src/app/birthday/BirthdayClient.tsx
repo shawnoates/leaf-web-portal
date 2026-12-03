@@ -98,6 +98,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [dates, setDates] = useState<{ date: string; time: string }[]>([]);
   const [otherDay, setOtherDay] = useState("");
   const [decider, setDecider] = useState<"host" | "vote">("host");
+  // Next year's birthday text: its own consent, unticked (not the party's texts).
+  const [textMe, setTextMe] = useState(false);
   // Invite
   const [guests, setGuests] = useState<string[]>([]);
   const [guestInput, setGuestInput] = useState("");
@@ -208,6 +210,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         decider,
         partySize: size,
         phones,
+        marketingOptIn: textMe,
         area: (() => { const c = center || foundCenter; return c ? { lat: c.lat, lng: c.lng, label: (c.label && c.label !== "Near you" ? c.label : null) || areaText.trim() || null } : null; })(),
       });
       setCreated(r);
@@ -570,6 +573,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 Leaf: {possessive(first || "Your")} birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…
               </div>
               <p className="m-0 text-[12px] leading-relaxed text-fm-muted">Leaf sends one text with STOP to opt out. Only add people who&apos;d want to hear about your party.</p>
+              <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
+                <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
+              </label>
             </>
           )}
 

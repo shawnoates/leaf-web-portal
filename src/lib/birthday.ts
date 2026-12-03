@@ -77,6 +77,8 @@ export async function createBirthdayParty(params: {
   decider: "host" | "vote";
   partySize: number;
   phones: string[];
+  /** "Text me before my birthday": its own consent, for next year's (setMyBirthday's box too). */
+  marketingOptIn?: boolean;
   area?: { lat: number; lng: number; label: string | null } | null;
 }): Promise<PartyCreated> {
   return Parse.Cloud.run("createBirthdayParty", { ...params, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
