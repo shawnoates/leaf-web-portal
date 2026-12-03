@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarPlus, Heart, Repeat } from "lucide-react";
+import { ArrowUpRight, Heart, Repeat } from "lucide-react";
 import { outingAbout } from "@/components/ClubNeighborPrice";
 import Parse from "@/lib/parse-client";
 import { inviteCodeFor } from "@/lib/plan-invite";
@@ -32,7 +32,7 @@ import NewPlanModal, {
 import { PlanMiniMap, PlansRailMap, type MapPin } from "./PlanMaps";
 import {
   GoAgainPopup, NeedsYou,
-  type CrewAction, type CrewRow, type GoAgain } from "./CrewCards";
+  type CrewAction, type CrewRow, type GoAgain, type NeedsRow } from "./CrewCards";
 import DealsOfferPopup, { ClubNeighborMemberLine, ClubNeighborReturn, dealsOfferDue, stampDealsOffer, type DealsOffer } from "@/components/DealsOfferPopup";
 import FriendModeIntro, { friendModeIntroDue, stampFriendModeIntro, type FriendModeSource } from "@/components/crew/FriendModeIntro";
 import FriendModeSetup from "@/components/dashboard/FriendModeSetup";
@@ -1167,6 +1167,7 @@ function DashboardView({
   // Start a crew (header, Your crews): null = closed.
   const [startCrew, setStartCrew] = useState<{ people: CrewPerson[]; name: string } | null>(null);
   const hostInvites = data.hostInvites || [];
+  const hostingAsks = useHostingAsks(seriesInvites, hostInvites, onRefresh);
   const firstName = (data.person.firstName || "").trim().split(/\s+/)[0] || "";
   const rail = data.needsHost;
   // A reminder links `/me?plan=<id>` but the dashboard only carries upcoming
@@ -1283,23 +1284,16 @@ function DashboardView({
             <EmptyHero onCreate={openCreate} />
           )}
 
-          {/* Directly under the hero and above the promo strip: someone is
-              waiting on this person's answer, which outranks a thank-you but
-              not their own next plan. One green card: a crew waiting on this person's answer (join, vote,
-              IN/OUT, book) first, then "Do this again" for plans they went to,
-              paged rather than stacked. */}
-          <NeedsYou actions={crewActions} goAgain={data.goAgain || []} onRefresh={onRefresh} />
-
-          {seriesInvites.length > 0 && (
-            <SeriesInviteCard invites={seriesInvites} onAnswered={onRefresh} />
-          )}
-
-          {/* Same treatment, one rung down: a one-off ask is a smaller
-              commitment than taking on a whole series, so it yields when both
-              land in the same week. */}
-          {hostInvites.length > 0 && (
-            <HostInviteCard invites={hostInvites} onAnswered={onRefresh} />
-          )}
+          {/* Directly under the hero: everything waiting on this person's
+              answer, crews and plans, in one list (Needs you). Hosting asks
+              are rows too; "Other time" opens the full series card. */}
+          <NeedsYou
+            actions={crewActions}
+            goAgain={data.goAgain || []}
+            extra={hostingAsks.rows}
+            below={hostingAsks.below}
+            onRefresh={onRefresh}
+          />
 
           {/* Below the hero on purpose: a partner thank-you shouldn't outrank
               this person's own next plan. Renders nothing unless the server
@@ -1664,6 +1658,67 @@ function EmptyHero({ onCreate }: { onCreate: () => void }) {
 // Answered invites are tracked locally as well as dropped server-side — the
 // refresh that follows an answer is a round trip, and the card must not still
 // be offering a decision that's already been made while it's in flight.
+/**
+ * Hosting asks (a series to take on, or one plan) as Needs you rows. Yes
+ * goes where the old cards went (setup or the host checklist); No asks once.
+ * A series can be moved to another day or time: "Other time" opens its full
+ * card under the list.
+ */
+function useHostingAsks(series: SeriesInvite[], hosts: HostInvite[], onRefresh: () => Promise<void>): { rows: NeedsRow[]; below: ReactNode } {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const [openSeries, setOpenSeries] = useState<string | null>(null);
+  const answer = async (key: string, fn: () => Promise<boolean | void>) => {
+    setBusy(key);
+    try {
+      const left = await fn();
+      if (left) return;
+      setDone((d) => new Set(d).add(key));
+      await onRefresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Something went wrong.");
+    } finally { setBusy(null); }
+  };
+  const no = (what: string) => window.confirm(`Say no to hosting ${what}? The organizer will ask someone else.`);
+  const rows: NeedsRow[] = [
+    ...series.filter((v) => !done.has(`s-${v.seriesId}`)).map((v) => {
+      const key = `s-${v.seriesId}`;
+      return {
+        key, tag: "Host",
+        title: `${v.takeover ? "Take over" : "Host"} ${v.title}?`,
+        meta: [v.cadence, v.startDateLabel ? `starts ${v.startDateLabel}` : null, v.wallTime ? fmtTime(v.wallTime, null) : null, v.calendarName, `from ${v.inviterName.split(" ")[0]}`].filter(Boolean).join(" · "),
+        act: <>
+          <button className="row-btn primary" disabled={!!busy} onClick={() => answer(key, async () => {
+            const res = (await Parse.Cloud.run("respondToSeriesInvite", { seriesId: v.seriesId, accept: true })) as { needsDetails?: boolean };
+            if (res?.needsDetails) { window.location.assign(`/series/${v.seriesId}`); return true; }
+          })}>Yes</button>
+          <button className="row-btn ghost" disabled={!!busy} onClick={() => setOpenSeries(openSeries === v.seriesId ? null : v.seriesId)}>Other time</button>
+          <button className="row-btn ghost" disabled={!!busy} onClick={() => { if (no(v.title)) void answer(key, async () => { await Parse.Cloud.run("respondToSeriesInvite", { seriesId: v.seriesId, accept: false }); }); }}>No</button>
+        </>,
+      };
+    }),
+    ...hosts.filter((h) => !done.has(`h-${h.ideaId}`)).map((h) => {
+      const key = `h-${h.ideaId}`;
+      return {
+        key, tag: "Host",
+        title: `Host ${h.title}?`,
+        meta: [[h.dateLabel, h.timeLabel].filter(Boolean).join(" "), h.calendarName, `from ${h.inviterName.split(" ")[0]}`].filter(Boolean).join(" · "),
+        act: <>
+          <button className="row-btn primary" disabled={!!busy} onClick={() => answer(key, async () => {
+            const res = (await Parse.Cloud.run("respondToIdeaHostInvite", { ideaId: h.ideaId, accept: true, wallClock: h.startWallClock || undefined })) as { eventGroupId?: string | null; hostNotificationId?: string | null };
+            if (res?.hostNotificationId) { window.location.assign(`/t/${res.hostNotificationId}?hello=1`); return true; }
+            if (res?.eventGroupId) { window.location.assign(`/p/${res.eventGroupId}`); return true; }
+          })}>Yes</button>
+          <button className="row-btn ghost" disabled={!!busy} onClick={() => { if (no(h.title)) void answer(key, async () => { await Parse.Cloud.run("respondToIdeaHostInvite", { ideaId: h.ideaId, accept: false }); }); }}>No</button>
+        </>,
+      };
+    }),
+  ];
+  const open = openSeries ? series.find((v) => v.seriesId === openSeries) : null;
+  const below = open ? <div style={{ marginTop: 12 }}><SeriesInviteCard invites={[open]} onAnswered={async () => { setOpenSeries(null); await onRefresh(); }} /></div> : null;
+  return { rows, below };
+}
+
 function SeriesInviteCard({
   invites, onAnswered,
 }: {
@@ -1854,158 +1909,6 @@ function SeriesInviteCard({
                   onClick={() => respond(true)}
                 >
                   {pickChanged ? `Accept for ${pickedLabel()}` : "Accept"}
-                </button>
-                <button
-                  type="button"
-                  className="sinv-btn ghost"
-                  disabled={busy}
-                  aria-label={`Decline hosting ${invite.title}`}
-                  onClick={() => setConfirmDecline(true)}
-                >
-                  Decline
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </section>
-      {toast && <div className="sinv-toast" role="status">{toast}</div>}
-    </>
-  );
-}
-
-// ---- One-off host invitation ----------------------------------------------
-// Deliberately shares the series card's `sinv-*` styles rather than cloning
-// them: the two are the same object to the reader — someone asked you to host
-// something — and a second stylesheet would drift from the first.
-function HostInviteCard({
-  invites, onAnswered,
-}: {
-  invites: HostInvite[];
-  onAnswered: () => Promise<void>;
-}) {
-  const [answered, setAnswered] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [confirmDecline, setConfirmDecline] = useState(false);
-  const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
-  const toastTimer = useRef<number | null>(null);
-  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
-
-  const queue = invites.filter((i) => i && i.ideaId && !answered.has(i.ideaId));
-  const invite = queue[0] || null;
-  // Counted off the local tally for the same reason as the series card: the
-  // server's list shrinks as they answer, and "1 of 2" must not become "1 of 1"
-  // under the reader.
-  const position = answered.size + 1;
-  const total = answered.size + queue.length;
-
-  async function respond(accept: boolean) {
-    if (busy || !invite) return;
-    setBusy(true);
-    setError("");
-    try {
-      const res = (await Parse.Cloud.run("respondToIdeaHostInvite", {
-        ideaId: invite.ideaId,
-        accept,
-        wallClock: accept ? invite.startWallClock || undefined : undefined,
-      })) as { eventGroupId?: string | null; hostNotificationId?: string | null };
-      setAnswered((prev) => new Set(prev).add(invite.ideaId));
-      setConfirmDecline(false);
-      if (accept) {
-        // Straight to their host checklist, which opens on the 30-second
-        // hello — the ask lands the moment they've said yes. Older servers
-        // send no checklist id; those land on the plan page as before.
-        if (res?.hostNotificationId) {
-          window.location.assign(`/t/${res.hostNotificationId}?hello=1`);
-          return;
-        }
-        if (res?.eventGroupId) {
-          window.location.assign(`/p/${res.eventGroupId}`);
-          return;
-        }
-        setToast(`You're hosting ${invite.title}`);
-        if (toastTimer.current) window.clearTimeout(toastTimer.current);
-        toastTimer.current = window.setTimeout(() => setToast(""), 5000);
-      }
-      onAnswered().catch(() => {});
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "That didn't go through. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!invite) {
-    return toast ? <div className="sinv-toast" role="status">{toast}</div> : null;
-  }
-
-  const meta = [invite.dateLabel, invite.timeLabel, invite.calendarName]
-    .filter(Boolean).join(" · ");
-
-  return (
-    <>
-      <section className="sinv" role="region" aria-label="Host invitation">
-        <div className="sinv-head">
-          <div className="eyebrow sinv-eyebrow">
-            <CalendarPlus className="sinv-icon" aria-hidden />
-            You&rsquo;re invited to host
-          </div>
-          {total > 1 && <div className="eyebrow sinv-count">{position} of {total}</div>}
-        </div>
-        <div className="sinv-body">
-          <div className="sinv-text">
-            <h2 className="sinv-title">
-              {invite.calendarShareId ? (
-                <Link href={`/org/${invite.calendarShareId}?idea=${invite.ideaId}`} onClick={bridgeIdentityToOrgPage}>{invite.title}</Link>
-              ) : invite.title}
-            </h2>
-            {meta && <div className="sinv-meta">{meta}</div>}
-            <div className="sinv-from">
-              {invite.inviterPhoto ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className="sinv-ava" src={invite.inviterPhoto} alt="" />
-              ) : (
-                <span className="sinv-ava ph">{initial(invite.inviterName)}</span>
-              )}
-              <span>{invite.inviterName} asked you to host this one</span>
-            </div>
-            {error && <div className="sinv-err">{error}</div>}
-          </div>
-          {/* Decline confirms in place, same as the series card: the button
-              becomes the question and tapping it again backs out. */}
-          <div className="sinv-act">
-            {confirmDecline ? (
-              <>
-                <button
-                  type="button"
-                  className="sinv-btn ghost asking"
-                  disabled={busy}
-                  aria-label={`Keep the invitation to host ${invite.title}`}
-                  onClick={() => setConfirmDecline(false)}
-                >
-                  Decline?
-                </button>
-                <button
-                  type="button"
-                  className="sinv-btn primary"
-                  disabled={busy}
-                  aria-label={`Yes, decline hosting ${invite.title}`}
-                  onClick={() => respond(false)}
-                >
-                  Yes
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="sinv-btn primary"
-                  disabled={busy}
-                  aria-label={`Accept hosting ${invite.title}`}
-                  onClick={() => respond(true)}
-                >
-                  Accept
                 </button>
                 <button
                   type="button"

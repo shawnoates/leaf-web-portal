@@ -7,7 +7,7 @@
  * Styled with the same .leafme classes as the rest of the page.
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import Parse from "@/lib/parse-client";
 import { FriendModeMark } from "@/components/crew/FriendModeGlyphs";
@@ -525,13 +525,23 @@ function GoAgainCard({ card: initial, page, onGone, onStarted, onChanged }: {
  * one short list under the hero. Quick answers (join, in/out, booked) happen
  * in the row; anything with choices (a date vote) opens its page.
  */
-export function NeedsYou({ actions, goAgain, onRefresh }: { actions: CrewAction[]; goAgain: GoAgain[]; onRefresh: () => Promise<void> }) {
+/** A row from elsewhere on Home (a hosting invite) for the Needs you list. */
+export type NeedsRow = { key: string; tag: string; title: string; meta: string | null; act: ReactNode };
+
+export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh }: {
+  actions: CrewAction[]; goAgain: GoAgain[];
+  /** Plan asks (hosting invites), after the crew answers and before booking. */
+  extra?: NeedsRow[];
+  /** Shown under the list (a row opened up for more choices). */
+  below?: ReactNode;
+  onRefresh: () => Promise<void>;
+}) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const sorted = [...actions].sort((x, y) => actionUrgency(x) - actionUrgency(y));
   const ordered = [...sorted.filter((a) => a.kind !== "book"), ...sorted.filter((a) => a.kind === "book")];
   const again = goAgain.filter((g) => !g.meIn).slice(0, 2);
-  if (!ordered.length && !again.length) return null;
+  if (!ordered.length && !again.length && !extra.length) return null;
 
   const run = async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
@@ -541,8 +551,7 @@ export function NeedsYou({ actions, goAgain, onRefresh }: { actions: CrewAction[
     finally { setBusy(null); }
   };
   const when = (o: DateOption | null) => (o ? optionLabel(o) : null);
-  const rows = [
-    ...ordered.map((a) => {
+  const crewRow = (a: CrewAction): NeedsRow => {
       const key = `${a.kind}-${a.crewId}-${"cycleId" in a ? a.cycleId : ""}`;
       const href = `/crew/${a.crewId}`;
       const call = (fn: string, p: Record<string, unknown>) => Parse.Cloud.run(fn, { crewId: a.crewId, ...p });
@@ -580,7 +589,11 @@ export function NeedsYou({ actions, goAgain, onRefresh }: { actions: CrewAction[
             meta: a.venue ? `Last time: ${a.venue}` : "Plan the next one",
             act: <Link className="row-btn primary" href={href}>Plan it</Link> };
       }
-    }),
+  };
+  const rows: NeedsRow[] = [
+    ...ordered.filter((a) => a.kind !== "book").map(crewRow),
+    ...extra,
+    ...ordered.filter((a) => a.kind === "book").map(crewRow),
     ...again.map((g) => {
       const key = `go-${g.planId}`;
       const names = g.people.filter((p) => !p.me).map((p) => p.name.split(" ")[0]);
@@ -609,6 +622,7 @@ export function NeedsYou({ actions, goAgain, onRefresh }: { actions: CrewAction[
         ))}
       </div>
       {error && <p className="ny-err">{error}</p>}
+      {below}
     </section>
   );
 }
