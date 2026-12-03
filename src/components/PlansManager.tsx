@@ -244,18 +244,22 @@ interface PlanWeather {
 /** The plan's day as a tile on the cover's upper left: WED / 30 / DEC, the
  *  Crews tab's date tile in the app. The card's only date, so it carries a
  *  spoken label. */
-function CoverDateTile({ iso, timezone }: { iso: string; timezone: string | null }) {
+function CoverDateTile({ iso, timezone, past }: { iso: string; timezone: string | null; past?: boolean }) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
   const part = (opts: Intl.DateTimeFormatOptions) =>
     d.toLocaleDateString("en-US", { ...opts, ...(timezone ? { timeZone: timezone } : {}) });
+  // A past plan from another year says which year, in the weekday's place:
+  // "Dec 30" alone could be any of them.
+  const year = part({ year: "numeric" });
+  const otherYear = past && year !== String(new Date().getFullYear());
   return (
     <div
       role="img"
-      aria-label={part({ weekday: "long", month: "long", day: "numeric" })}
+      aria-label={part({ weekday: "long", month: "long", day: "numeric", ...(otherYear ? { year: "numeric" } : {}) })}
       className="absolute left-2 top-2 z-[1] flex h-[46px] w-[38px] flex-col items-center justify-center rounded-[9px] bg-leaf-700 text-white shadow-sm leading-none"
     >
-      <span className="text-[8px] font-bold uppercase tracking-[0.06em]">{part({ weekday: "short" })}</span>
+      <span className="text-[8px] font-bold uppercase tracking-[0.06em]">{otherYear ? year : part({ weekday: "short" })}</span>
       <span className="my-px text-[16px] font-extrabold tabular-nums">{part({ day: "numeric" })}</span>
       <span className="text-[8px] font-semibold uppercase">{part({ month: "short" })}</span>
     </div>
@@ -2198,6 +2202,7 @@ export default function PlansManager({
                       alt={plan.title}
                       className="w-24 h-24"
                     />
+                    <CoverDateTile iso={plan.expiryDate} timezone={plan.timezone} past />
                     {/* Repeat — re-host this plan on a new date. Icon-only on
                         the cover so it never competes for width with the
                         stats row (which is nowrap and clips on a narrow card).
@@ -2217,10 +2222,7 @@ export default function PlansManager({
                     </button>
                   </div>
                   <div className="p-3 flex-1 min-w-0">
-                    <h4 className="font-medium text-sm mb-1 truncate">{plan.title}</h4>
-                    <p className="text-xs text-zinc-400 mb-2">
-                      {new Date(plan.expiryDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", ...(plan.timezone ? { timeZone: plan.timezone } : {}) })}
-                    </p>
+                    <h4 className="font-medium text-sm mb-2 truncate">{plan.title}</h4>
                     <div className="flex items-center gap-3 text-[11px] text-zinc-500">
                       {plan.rsvpCount > 0 ? (
                         <span className="inline-flex items-center gap-1.5 text-emerald-700 whitespace-nowrap">
