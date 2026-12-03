@@ -28,6 +28,7 @@ import {
   possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
+import PartyPicksMap from "./PartyPicksMap";
 
 type Step = "landing" | "about" | "vibe" | "size" | "picks" | "dates" | "weekend" | "invite" | "signin" | "sent";
 const NIGHT_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "invite"];
@@ -99,6 +100,27 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   // The answers the places on screen were found for (a ref: setting it mustn't re-run the fetch).
   const placesKey = useRef("");
   const [picked, setPicked] = useState<PartyPlace[]>([]);
+  // The card in view or under the pointer (its pin lifts on the map).
+  const [activePlace, setActivePlace] = useState<string | null>(null);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const showCard = (placeId: string) => {
+    setActivePlace(placeId);
+    const el = cardsRef.current?.querySelector<HTMLElement>(`[data-place="${CSS.escape(placeId)}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+  };
+  // Phones: the card the carousel stopped on.
+  const onCardsScroll = () => {
+    const row = cardsRef.current;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const left = row.getBoundingClientRect().left + 20;
+    let best: string | null = null;
+    let dist = Infinity;
+    row.querySelectorAll<HTMLElement>("[data-place]").forEach((el) => {
+      const d = Math.abs(el.getBoundingClientRect().left - left);
+      if (d < dist) { dist = d; best = el.dataset.place || null; }
+    });
+    if (best) setActivePlace(best);
+  };
   // Dates
   const [ideas, setIdeas] = useState<PartyDate[] | null>(null);
   const [ideasFor, setIdeasFor] = useState("");
@@ -522,7 +544,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 {places?.length === 0 ? "Try another vibe or a different neighborhood."
                   : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
-              <div className="-mx-5 flex scroll-px-5 snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 pt-1 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
+              {places && places.length > 0 && (
+                <PartyPicksMap places={places} picked={picked.map((p) => p.placeId)} center={center || foundCenter} active={activePlace} onPin={showCard} />
+              )}
+              <div ref={cardsRef} onScroll={onCardsScroll} className="-mx-5 flex scroll-px-5 snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 pt-1 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
                 {places === null
                   ? Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-[260px] w-[min(240px,72vw)] shrink-0 rounded-[22px] lg:w-auto ${s.shimmer}`} aria-hidden />)
                   : places.map((p, i) => {
@@ -531,8 +556,11 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                       <button
                         key={p.placeId}
                         type="button"
+                        data-place={p.placeId}
                         aria-pressed={n >= 0}
                         onClick={() => togglePlace(p)}
+                        onMouseEnter={() => setActivePlace(p.placeId)}
+                        onFocus={() => setActivePlace(p.placeId)}
                         className={`relative w-[min(240px,72vw)] shrink-0 snap-start overflow-hidden rounded-[22px] bg-fm-surface text-left transition lg:w-auto ${n >= 0 ? "ring-2 ring-fm-accent" : "ring-1 ring-fm-line-dim hover:ring-fm-line"} ${s.flip}`}
                         style={{ animationDelay: `${i * 70}ms` }}
                       >
