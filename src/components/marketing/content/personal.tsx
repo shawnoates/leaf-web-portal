@@ -50,8 +50,8 @@ export const personalContent: MarketingContent = {
   toolkitHeading: "The planner's toolkit, finally",
   toolkit: [
     {
-      title: "AI-suggested plans, ready to host",
-      body: "Stop spending Sundays scrolling. Leaf hands you a week of plans matched to your taste.",
+      title: "AI-suggested ideas, ready to host",
+      body: "Stop spending Sundays scrolling. Leaf hands you five new ideas a week, matched to your taste.",
     },
     {
       title: "Your own calendar page",
@@ -137,7 +137,7 @@ export const personalContent: MarketingContent = {
       a: "No. Anyone can RSVP to your plans with just their phone number. They'll get SMS confirmations and reminders automatically — no account, no app.",
     },
     {
-      q: "What are AI-suggested plans?",
+      q: "What are AI-suggested ideas?",
       a: "Ready-to-host ideas that land in your dashboard, with real venues, smart timing and beautiful images. Each one just needs a host: run it yourself or hand it to a co-host, so you're not the only one carrying the group chat. Every calendar gets 5 new ideas per week.",
     },
     {
