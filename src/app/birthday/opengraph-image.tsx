@@ -5,7 +5,7 @@ import { friendModeFonts } from "@/lib/og-fonts";
 import { SITE_HOST } from "@/lib/site";
 
 // The /birthday link preview: the page's headline on Friend Mode's dark look,
-// confetti, and a party photo with the invite text on it.
+// confetti, and the clay cake.
 // Satori: no stylesheets; every multi-child element is display:flex.
 export const alt = "Your birthday, planned. Leaf gets your friends to pick a night and a place, and books it.";
 export const size = { width: 1200, height: 630 };
@@ -21,7 +21,7 @@ const CONFETTI = ["#c8f25a", "#ff7ab6", "#ff9f4a", "#7cc8ff", "#b69cff", GOLD];
 
 async function photo(): Promise<string | null> {
   try {
-    const buf = await readFile(join(process.cwd(), "public/photo-row/restaurant-dinner.jpg"));
+    const buf = await readFile(join(process.cwd(), "public/birthday-cake-og.jpg"));
     return `data:image/jpeg;base64,${buf.toString("base64")}`;
   } catch {
     return null;
@@ -62,14 +62,8 @@ export default async function Image() {
             {img && (
               <img src={img} alt="" width={544} height={558} style={{ width: "544px", height: "558px", objectFit: "cover", borderRadius: "36px" }} />
             )}
-            <div style={{ display: "flex", position: "absolute", left: 0, right: 0, bottom: 0, height: "330px", background: "linear-gradient(to top, rgba(16,26,22,0.95), rgba(16,26,22,0))" }} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", position: "absolute", left: "28px", right: "28px", bottom: "28px" }}>
-              <div style={{ display: "flex", maxWidth: "380px", padding: "12px 18px", borderRadius: "22px", borderBottomLeftRadius: "6px", background: CARD, fontSize: "21px", lineHeight: 1.3 }}>
-                Maya&apos;s birthday is coming up and Leaf is planning it. Pick where and when.
-              </div>
-              <div style={{ display: "flex", alignSelf: "flex-start", padding: "10px 18px", borderRadius: "16px", background: GOLD, color: CANVAS, fontSize: "21px", fontWeight: 600 }}>
-                Sat, Jan 16 · 7 can make it
-              </div>
+            <div style={{ display: "flex", position: "absolute", left: "28px", bottom: "28px", padding: "10px 18px", borderRadius: "16px", background: GOLD, color: CANVAS, fontSize: "21px", fontWeight: 600 }}>
+              Sat, Jan 16 · 7 can make it
             </div>
           </div>
         </div>
