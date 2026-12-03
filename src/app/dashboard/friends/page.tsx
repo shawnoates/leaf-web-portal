@@ -86,10 +86,6 @@ function FriendsDashboard() {
       try { await Parse.User.logOut(); } catch { /* ignore */ }
       router.push("/friends");
     },
-    crews,
-    selectedCrewId,
-    onSelectCrew: openCrew,
-    onStartCrew: () => setShowStartCrew(true),
   };
 
   return (

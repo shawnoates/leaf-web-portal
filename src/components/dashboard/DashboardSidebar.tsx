@@ -1,16 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   Calendar,
-  ChevronRight,
   Users,
   TrendingUp,
   Mail,
   Plus,
 } from "lucide-react";
-import type { DashboardCrew, DashboardTab, OrgDashboardCalendar } from "./types";
+import type { DashboardTab, OrgDashboardCalendar } from "./types";
 import { FriendModeIcon } from "@/components/crew/FriendModeGlyphs";
 import { useInApp } from "@/components/crew/CrewShell";
 
@@ -42,19 +40,11 @@ export type DashboardSidebarProps = {
   onSelectCalendar: (id: string) => void;
   onAddCalendar: () => void;
   onLogout: () => void;
-  /** Friend Mode crews this person is in (getFriendModeHome), listed under Calendars. */
-  crews?: DashboardCrew[];
-  selectedCrewId?: string | null;
-  onSelectCrew?: (crewId: string) => void;
-  onStartCrew?: () => void;
   /** No calendar of their own (Friend Mode only): no org places, a way to make a calendar. */
   orgless?: boolean;
   /** "drawer": the phone's slide-out menu (always shown, full height). */
   variant?: "desktop" | "drawer";
 };
-
-/** Active crews listed before "Show all", so the menu fits a laptop screen. */
-const LIVE_CREWS_SHOWN = 3;
 
 export default function DashboardSidebar({
   orgName,
@@ -70,57 +60,11 @@ export default function DashboardSidebar({
   onSelectCalendar,
   onAddCalendar,
   onLogout,
-  crews = [],
-  selectedCrewId = null,
-  onSelectCrew,
-  onStartCrew,
   orgless = false,
   variant = "desktop",
 }: DashboardSidebarProps) {
   // The app owns sign-in; logging the web view out would strand the page.
   const inApp = useInApp();
-  // Crews that are switched off or paused sit at the bottom, folded away
-  // (open when one of them is the one being looked at).
-  const isOff = (c: DashboardCrew) => c.status === "off" || c.status === "paused";
-  // Invites first (they need an answer), then the most recently active.
-  const liveCrews = crews.filter((c) => !isOff(c)).sort((a, b) =>
-    Number(b.status === "invited") - Number(a.status === "invited")
-    || (Date.parse(b.activeAt || "") || 0) - (Date.parse(a.activeAt || "") || 0));
-  const offCrews = crews.filter(isOff);
-  const [showOff, setShowOff] = useState(false);
-  const offOpen = showOff || offCrews.some((c) => c.crewId === selectedCrewId);
-  // Keep the menu short enough to fit: the first few crews, then "Show all"
-  // (all of them when the selected crew is further down).
-  const [showAllLive, setShowAllLive] = useState(false);
-  const selectedFarDown = liveCrews.findIndex((c) => c.crewId === selectedCrewId) >= LIVE_CREWS_SHOWN;
-  const liveOpen = showAllLive || selectedFarDown;
-  const shownLive = liveOpen ? liveCrews : liveCrews.slice(0, LIVE_CREWS_SHOWN);
-  const crewRow = (crew: DashboardCrew) => {
-    const selected = selectedCrewId === crew.crewId;
-    const icon = crew.image || crew.iconUrl;
-    return (
-      <button
-        key={crew.crewId}
-        onClick={() => onSelectCrew?.(crew.crewId)}
-        title={crew.statusLine || undefined}
-        className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
-          selected ? "bg-white border border-zinc-200" : "border border-transparent hover:bg-zinc-100"
-        } ${isOff(crew) ? "opacity-60" : ""}`}
-      >
-        {icon ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={icon} alt="" className={`w-[18px] h-[18px] object-cover shrink-0 ${crew.image ? "rounded-full" : "rounded-[5px]"}`} />
-        ) : (
-          <FriendModeIcon size={18} className="shrink-0" />
-        )}
-        <span className={`text-xs truncate ${selected ? "font-medium text-zinc-900" : "font-normal text-zinc-700"}`}>
-          {crew.name}
-        </span>
-        {crew.status === "invited" && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-label="Invited" />}
-      </button>
-    );
-  };
-
   return (
     <aside
       className={
@@ -250,51 +194,6 @@ export default function DashboardSidebar({
           </button>
         )}
       </div>
-
-      {/* Crews: the Friend Mode crews this person is in */}
-      {(crews.length > 0 || onStartCrew) && (
-        <>
-          <p className="text-[9px] font-semibold tracking-[0.14em] text-zinc-400 uppercase mt-[22px] mb-2 px-2.5">
-            Crews
-          </p>
-          <div className="flex flex-col gap-0.5">
-            {shownLive.map(crewRow)}
-            {liveCrews.length > LIVE_CREWS_SHOWN && !(selectedFarDown && !showAllLive) && (
-              <button
-                type="button"
-                onClick={() => setShowAllLive((v) => !v)}
-                aria-expanded={liveOpen}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-[11px] text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 transition-colors"
-              >
-                <ChevronRight className={`w-3 h-3 transition-transform ${liveOpen ? "-rotate-90" : "rotate-90"}`} aria-hidden />
-                {liveOpen ? "Show fewer" : `Show all ${liveCrews.length}`}
-              </button>
-            )}
-            {onStartCrew && (
-              <button
-                onClick={onStartCrew}
-                className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" /> Start a crew
-              </button>
-            )}
-            {offCrews.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setShowOff((v) => !v)}
-                  aria-expanded={offOpen}
-                  className="mt-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-[11px] text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 transition-colors"
-                >
-                  <ChevronRight className={`w-3 h-3 transition-transform ${offOpen ? "rotate-90" : ""}`} aria-hidden />
-                  Off · {offCrews.length}
-                </button>
-                {offOpen && offCrews.map(crewRow)}
-              </>
-            )}
-          </div>
-        </>
-      )}
 
       </div>
 

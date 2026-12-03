@@ -64,8 +64,6 @@ export default function DashboardMobileMenu({
               onSelectCalendar={closing(props.onSelectCalendar)!}
               onAddCalendar={closing(props.onAddCalendar)!}
               onLogout={closing(props.onLogout)!}
-              onSelectCrew={closing(props.onSelectCrew)}
-              onStartCrew={closing(props.onStartCrew)}
             />
           </div>
         </div>

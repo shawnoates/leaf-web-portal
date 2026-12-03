@@ -23,8 +23,6 @@ import PhoneVerificationModal from "@/components/PhoneVerificationModal";
 import DashboardSidebar, { type DashboardSidebarProps } from "@/components/dashboard/DashboardSidebar";
 import CrewClient from "@/app/crew/[token]/CrewClient";
 import { CrewEmbed, useInApp } from "@/components/crew/CrewShell";
-import StartCrewModal from "@/components/crew/StartCrewModal";
-import { useMyCrews } from "@/lib/my-crews";
 import DashboardMobileMenu from "@/components/dashboard/DashboardMobileMenu";
 import { CalendarActionsMenu, CalendarsMobileTitle, type CalendarAction } from "@/components/dashboard/CalendarsMobileBar";
 import HomeTab from "@/components/dashboard/HomeTab";
@@ -178,10 +176,8 @@ export default function OrgDashboardPage() {
   const dashboardCacheKey = `org_dashboard_cache_${calendarId}`;
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
-  // Friend Mode: the person's crews, listed under Calendars; one opens in the main pane.
-  const { crews, reload: reloadCrews } = useMyCrews();
-  const [selectedCrewId, setSelectedCrewId] = useState<string | null>(searchParams.get("crew"));
-  const [showStartCrew, setShowStartCrew] = useState(false);
+  // Friend Mode: a crew opened by link (?tab=crew&crew=…) shows in the main pane.
+  const [selectedCrewId] = useState<string | null>(searchParams.get("crew"));
   const [growSection, setGrowSection] = useState<GrowSection>(
     rawInitialTab === "marketplace" ? "marketplace" : rawInitialTab === "invite" ? "invite" : "performance",
   );
@@ -1830,17 +1826,6 @@ export default function OrgDashboardPage() {
     },
     onAddCalendar: addCalendarOrUpgrade,
     onLogout: handleLogout,
-    crews: crews,
-    selectedCrewId: activeTab === "crew" ? selectedCrewId : null,
-    onSelectCrew: (id) => {
-      setSelectedCrewId(id);
-      setActiveTab("crew");
-      const next = new URLSearchParams(searchParams.toString());
-      next.set("tab", "crew");
-      next.set("crew", id);
-      router.replace(`/dashboard/${calendarId}?${next.toString()}`, { scroll: false });
-    },
-    onStartCrew: () => setShowStartCrew(true),
   };
 
   const inviteDefaultCalendarId =
@@ -1850,19 +1835,6 @@ export default function OrgDashboardPage() {
     <div className="min-h-screen bg-white lg:flex">
       {/* Desktop sidebar */}
       <DashboardSidebar {...sidebarProps} />
-      {showStartCrew && (
-        <StartCrewModal
-          onClose={() => { setShowStartCrew(false); void reloadCrews(); }}
-          onOpenCrew={(id) => {
-            setShowStartCrew(false);
-            void reloadCrews();
-            setSelectedCrewId(id);
-            setActiveTab("crew");
-            router.replace(`/dashboard/${calendarId}?tab=crew&crew=${id}`, { scroll: false });
-          }}
-        />
-      )}
-
       {/* Content column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Concierge state banner (renders only when relevant) */}
