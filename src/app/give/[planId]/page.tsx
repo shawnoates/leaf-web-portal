@@ -13,7 +13,9 @@ import GiveHostClient from "./GiveHostClient";
 
 type PageProps = {
   params: Promise<{ planId: string }>;
-  searchParams: Promise<{ t?: string }>;
+  // `u`/`vt`: the signed viewer pair the app adds (getPlanDonationHostLink),
+  // traded for a web session — so setup works in the app's web view.
+  searchParams: Promise<{ t?: string; u?: string; vt?: string }>;
 };
 
 const metadata: Metadata = {
@@ -29,6 +31,6 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function GiveHostPage({ params, searchParams }: PageProps) {
   const { planId } = await params;
-  const { t } = await searchParams;
-  return <GiveHostClient planId={planId} token={t || null} />;
+  const { t, u, vt } = await searchParams;
+  return <GiveHostClient planId={planId} token={t || null} viewer={u && vt ? { userId: u, token: vt } : null} />;
 }

@@ -51,7 +51,12 @@ const btnGhost = "rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-sem
 const field = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[16px] sm:text-sm focus:border-zinc-900 focus:outline-none";
 const label = "text-[11px] font-bold uppercase tracking-[0.05em] text-zinc-400";
 
-export default function GiveHostClient({ planId, token }: { planId: string; token: string | null }) {
+export default function GiveHostClient({ planId, token, viewer }: {
+  planId: string;
+  token: string | null;
+  /** Signed viewer pair from the app's link: sign in as them first. */
+  viewer: { userId: string; token: string } | null;
+}) {
   const [data, setData] = useState<Payload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -74,7 +79,26 @@ export default function GiveHostClient({ planId, token }: { planId: string; toke
     }
   }, [params, planId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    (async () => {
+      // Same trade /pay makes for the app's web view. A failure just leaves
+      // the page on the plan token: the list yes, setup no.
+      if (viewer && Parse.User.current()?.id !== viewer.userId) {
+        try {
+          const r = (await Parse.Cloud.run("getDashboardSession", viewer)) as { sessionToken?: string } | null;
+          if (r?.sessionToken?.startsWith("r:")) await Parse.User.become(r.sessionToken);
+        } catch { /* fall through to the token */ }
+      }
+      if (viewer) {
+        // Don't leave a sign-in link sitting in the address bar or history.
+        const url = new URL(window.location.href);
+        url.searchParams.delete("u");
+        url.searchParams.delete("vt");
+        window.history.replaceState(null, "", url.toString());
+      }
+      await load();
+    })();
+  }, [load, viewer]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3500);
