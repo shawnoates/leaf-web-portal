@@ -407,6 +407,14 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
   const [spotIsMine, setSpotIsMine] = useState(true);
   const [payHandles, setPayHandles] = useState<PayHandles | null | undefined>(undefined);
   const [editingHandles, setEditingHandles] = useState(false);
+  // ---- Donation item (cloud/plan-donation.js): anyone who sees the plan can
+  // chip in, RSVP or not, paid straight to the host. Same limits as Collect
+  // money, and it sits beside it — a plan can have both. Saved right after
+  // the plan exists (setPlanDonation); changed later from /give/<planId>.
+  const [donate, setDonate] = useState(false);
+  const [donateTitle, setDonateTitle] = useState("");
+  const [donateNote, setDonateNote] = useState("");
+  const [donateAmounts, setDonateAmounts] = useState<string[]>(["5", "10", "25", ""]);
   // ---- Seats for a Ticketmaster (or other ticketed) event ----
   // In place of the generic Collect money: Sit together (set the section,
   // price per seat and seats now, or later from the plan) or Each buys their
@@ -420,13 +428,15 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
   const seatN = parseInt(seatCount || "0", 10);
   const seatGuestN = seatN - (seatMine ? 1 : 0);
   const collecting = canCollect && collect && !externalEvent;
+  const donating = canCollect && donate;
+  const donateFilled = donateAmounts.map((a) => a.trim().replace(/^\$/, "")).filter(Boolean);
   useEffect(() => {
     const ticketed = canCollect && !!externalEvent && !externalEvent.isFree && seatMode === "together";
-    if (!(collecting || ticketed) || payHandles !== undefined) return;
+    if (!(collecting || ticketed || donating) || payHandles !== undefined) return;
     Parse.Cloud.run("getMyPayHandles", {})
       .then((r: { handles: PayHandles | null }) => setPayHandles(r.handles))
       .catch(() => setPayHandles(null));
-  }, [collecting, payHandles, canCollect, externalEvent, seatMode]);
+  }, [collecting, donating, payHandles, canCollect, externalEvent, seatMode]);
   const ticketSeats = canCollect && !!externalEvent && !externalEvent.isFree;
   // Filled in now (rather than left for later from the plan).
   const seatsNow = ticketSeats && seatMode === "together" && Boolean(seatPrice || seatCount);
@@ -1314,6 +1324,14 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
         : null;
       if (problem) { alert(problem); return; }
     }
+    if (donating) {
+      const problem = !donateTitle.trim() ? "Say what the donations are for."
+        : donateFilled.some((a) => !/^\d+(\.\d{1,2})?$/.test(a)) ? "Suggested donation amounts are dollar amounts, like 5 or 12.50."
+        : donateFilled.some((a) => parseFloat(a) < 1 || parseFloat(a) > 1000) ? "Suggested donation amounts run from $1 to $1,000."
+        : !payHandles ? "Add how donations should reach you."
+        : null;
+      if (problem) { alert(problem); return; }
+    }
     // Cover image is optional in the drawer — the plan renders a placeholder
     // gradient seeded from the title when none is provided.
     setCreating(true);
@@ -1545,6 +1563,22 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
             const msg = err instanceof Error ? err.message : "Collecting money didn't turn on.";
             alert(`Plan created, but collecting money didn't turn on: ${msg} Turn it on from the plan's Payments page.`);
           }
+        }
+        // The donation item, the same way: the plan stands either way.
+        if (donating && created?.type !== "idea" && created?.eventGroupId) {
+          try {
+            await Parse.Cloud.run("setPlanDonation", {
+              eventGroupId: created.eventGroupId,
+              title: donateTitle.trim(),
+              note: donateNote.trim(),
+              presetCents: donateFilled.map((a) => Math.round(parseFloat(a) * 100)),
+            });
+          } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "The donation item didn't save.";
+            alert(`Plan created, but the donation item didn't save: ${msg} Add it from the plan: open it and choose "Add a donation item".`);
+          }
+        } else if (donating && created?.type === "pending") {
+          alert("Your plan went to the organizer for approval. Once it's live, open it and choose \"Add a donation item\".");
         }
         // A ticketed event: seat the group the way the host chose.
         if (ticketSeats && created?.type !== "idea" && created?.eventGroupId) {
@@ -2804,6 +2838,91 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
                       <button type="button" onClick={() => setEditingHandles(true)} className="underline text-zinc-400 hover:text-zinc-900">Edit</button>
                     </div>
                   )}
+                </>
+              )}
+            </div>
+          )}
+
+          {canCollect && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between py-1">
+                <div>
+                  <p className="text-xs font-medium text-zinc-700">Donation item</p>
+                  <p className="text-xs text-zinc-400">Raising money for this? Anyone who sees the plan can chip in, coming or not, sent straight to you</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={donate}
+                  aria-label="Donation item"
+                  onClick={() => setDonate(!donate)}
+                  className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ml-3 ${donate ? "bg-zinc-900" : "bg-zinc-200"}`}
+                >
+                  <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${donate ? "left-5" : "left-0.5"}`} />
+                </button>
+              </div>
+              {donate && (
+                <>
+                  <div>
+                    <label htmlFor="donate-title" className="text-xs font-medium text-zinc-700 block mb-1">What it&apos;s for</label>
+                    <input
+                      id="donate-title"
+                      value={donateTitle}
+                      onChange={(e) => setDonateTitle(e.target.value)}
+                      maxLength={60}
+                      placeholder="Sponsor a hygiene pack"
+                      className="w-full border border-zinc-200 rounded-lg px-3 py-2 text-sm font-light focus:outline-none focus:border-zinc-400"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="donate-note" className="text-xs font-medium text-zinc-700 block mb-1">A line about it (optional)</label>
+                    <textarea
+                      id="donate-note"
+                      value={donateNote}
+                      onChange={(e) => setDonateNote(e.target.value)}
+                      rows={2}
+                      maxLength={280}
+                      placeholder="$5 fills one pack: soap, a toothbrush, socks."
+                      className="w-full border border-zinc-200 rounded-lg p-3 text-sm font-light focus:outline-none focus:border-zinc-400 resize-none"
+                    />
+                  </div>
+                  <fieldset>
+                    <legend className="text-xs font-medium text-zinc-700 mb-1">Suggested amounts (up to 4)</legend>
+                    <div className="grid grid-cols-4 gap-2">
+                      {donateAmounts.map((a, i) => (
+                        <label key={i} className="flex items-center gap-1 border border-zinc-200 rounded-lg px-2.5 py-2 focus-within:border-zinc-400">
+                          <span className="text-sm text-zinc-400">$</span>
+                          <input
+                            inputMode="decimal"
+                            value={a}
+                            aria-label={`Suggested amount ${i + 1}`}
+                            onChange={(e) => setDonateAmounts((p) => p.map((x, j) => (j === i ? e.target.value : x)))}
+                            className="w-full min-w-0 bg-transparent text-sm font-light focus:outline-none"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-1">People can always type their own amount.</p>
+                  </fieldset>
+                  {/* One set of pay details per host: when Collect money (or
+                      seats) is already showing them above, don't repeat. */}
+                  {collecting || seatsNow ? null : payHandles === undefined ? null : !payHandles || editingHandles ? (
+                    <div className="border border-zinc-200 rounded-xl p-3">
+                      <PayHandlesForm
+                        initial={payHandles}
+                        onCancel={payHandles ? () => setEditingHandles(false) : undefined}
+                        onSaved={(h) => { setPayHandles(h); setEditingHandles(false); }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 text-xs text-zinc-600 bg-zinc-50 rounded-lg px-3 py-2">
+                      <span>Paid to {describeHandles(payHandles)}</span>
+                      <button type="button" onClick={() => setEditingHandles(true)} className="underline text-zinc-400 hover:text-zinc-900">Edit</button>
+                    </div>
+                  )}
+                  <p className="text-xs text-zinc-500 bg-zinc-50 rounded-lg px-3 py-2">
+                    These are gifts sent to you directly. Leaf doesn&apos;t issue tax receipts, so only call them tax-deductible if your organization sends its own.
+                  </p>
                 </>
               )}
             </div>
