@@ -4,7 +4,8 @@
  * /birthday's picks on a map: a pin per spot (a picked one shows its pick
  * number, the same as its card), the party's area as a dot, Leaf's "worth the trip" picks in pink,
  * the picked ones in green. Tapping a pin brings its card into view; the
- * card in view (or hovered) lifts its pin.
+ * card in view (or hovered) lifts its pin. Pan the map and "Search this area"
+ * looks again around its middle.
  *
  * Rides the Maps JS API the site already loads (ensureGooglePlaces). Renders
  * nothing if it isn't available, so the page works the same without it.
@@ -42,7 +43,7 @@ function pinIcon(label: string, { fill, ink, ring, big }: { fill: string; ink: s
 }
 
 export default function PartyPicksMap({
-  places, picked, center, active, onPin,
+  places, picked, center, active, onPin, onSearchArea,
 }: {
   places: PartyPlace[];
   /** Picked placeIds, in pick order. */
@@ -51,12 +52,17 @@ export default function PartyPicksMap({
   /** The card in view or hovered. */
   active: string | null;
   onPin: (placeId: string) => void;
+  /** Look for spots around the panned map's middle. */
+  onSearchArea?: (at: { lat: number; lng: number }) => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const markers = useRef(new Map<string, google.maps.Marker>());
   const onPinRef = useRef(onPin);
   useEffect(() => { onPinRef.current = onPin; }, [onPin]);
   const [status, setStatus] = useState<"loading" | "up" | "off">("loading");
+  const mapRef = useRef<google.maps.Map | null>(null);
+  // Moved away from the picks by hand: offer to search there.
+  const [panned, setPanned] = useState(false);
   // The key refused on this site (Google calls gm_authFailure): hide the map, not show Google's error box.
   useEffect(() => {
     const w = window as unknown as { gm_authFailure?: () => void };
@@ -105,6 +111,10 @@ export default function PartyPicksMap({
         const z = map.getZoom();
         if (typeof z === "number" && z > 15) map.setZoom(15);
       });
+      // Only the user's own moves, not fitBounds.
+      map.addListener("dragend", () => setPanned(true));
+      mapRef.current = map;
+      setPanned(false);
       setStatus("up");
     })();
     return () => {
@@ -138,6 +148,15 @@ export default function PartyPicksMap({
   return (
     <div className="relative overflow-hidden rounded-[22px] ring-1 ring-fm-line-dim">
       <div ref={boxRef} className="h-[200px] w-full bg-[#16231e] lg:h-[260px]" aria-label="Map of Leaf's picks" role="region" />
+      {status === "up" && panned && onSearchArea && (
+        <button
+          type="button"
+          onClick={() => { const c = mapRef.current?.getCenter(); if (c) { setPanned(false); onSearchArea({ lat: c.lat(), lng: c.lng() }); } }}
+          className="absolute left-1/2 top-2.5 -translate-x-1/2 rounded-full bg-fm-accent px-4 py-2 text-[13px] font-extrabold text-fm-canvas shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition hover:brightness-105"
+        >
+          Search this area
+        </button>
+      )}
       {status === "up" && (
         <div className="pointer-events-none absolute bottom-2 left-2 flex gap-1.5 text-[11px] font-bold">
           <span className="rounded-full bg-fm-canvas/85 px-2 py-1 text-[#7cc8ff]">● Your area</span>

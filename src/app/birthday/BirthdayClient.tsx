@@ -36,6 +36,8 @@ const WEEKEND_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "weeken
 const CONFETTI = ["#c8f25a", "#ff7ab6", "#ff9f4a", "#7cc8ff", "#b69cff", "#f5c84b"];
 const GOLD = "#f5c84b";
 const MAX_PLACES = 4;
+/** The label for a center the user panned the map to (no place name for it). */
+const MAP_AREA = "Map area";
 const MAX_DATES = 3;
 const SIZES = [{ label: "4–6", value: 6 }, { label: "7–12", value: 12 }, { label: "13–20", value: 18 }, { label: "20+", value: 25 }];
 const TIMES = ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00"];
@@ -89,6 +91,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [center, setCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
   const [foundCenter, setFoundCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
   const [locating, setLocating] = useState(false);
+  // On the picks step: searching somewhere else.
+  const [moving, setMoving] = useState(false);
+  const [moveText, setMoveText] = useState("");
   // The vibe
   const [kinds, setKinds] = useState<string[]>([]);
   const [popped, setPopped] = useState<string | null>(null);
@@ -149,6 +154,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const bdayAt = bday ? nextBirthdayDate(bday) : null;
   const daysAway = bdayAt ? daysUntil(bdayAt) : null;
   const first = name.trim().split(/\s+/)[0] || "";
+  // Where the picks are, in words: "Park Slope", "" for the user's location or a panned map.
+  const areaName = center?.label && center.label !== "Near you" && center.label !== MAP_AREA ? center.label
+    : !center && areaText.trim() && areaText.trim() !== "Near you" ? areaText.trim() : "";
+  const nearArea = areaName ? ` near ${areaName}` : center?.label === MAP_AREA ? " here" : " near you";
   const FLOW = weekendMode ? WEEKEND_FLOW : NIGHT_FLOW;
   const flowIndex = FLOW.indexOf(step);
   const weekend = weekends?.find((w) => w.start === weekendStart) || null;
@@ -180,7 +189,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         setPlaces(r.places);
         // Where the typed area is (for the party), without changing the search.
         if (r.center && !center) setFoundCenter(r.center);
-        setPicked((p) => p.filter((x) => r.places.some((y) => y.placeId === x.placeId)));
       })
       .catch(() => { done = true; if (!gone) { setPlaces([]); setError("Couldn't find places just now. Try again."); } });
     // Left before it came back: search again next time.
@@ -205,6 +213,15 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       .catch(() => setIdeas([]));
   }, [bday, ideasFor]);
 
+  // Picks somewhere else: a typed area, or the middle of the panned map. Picks so far stay.
+  const searchArea = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    setAreaText(t); setCenter(null); setFoundCenter(null); setMoving(false); setMoveText(""); setError("");
+  };
+  const searchMapArea = (at: { lat: number; lng: number }) => {
+    setCenter({ ...at, label: MAP_AREA }); setAreaText(""); setFoundCenter(null); setMoving(false); setError("");
+  };
   const locate = () => {
     if (!navigator.geolocation) { setError("Type a neighborhood instead."); return; }
     setLocating(true);
@@ -337,6 +354,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     toggleDate({ date: otherDay, time: "19:30" });
     setOtherDay("");
   };
+
+  // The picks step's cards: spots picked in an earlier search first (they stay picked), then what Leaf found here.
+  const shown = places === null ? [] : [...picked.filter((p) => !places.some((x) => x.placeId === p.placeId)), ...places];
 
   // ── The weekend's plans ──
   const sortedPlans = [...plans].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
@@ -539,20 +559,43 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           {step === "picks" && (
             <>
               <h1 className={question}>
-                {places === null ? `Leaf is finding spots${center?.label && center.label !== "Near you" ? ` near ${center.label}` : areaText.trim() && areaText !== "Near you" ? ` near ${areaText.trim()}` : ""}…`
-                  : places.length ? `Leaf found ${places.filter((p) => p.nearby !== false).length || places.length} spots${places.some((p) => p.nearby !== false) ? (areaText.trim() && areaText !== "Near you" ? ` near ${areaText.trim()}` : " near you") : " around town"}` : "Nothing came up"}
+                {places === null ? `Leaf is finding spots${nearArea}…`
+                  : places.length ? `Leaf found ${places.filter((p) => p.nearby !== false).length || places.length} spots${places.some((p) => p.nearby !== false) ? nearArea : " around town"}` : "Nothing came up"}
               </h1>
               <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">
                 {places?.length === 0 ? "Try another vibe or a different neighborhood."
                   : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
-              {places && places.length > 0 && (
-                <PartyPicksMap places={places} picked={picked.map((p) => p.placeId)} center={center || foundCenter} active={activePlace} onPin={showCard} />
+              {moving ? (
+                <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); searchArea(moveText); }}>
+                  <span className="flex items-center gap-2">
+                    <span className="relative block flex-1">
+                      <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
+                      <input autoFocus className={`${field} pl-11`} value={moveText} onChange={(e) => setMoveText(e.target.value)} placeholder="Another neighborhood or city" aria-label="Search another area" autoComplete="address-level2" enterKeyHint="search" />
+                    </span>
+                    <button type="submit" disabled={!moveText.trim()} className="h-12 shrink-0 rounded-full bg-fm-accent px-5 text-[14px] font-extrabold text-fm-canvas disabled:opacity-50">Search</button>
+                  </span>
+                  <span className="flex items-center gap-4 text-sm font-semibold text-fm-ink-2">
+                    <button type="button" onClick={() => { setMoving(false); locate(); }} className="inline-flex items-center gap-2 underline-offset-4 hover:text-fm-ink hover:underline">
+                      <LocateFixed size={15} aria-hidden /> Use my location
+                    </button>
+                    <button type="button" onClick={() => setMoving(false)} className="underline-offset-4 hover:text-fm-ink hover:underline">Cancel</button>
+                  </span>
+                </form>
+              ) : (
+                <button type="button" onClick={() => { setMoveText(""); setMoving(true); }} className="inline-flex items-center gap-2 self-start rounded-full border border-fm-line-dim px-3.5 py-1.5 text-[13px] font-bold text-fm-ink-2 transition hover:border-fm-line hover:text-fm-ink">
+                  <MapPin size={14} className="text-fm-accent" aria-hidden />
+                  {areaName || (center?.label === MAP_AREA ? "This part of the map" : locating ? "Finding you…" : "Near you")}
+                  <span className="text-fm-muted">·</span> Search somewhere else
+                </button>
+              )}
+              {places && shown.length > 0 && (
+                <PartyPicksMap places={shown} picked={picked.map((p) => p.placeId)} center={center || foundCenter} active={activePlace} onPin={showCard} onSearchArea={searchMapArea} />
               )}
               <div ref={cardsRef} onScroll={onCardsScroll} className="-mx-5 flex scroll-px-5 snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 pt-1 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
                 {places === null
                   ? Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-[260px] w-[min(240px,72vw)] shrink-0 rounded-[22px] lg:w-auto ${s.shimmer}`} aria-hidden />)
-                  : places.map((p, i) => {
+                  : shown.map((p, i) => {
                     const n = picked.findIndex((x) => x.placeId === p.placeId);
                     return (
                       <button
