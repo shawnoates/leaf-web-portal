@@ -108,6 +108,10 @@ export interface NewPlanDraftSnapshot {
   total?: string;
   minPeople?: string;
   maxPeople?: string;
+  donate?: boolean;
+  donateTitle?: string;
+  donateNote?: string;
+  donateAmounts?: string[];
 }
 
 export default function NewPlanModal({
@@ -179,12 +183,20 @@ export default function NewPlanModal({
   // undefined = not fetched yet; null = none saved.
   const [handles, setHandles] = useState<PayHandles | null | undefined>(undefined);
   const [editingHandles, setEditingHandles] = useState(false);
+  // ---- Donation item (cloud/plan-donation.js): anyone who sees the plan can
+  // chip in, RSVP or not, paid straight to the host. Sits beside Collect
+  // money; saved right after the plan exists, changed later at /give/<id>.
+  const [donate, setDonate] = useState(restore?.donate ?? false);
+  const [donateTitle, setDonateTitle] = useState(restore?.donateTitle ?? "");
+  const [donateNote, setDonateNote] = useState(restore?.donateNote ?? "");
+  const [donateAmounts, setDonateAmounts] = useState<string[]>(restore?.donateAmounts ?? ["5", "10", "25", ""]);
+  const donateFilled = donateAmounts.map((a) => a.trim()).filter(Boolean);
   useEffect(() => {
-    if (!collect || handles !== undefined) return;
+    if (!(collect || donate) || handles !== undefined) return;
     Parse.Cloud.run("getMyPayHandles", {})
       .then((r: { handles: PayHandles | null }) => setHandles(r.handles))
       .catch(() => setHandles(null));
-  }, [collect, handles]);
+  }, [collect, donate, handles]);
   const priceCents = Math.round(parseFloat(price || "0") * 100);
   const spotCount = parseInt(spots || "0", 10);
   const guestSpots = spotCount - (spotIsMine ? 1 : 0);
@@ -396,6 +408,12 @@ export default function NewPlanModal({
       else if (guestSpots < 1) next.collect = "With one spot for you, there are none left for guests.";
       else if (!handles) next.collect = "Add how guests should pay you.";
     }
+    if (donate) {
+      if (!donateTitle.trim()) next.donate = "Say what the donations are for.";
+      else if (donateFilled.some((a) => !/^\d+(\.\d{1,2})?$/.test(a))) next.donate = "Suggested amounts are dollar amounts, like 5 or 12.50.";
+      else if (donateFilled.some((a) => parseFloat(a) < 1 || parseFloat(a) > 1000)) next.donate = "Suggested amounts run from $1 to $1,000.";
+      else if (!handles) next.donate = "Add how donations should reach you.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -448,6 +466,23 @@ export default function NewPlanModal({
         }
       }
 
+      // The donation item, the same way.
+      let donateError: string | null = null;
+      if (donate && eventGroupId) {
+        try {
+          await Parse.Cloud.run("setPlanDonation", {
+            eventGroupId,
+            title: donateTitle.trim(),
+            note: donateNote.trim(),
+            presetCents: donateFilled.map((a) => Math.round(parseFloat(a) * 100)),
+          });
+        } catch (e: unknown) {
+          donateError = e instanceof Error ? e.message : "The donation item didn't save.";
+        }
+      } else if (donate && pending) {
+        donateError = "it can be added once the organizer approves the plan.";
+      }
+
       // Sync is a bonus, never a gate — a Google failure can't fail the plan.
       if (eventGroupId && googleConnected) {
         Parse.Cloud.run("syncPlanToCalendar", {
@@ -468,9 +503,11 @@ export default function NewPlanModal({
         title: title.trim(),
         pending,
       });
-      if (collectError) {
-        setErrors({ form: `Plan created, but collecting money didn't turn on: ${collectError} You can turn it on from the plan's Payments page.` });
-      }
+      const after = [
+        collectError && `collecting money didn't turn on: ${collectError} You can turn it on from the plan's Payments page.`,
+        donateError && `the donation item didn't save: ${donateError} Open the plan and choose "Add a donation item".`,
+      ].filter(Boolean);
+      if (after.length) setErrors({ form: `Plan created, but ${after.join(" Also, ")}` });
     } catch (e: unknown) {
       setErrors({ form: e instanceof Error ? e.message : "Couldn't create the plan." });
     } finally {
@@ -486,6 +523,7 @@ export default function NewPlanModal({
         venueQuery, venue, capacity, hostNote, postTo,
         hideVenue, requireApproval, collect, price, spots, spotIsMine,
         collectMode, total, minPeople, maxPeople,
+        donate, donateTitle, donateNote, donateAmounts,
       };
       try { sessionStorage.setItem(ME_PLAN_DRAFT_KEY, JSON.stringify(snapshot)); } catch { /* ignore */ }
       const returnUrl = new URL(window.location.href);
@@ -757,6 +795,80 @@ export default function NewPlanModal({
     </div>
   );
 
+  const donateBlock = (
+    <div className="np-collect">
+      <Toggle
+        label="Donation item"
+        helper="Raising money for this? Anyone who sees the plan can chip in, coming or not, sent straight to you"
+        on={donate}
+        onChange={setDonate}
+        big={narrow}
+      />
+      {donate && (
+        <div className="np-collect-body">
+          <div>
+            <div className="np-label sm">WHAT IT&apos;S FOR</div>
+            <input
+              className="np-under"
+              aria-label="What the donations are for"
+              value={donateTitle}
+              maxLength={60}
+              placeholder="Sponsor a hygiene pack"
+              onChange={(e) => setDonateTitle(e.target.value)}
+            />
+          </div>
+          <div>
+            <div className="np-label sm">A LINE ABOUT IT (OPTIONAL)</div>
+            <input
+              className="np-under"
+              aria-label="A line about the donation item"
+              value={donateNote}
+              maxLength={280}
+              placeholder="$5 fills one pack: soap, a toothbrush, socks."
+              onChange={(e) => setDonateNote(e.target.value)}
+            />
+          </div>
+          <div>
+            <div className="np-label sm">SUGGESTED AMOUNTS (UP TO 4)</div>
+            <div className="np-row">
+              {donateAmounts.map((a, i) => (
+                <div className="np-col" key={i}>
+                  <input
+                    className="np-under"
+                    inputMode="decimal"
+                    aria-label={`Suggested amount ${i + 1}`}
+                    value={a}
+                    placeholder="$"
+                    onChange={(e) => setDonateAmounts((p) => p.map((x, j) => (j === i ? e.target.value.replace(/[^\d.]/g, "").slice(0, 7) : x)))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* One set of pay details: Collect money already shows them. */}
+          {collect ? null : handles === undefined ? null : !handles || editingHandles ? (
+            <div className="np-handles">
+              <PayHandlesForm
+                initial={handles}
+                onCancel={handles ? () => setEditingHandles(false) : undefined}
+                onSaved={(h) => { setHandles(h); setEditingHandles(false); }}
+              />
+            </div>
+          ) : (
+            <div className="np-paidto">
+              <span>Paid to {describeHandles(handles)}</span>
+              <button type="button" onClick={() => setEditingHandles(true)}>Edit</button>
+            </div>
+          )}
+          <div className="np-collect-calc" style={{ color: "var(--muted)", background: "#faf9f7" }}>
+            People can always type their own amount. These are gifts sent to you directly; Leaf doesn&apos;t issue tax receipts.
+          </div>
+        </div>
+      )}
+      {errors.donate && <div className="np-err">{errors.donate}</div>}
+    </div>
+  );
+
   const toggleRows = (
     <div className="np-toggles">
       <Toggle
@@ -943,7 +1055,7 @@ export default function NewPlanModal({
                 >
                   <span>
                     <span className="np-group-t">More options</span>
-                    <span className="np-group-s">Description · cover · capacity · collect money · host note</span>
+                    <span className="np-group-s">Description · cover · capacity · collect money · donations · host note</span>
                   </span>
                   <span className="np-chev">{moreOpen ? "⌃" : "⌄"}</span>
                 </button>
@@ -959,6 +1071,7 @@ export default function NewPlanModal({
                     <div style={{ marginTop: 18 }}>{coverDrop}</div>
                     {!collect && <div style={{ marginTop: 18 }}>{capacityRow}</div>}
                     <div style={{ marginTop: 18 }}>{collectBlock}</div>
+                    <div style={{ marginTop: 14 }}>{donateBlock}</div>
                     <div className="np-label" style={{ marginTop: 18 }}>HOST NOTE</div>
                     <textarea
                       className="np-box sm"
@@ -1011,6 +1124,7 @@ export default function NewPlanModal({
                     {coverDrop}
                     {!collect && <div style={{ marginTop: 14 }}>{capacityRow}</div>}
                     <div style={{ marginTop: 14 }}>{collectBlock}</div>
+                    <div style={{ marginTop: 14 }}>{donateBlock}</div>
                     <div className="np-label sm" style={{ marginTop: 18 }}>HOST NOTE</div>
                     <textarea
                       className="np-box sm"
