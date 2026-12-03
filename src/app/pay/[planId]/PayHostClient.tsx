@@ -273,7 +273,7 @@ export default function PayHostClient({
     body = (
       <div className="ph-empty">
         <p>{loadError}</p>
-        {!token && <p className="ph-muted">Open the link from your text, or <Link href="/me">sign in to Leaf</Link>.</p>}
+        {!token && <p className="ph-muted">Open the link from your text, or <Link href={`/sign-in?next=/pay/${planId}`}>sign in to Leaf</Link>.</p>}
       </div>
     );
   } else if (!roster) {

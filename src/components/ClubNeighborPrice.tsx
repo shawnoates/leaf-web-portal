@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, Tag, Ticket, Wallet } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import PaidRsvp from "@/components/PaidRsvp";
@@ -150,6 +151,9 @@ const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0
  * `hideLink`: the plan already shows its own event link, so the box doesn't repeat it.
  */
 export function ClubNeighborOutingBox({ planId, onClaimed, joined = false, buyHref, onJoinClub, hideLink = false, className = "" }: { planId: string; onClaimed?: () => void; /** The viewer has said they're coming: a non-member's next step is buying their ticket. */ joined?: boolean; /** Where "Buy tickets" goes, when not straight to the seller's page. */ buyHref?: string | null; /** Opens the page's Club Neighbor popup. */ onJoinClub?: () => void; hideLink?: boolean; className?: string }) {
+  // Sign in, then back here to claim the seat.
+  const pathname = usePathname();
+  const signInHref = `/sign-in?next=${encodeURIComponent(pathname || "/me")}`;
   const [info, setInfo] = useState<OutingState | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -323,7 +327,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, joined = false, buyHr
                 <span className="text-sm font-semibold" style={{ color: GREEN }}>Free with Club Neighbor</span>
                 <span className="text-sm text-zinc-600">
                   Members pay {memberFee ? `only a ${memberFee} booking fee` : "nothing"}.{joinPrice ? ` ${joinPrice.replace(/^./, (c) => c.toUpperCase())}.` : ""}
-                  {!signedIn && <> Already a member? <a href="/me" className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>.</>}
+                  {!signedIn && <> Already a member? <a href={signInHref} className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>.</>}
                 </span>
               </div>
               {onJoinClub && (
@@ -397,7 +401,7 @@ export function ClubNeighborOutingBox({ planId, onClaimed, joined = false, buyHr
           {!isMember && outing.seatsBought && outing.seatsLeft > 0 && <> Free for Club Neighbor members while {outing.seatsLeft} {outing.seatsLeft === 1 ? "seat lasts" : "seats last"}.</>}
         </p>
         {!signedIn && outing.seatsBought && outing.seatsLeft > 0 && (
-          <p className="m-0 text-sm text-zinc-600">A member? <a href="/me" className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>, then come back to claim your seat.</p>
+          <p className="m-0 text-sm text-zinc-600">A member? <a href={signInHref} className="underline underline-offset-4" style={{ color: GREEN }}>Sign in</a>, then come back to claim your seat.</p>
         )}
       </>
     );

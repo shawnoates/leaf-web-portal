@@ -111,12 +111,12 @@ export default function DropCard({
       );
     }
     if (waitlist && !waitlisted) {
-      // Saving a card needs an account: signed-out visitors sign in on /me,
+      // Saving a card needs an account: signed-out visitors sign in, then land on /me,
       // where the Drop shows again.
       return Parse.User.current() ? (
         <button onClick={() => setJoining(true)} className="drop-btn drop-btn-dark">Join the waitlist</button>
       ) : (
-        <Link href="/me" className="drop-btn drop-btn-dark">Sign in to join the waitlist</Link>
+        <Link href="/sign-in?next=/me" className="drop-btn drop-btn-dark">Sign in to join the waitlist</Link>
       );
     }
     if ((waitlist && waitlisted) || (!waitlist && notified)) {

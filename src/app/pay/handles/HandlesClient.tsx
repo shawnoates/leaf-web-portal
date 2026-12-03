@@ -54,7 +54,7 @@ export default function HandlesClient({ viewer }: { viewer: { userId: string; to
           {handles === undefined ? (
             <p className="ph2-muted">Loading…</p>
           ) : !signedIn ? (
-            <p className="ph2-muted">Open the link from your text again, or <Link href="/me">sign in to Leaf</Link>.</p>
+            <p className="ph2-muted">Open the link from your text again, or <Link href="/sign-in?next=/pay/handles">sign in to Leaf</Link>.</p>
           ) : saved ? (
             <>
               <p className="ph2-h">Saved ✓</p>

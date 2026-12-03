@@ -4,7 +4,7 @@ import MeClient from "./MeClient";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<object> }): Promise<Metadata> {
   return hideAppBannerInApp(
-    { title: "Your plans · Leaf", robots: { index: false, follow: false } },
+    { title: "Home · Leaf", robots: { index: false, follow: false } },
     searchParams,
   );
 }

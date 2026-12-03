@@ -31,7 +31,7 @@ export default function PointsPage() {
     <main style={{ background: "#fff", color: INK, minHeight: "100vh" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "40px 22px 80px" }}>
         <Link href="/me" style={{ fontSize: 12, color: BODY, textDecoration: "none" }}>
-          &larr; Back to Leaf
+          &larr; Home
         </Link>
 
         <p style={{ ...eyebrow, marginTop: 32 }}>Leaf points</p>

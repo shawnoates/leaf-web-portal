@@ -39,7 +39,21 @@ export type CrewRow = {
   image?: string | null;
   /** The crew's claymation icon (from its name), when it has no photo. */
   iconUrl?: string | null;
+  /** Everyone who's in but you (initials when there's no photo). */
+  memberFaces?: { avatar: string | null; initials: string }[];
+  memberCount?: number;
+  /** What's next, as data (statusLine says the same in words). */
+  next?: CrewNext;
+  /** A birthday party, until it becomes a crew. */
+  party?: { birthday: string | null; partySize: number | null } | null;
 };
+
+export type CrewNext =
+  | { phase: "voting"; venue: string | null; photo: string | null; answered: number; total: number; nights: number; places: number | null; voted: boolean }
+  | { phase: "set"; at: string | null; venue: string | null; photo: string | null; going: number; myRsvp: string | null; booked: boolean }
+  | { phase: "over"; at: string | null; venue: string | null; photo: string | null; going: number }
+  | { phase: "picking"; waiting: boolean }
+  | { phase: "idle" };
 
 
 /** "Sat, Oct 18" for when the plan was. */

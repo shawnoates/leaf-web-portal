@@ -144,7 +144,7 @@ export default function GiveHostClient({ planId, token, viewer }: {
     body = (
       <div className={card}>
         <p className="text-sm text-zinc-900">Only the host can open this page.</p>
-        <p className="mt-1 text-sm text-zinc-500">Open the link from your text, or <Link href="/me" className="underline">sign in to Leaf</Link>.</p>
+        <p className="mt-1 text-sm text-zinc-500">Open the link from your text, or <Link href={`/sign-in?next=/give/${planId}`} className="underline">sign in to Leaf</Link>.</p>
       </div>
     );
   } else {

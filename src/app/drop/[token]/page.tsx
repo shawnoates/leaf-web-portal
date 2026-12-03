@@ -134,7 +134,7 @@ export default function DropPassPage({ params }: { params: Promise<{ token: stri
         )}
 
         <Link href="/me" className="text-center text-xs text-zinc-500 underline">
-          Your plans
+          Home
         </Link>
       </div>
     </main>
