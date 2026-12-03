@@ -3756,8 +3756,8 @@ const CSS = `
 .leafme .crew-ico-party{border-radius:12px;background:#1b2b26}
 .leafme .crew-bday{color:#b7791f;font-weight:600}
 .leafme .crew-faces{display:flex;align-items:center}
-.leafme .crew-faces>*{width:24px;height:24px;border-radius:50%;border:2px solid var(--paper);object-fit:cover;
-  background:var(--green-tint);color:var(--green);font-size:9.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.leafme .crew-faces>*{width:28px;height:28px;flex:none;border-radius:50%;border:2px solid var(--paper);object-fit:cover;
+  background:var(--green-tint);color:var(--green);font-size:10px;font-weight:700;letter-spacing:-.02em;display:inline-flex;align-items:center;justify-content:center}
 .leafme .crew-faces>*+*{margin-left:-8px}
 .leafme .crew-faces-more{background:var(--recessed)!important;color:var(--muted)!important}
 /* ---- Needs you ---- */
@@ -4123,7 +4123,9 @@ const CSS = `
   .leafme .ny-row .row-act{flex-basis:100%;margin-left:0}
   .leafme .row.crew-row{flex-wrap:nowrap;align-items:center}
   .leafme .row.crew-row .crew-ico{width:40px;height:40px}
-  .leafme .row.crew-row .row-text{flex:1 1 auto;flex-basis:auto}
+  .leafme .row.crew-row .row-text{flex:1 1 auto;flex-basis:auto;min-width:0}
+  .leafme .row.crew-row .row-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .leafme .row.crew-row .crew-faces>*:nth-child(n+3):not(.crew-faces-more){display:none}
   .leafme .row.crew-row .row-act{order:0;flex-basis:auto;margin:0;align-self:center}
   .leafme .row.crew-row .row-btn{margin-top:0;padding:9px 14px}
 
