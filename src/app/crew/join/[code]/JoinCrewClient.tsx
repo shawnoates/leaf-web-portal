@@ -205,12 +205,14 @@ export default function JoinCrewClient({ code }: { code: string }) {
   return (
     <CrewShell>
       <div className="mb-5 flex items-center gap-3">
-        {invite.image
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={invite.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
-          : <FriendModeIcon size={48} />}
+        {party
+          ? <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-2xl">🎂</span>
+          : invite.image
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={invite.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
+            : <FriendModeIcon size={48} />}
         <div>
-          <h1 className="text-2xl font-semibold text-leaf-900">{party ? `🎂 ${invite.name}` : invite.name}</h1>
+          <h1 className="text-2xl font-semibold text-leaf-900">{invite.name}</h1>
           <p className="text-[14px] text-zinc-600">
             {party
               ? <>{invite.ownerName} invited you{party.birthday ? ` · birthday ${bdayFmt(party.birthday)}` : ""} · {invite.joined} in</>
