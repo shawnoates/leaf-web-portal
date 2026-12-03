@@ -325,12 +325,12 @@ function DonationForm({ planId, existing, busyOff, onCancel, onTakeDown, onDone 
       </div>
       <label className="flex flex-col gap-1">
         <span className={label}>What it&apos;s for</span>
-        <input className={field} value={title} maxLength={60} placeholder="Sponsor a hygiene pack" onChange={(e) => setTitle(e.target.value)} />
+        <input className={field} value={title} maxLength={60} placeholder="Supplies, a cause, a group gift" onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
         <span className={label}>A line about it (optional)</span>
         <textarea className={field} rows={3} value={note} maxLength={280}
-          placeholder="$5 fills one pack: soap, a toothbrush, socks. We're making 100 for the outreach."
+          placeholder="What the money covers, and how far a gift goes."
           onChange={(e) => setNote(e.target.value)} />
       </label>
       <fieldset className="flex flex-col gap-1">

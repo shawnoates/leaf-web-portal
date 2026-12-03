@@ -813,7 +813,7 @@ export default function NewPlanModal({
               aria-label="What the donations are for"
               value={donateTitle}
               maxLength={60}
-              placeholder="Sponsor a hygiene pack"
+              placeholder="Supplies, a cause, a group gift"
               onChange={(e) => setDonateTitle(e.target.value)}
             />
           </div>
@@ -824,7 +824,7 @@ export default function NewPlanModal({
               aria-label="A line about the donation item"
               value={donateNote}
               maxLength={280}
-              placeholder="$5 fills one pack: soap, a toothbrush, socks."
+              placeholder="What the money covers, and how far a gift goes."
               onChange={(e) => setDonateNote(e.target.value)}
             />
           </div>

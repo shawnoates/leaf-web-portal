@@ -2870,7 +2870,7 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
                       value={donateTitle}
                       onChange={(e) => setDonateTitle(e.target.value)}
                       maxLength={60}
-                      placeholder="Sponsor a hygiene pack"
+                      placeholder="Supplies, a cause, a group gift"
                       className="w-full border border-zinc-200 rounded-lg px-3 py-2 text-sm font-light focus:outline-none focus:border-zinc-400"
                     />
                   </div>
@@ -2882,7 +2882,7 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
                       onChange={(e) => setDonateNote(e.target.value)}
                       rows={2}
                       maxLength={280}
-                      placeholder="$5 fills one pack: soap, a toothbrush, socks."
+                      placeholder="What the money covers, and how far a gift goes."
                       className="w-full border border-zinc-200 rounded-lg p-3 text-sm font-light focus:outline-none focus:border-zinc-400 resize-none"
                     />
                   </div>
