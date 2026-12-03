@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Plus, Search, Settings, UserPlus, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Play, Plus, Search, Settings, UserPlus, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import Parse from "@/lib/parse-client";
 import { useCrewAuth } from "@/components/crew/useCrewAuth";
@@ -1669,6 +1669,39 @@ function MemberRow({ m, note }: { m: Member; note?: string }) {
   );
 }
 
+/**
+ * "About this event" on a set night from a shared happening: its photo, its
+ * own words and links. Open until you've said I'm in, then tucked away.
+ */
+function HappeningAbout({ h, startOpen }: { h: NonNullable<CycleView["happening"]>; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [noPhoto, setNoPhoto] = useState(false);
+  const linkCls = "inline-flex h-9 items-center gap-1.5 rounded-full border border-fm-line px-3.5 text-[13px] font-semibold text-fm-ink hover:bg-fm-card";
+  return (
+    <div className="flex flex-col gap-3 border-t border-fm-line-dim pt-3">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 items-center justify-between text-left">
+        <Mono className="text-fm-muted">About this event</Mono>
+        <ChevronUp size={16} aria-hidden className={`text-fm-muted transition ${open ? "" : "rotate-180"}`} />
+      </button>
+      {open && (
+        <>
+          {h.imageUrl && !noPhoto && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={h.imageUrl} alt="" onError={() => setNoPhoto(true)} className="max-h-56 w-full rounded-2xl object-cover" />
+          )}
+          {h.description && <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-fm-ink-2">{h.description}</p>}
+          {(h.sourceUrl || h.videoUrl) && (
+            <div className="flex flex-wrap gap-2">
+              {h.sourceUrl && <a href={h.sourceUrl} target="_blank" rel="noreferrer" className={linkCls}>Event page <ArrowUpRight size={14} aria-hidden /></a>}
+              {h.videoUrl && <a href={h.videoUrl} target="_blank" rel="noreferrer" className={linkCls}><Play size={13} aria-hidden /> Video</a>}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function CycleCard({
   cycle: c, names, members, busy, onAct, auth, quorum, joined, calendarSynced, onConnectCalendar, hostRotation = false, isOwner = false, canSkip = false, crewId = "", meName = "",
 }: {
@@ -1765,6 +1798,9 @@ function CycleCard({
     : c.trigger === "event" ? "It's on"
     : c.trigger === "free" ? (c.freeCount ? `${c.freeCount} of you are free` : "You're free") : "Up next";
   const chosen = c.chosenOption ? dayParts(c.chosenOption.date) : null;
+  // A set night from a shared happening: the event is the headline, the place under it.
+  const hap = settled ? c.happening || null : null;
+  const hapTitle = hap?.title && c.venue?.name ? hap.title : null;
 
   return (
     <Card className="flex flex-col gap-4 lg:gap-5">
@@ -1783,7 +1819,7 @@ function CycleCard({
           </div>
         )}
         <div className="flex min-w-0 flex-col gap-1">
-          {c.eventWindow?.title && (
+          {c.eventWindow?.title && !hapTitle && (
             <Mono className="text-fm-accent">{c.eventWindow.kind === "movie" ? "Movie" : "Event"} · {c.eventWindow.title}</Mono>
           )}
           {c.withCrew && <Mono className="text-fm-accent">With {c.withCrew}</Mono>}
@@ -1794,7 +1830,7 @@ function CycleCard({
           {settled && c.planId ? (
             // A set night is a plan: its title opens it (the app opens it natively).
             <a href={`/p/${c.planId}${c.myInviteId ? `?n=${c.myInviteId}` : ""}`} className="w-fit hover:underline decoration-fm-line underline-offset-4">
-              <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
+              <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{hapTitle || c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
             </a>
           ) : placeHref ? (
             // While it's voting, the place opens its page: the app's location detail, else Google Maps.
@@ -1806,7 +1842,7 @@ function CycleCard({
           )}
           <p className="m-0 text-sm text-fm-muted">
             {settled && c.chosenOption
-              ? [chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
+              ? [hapTitle ? `at ${c.venue?.name}` : null, chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
               : c.venue?.address && placeHref
                 ? <a href={placeHref} target={inApp ? undefined : "_blank"} rel="noreferrer" className="hover:underline underline-offset-4">{c.venue.address}</a>
                 : c.venue?.address || cycleStatusLine(c, names)}
@@ -2063,6 +2099,7 @@ function CycleCard({
               <MessageCircle size={17} aria-hidden /> Chat with the group
             </a>
           )}
+          {hap && <HappeningAbout key={c.cycleId} h={hap} startOpen={c.myRsvp !== "in"} />}
           {!started && (c.isHost || isOwner) && (
             confirmCancel ? (
               <div className="flex flex-col gap-2.5 rounded-[18px] border border-fm-line px-4 py-3.5">

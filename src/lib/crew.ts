@@ -61,6 +61,8 @@ export type CycleState = "picking" | "polling" | "locked" | "booked" | "done" | 
 export type CycleView = {
   /** A set night at a time its place is closed (its opening hours). */
   closedThen?: boolean;
+  /** The happening behind the night, when it came from one shared into the book. */
+  happening?: { title: string | null; description: string | null; imageUrl: string | null; videoUrl: string | null; sourceUrl: string | null } | null;
   cycleId: string;
   state: CycleState;
   trigger: "rhythm" | "member_ask" | "member_proposal" | "opportunity" | "weather" | "event" | "birthday" | "free";
