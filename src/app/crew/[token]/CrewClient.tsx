@@ -622,7 +622,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 {open.map((c) => (
                   <div key={c.cycleId} className="flex min-w-0 flex-col gap-3">
                     {c.canPickNight && <PickNightCard cycle={c} auth={auth} onDone={reload} />}
-                    <CycleCard key={`${c.cycleId}:${c.options.length}`} cycle={c} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} />
+                    <CycleCard key={`${c.cycleId}:${c.options.length}`} cycle={c} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} />
                     {costs[c.cycleId] && (
                       <CrewMoneyCard kind="cost" split={costs[c.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [c.cycleId]: next }))} />
                     )}
@@ -1709,9 +1709,19 @@ function HappeningAbout({ h, startOpen }: { h: NonNullable<CycleView["happening"
   );
 }
 
+/** What booking a table for a group takes (bookingTips in crew-texts.js on the server). */
+function bookingTips(size: number | null): string {
+  const n = Number(size) || 0;
+  if (n >= 13) return `For ${n}, call the restaurant: big groups usually need a deposit or a set menu, so book 2 weeks ahead.`;
+  if (n >= 8) return `For ${n}, many places want a call or a card to hold the table, so book a week or two ahead.`;
+  return "Saturdays fill up, so book a week ahead.";
+}
+
 function CycleCard({
-  cycle: c, names, members, busy, onAct, auth, quorum, joined, calendarSynced, onConnectCalendar, hostRotation = false, isOwner = false, canSkip = false, crewId = "", meName = "",
+  cycle: c, names, members, busy, onAct, auth, quorum, joined, calendarSynced, onConnectCalendar, hostRotation = false, isOwner = false, canSkip = false, crewId = "", meName = "", partySize,
 }: {
+  /** A birthday party's head count (undefined: not a party): booking tips and "Have Leaf book it". */
+  partySize?: number | null;
   cycle: CycleView;
   /** This member's name, left out of "… sitting this one out" (they get their own line). */
   meName?: string;
@@ -2080,9 +2090,13 @@ function CycleCard({
             })}
           </div>}
 
-          {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && (
+          {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && c.leafBooking && (
+            <p className="m-0 rounded-[18px] bg-fm-card px-4 py-3.5 text-sm leading-snug text-fm-ink-2">Leaf is booking this one{partySize ? ` for ${partySize}` : ""}. You&rsquo;ll hear as soon as the table&rsquo;s held.</p>
+          )}
+          {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && !c.leafBooking && (
             <div className="flex flex-col gap-3 rounded-[18px] bg-fm-card px-4 py-3.5">
               <p className="m-0 text-sm leading-snug text-fm-ink-2">You&rsquo;re booking this one. Tap when it&rsquo;s done and Leaf tells everyone.</p>
+              {partySize !== undefined && <p className="m-0 text-[13px] leading-snug text-fm-muted">{bookingTips(partySize)}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button kind="ghost" small disabled={busy !== null} onClick={() => onAct("booked", () => run("markCrewBooked", auth, { cycleId: c.cycleId }))}>
                   Booked
@@ -2090,6 +2104,11 @@ function CycleCard({
                 <Button kind="ghost" small disabled={busy !== null} onClick={() => onAct("nobook", () => run("markCrewNoBooking", auth, { cycleId: c.cycleId }))}>
                   No booking needed
                 </Button>
+                {partySize !== undefined && (
+                  <Button small disabled={busy !== null} onClick={() => onAct("leafbook", () => run("requestLeafBooking", auth, { cycleId: c.cycleId }))}>
+                    Have Leaf book it
+                  </Button>
+                )}
               </div>
             </div>
           )}

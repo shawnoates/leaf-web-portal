@@ -75,6 +75,8 @@ export type CycleView = {
   canPickNight?: boolean;
   /** When the vote closed and the birthday person was asked to pick. */
   hostAskedAt?: string | { iso: string } | null;
+  /** "Have Leaf book it": Leaf's team is booking a party's table. */
+  leafBooking?: { requestedAt: string | { iso: string } } | null;
   /** The happening behind the night, when it came from one shared into the book. */
   happening?: { title: string | null; description: string | null; imageUrl: string | null; videoUrl: string | null; sourceUrl: string | null } | null;
   cycleId: string;
