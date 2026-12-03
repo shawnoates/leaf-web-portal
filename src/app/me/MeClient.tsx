@@ -3785,6 +3785,11 @@ const CSS = `
 .leafme .row-more{text-decoration:underline;text-underline-offset:2px;cursor:help}
 .leafme .row-cal{font-family:var(--mono);font-size:9px;font-weight:500;letter-spacing:.1em;
   text-transform:uppercase;color:var(--muted)}
+/* One line: a long calendar name ends in "…" rather than wrapping. */
+.leafme .plan-row .row-cal{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Plans are optional: outlined buttons. Solid black is for what needs you. */
+.leafme .plan-row .row-btn.primary{background:var(--paper);color:var(--ink);border-color:var(--ink)}
+.leafme .plan-row .row-btn.primary:hover{background:var(--recessed);opacity:1}
 .leafme .hostmark{display:inline-flex;align-items:center;gap:5px;margin-left:8px;color:var(--green)}
 .leafme .cohort{color:var(--ink)}
 .leafme .hostdot{width:5px;height:5px;border-radius:999px;background:var(--green)}
