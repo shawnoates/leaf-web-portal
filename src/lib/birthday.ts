@@ -155,6 +155,8 @@ export async function createBirthdayParty(params: {
     plans: { kind: string; label: string; date: string; time: string; places: { placeId: string; name: string; address: string | null; lat: number | null; lng: number | null }[] }[];
   } | null;
   area?: { lat: number; lng: number; label: string | null } | null;
+  /** Planning it for someone else: their first name (then `name` is theirs too), phone, and whether it's a surprise. */
+  honoree?: { name: string; phone: string; surprise: boolean } | null;
 }): Promise<PartyCreated> {
   return Parse.Cloud.run("createBirthdayParty", { ...params, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 }

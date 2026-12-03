@@ -83,8 +83,11 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // About you
+  // About you (or the friend it's for)
+  const [forOther, setForOther] = useState(false);
   const [name, setName] = useState("");
+  const [theirPhone, setTheirPhone] = useState("");
+  const [surprise, setSurprise] = useState(false);
   const [month, setMonth] = useState(0);
   const [day, setDay] = useState(0);
   const [areaText, setAreaText] = useState("");
@@ -235,8 +238,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const next = () => {
     setError("");
     if (step === "about") {
-      if (!first) return setError("Whose birthday is it?");
+      if (!first) return setError(forOther ? "What's their first name?" : "What's your first name?");
       if (!bday) return setError("Pick the month and day.");
+      if (forOther && !cleanPhone(theirPhone)) return setError("Add their phone number (10 digits).");
       if (!center && !areaText.trim()) return setError("Where do you want to celebrate? A neighborhood works.");
       trackMarketingEvent("birthday_step", { step: "about" });
       return go("vibe");
@@ -292,7 +296,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         decider,
         partySize: size,
         phones,
-        marketingOptIn: textMe,
+        marketingOptIn: !forOther && textMe,
+        honoree: forOther ? { name: first, phone: cleanPhone(theirPhone) || theirPhone, surprise } : null,
         area: (() => { const c = center || foundCenter; return c ? { lat: c.lat, lng: c.lng, label: (c.label && c.label !== "Near you" ? c.label : null) || areaText.trim() || null } : null; })(),
       });
       setCreated(r);
@@ -411,7 +416,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
   const preview = (
     <LivePreview
-      first={first} bdayAt={bdayAt} daysAway={daysAway} areaLabel={center?.label && center.label !== "Near you" ? center.label : areaText.trim()}
+      first={first} forOther={forOther} bdayAt={bdayAt} daysAway={daysAway} areaLabel={center?.label && center.label !== "Near you" ? center.label : areaText.trim()}
       size={size} picked={picked} dates={weekendMode ? sortedPlans : dates} guests={guests.length} step={step}
     />
   );
@@ -450,13 +455,21 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         <div key={step} className={`flex flex-1 flex-col gap-5 pt-6 lg:gap-6 lg:pt-10 ${stepClass}`}>
           {step === "about" && (
             <>
-              <h1 className={question}>Whose birthday are we planning?</h1>
+              <h1 className={question}>{forOther ? "Whose birthday are you planning?" : "When's your birthday?"}</h1>
+              <div role="radiogroup" aria-label="Whose birthday" className="grid grid-cols-2 gap-1 rounded-full bg-[#16231e] p-1">
+                {[{ v: false, t: "It's my birthday" }, { v: true, t: "Someone else's" }].map((o) => (
+                  <button key={o.t} type="button" role="radio" aria-checked={forOther === o.v} onClick={() => { setForOther(o.v); setError(""); }}
+                    className={`h-10 rounded-full text-[14px] font-bold transition ${forOther === o.v ? "bg-fm-surface text-fm-ink" : "text-fm-muted hover:text-fm-ink-2"}`}>
+                    {o.t}
+                  </button>
+                ))}
+              </div>
               <label className="flex flex-col gap-2">
-                <span className={label}>First name</span>
-                <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" maxLength={30} />
+                <span className={label}>{forOther ? "Their first name" : "Your first name"}</span>
+                <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder={forOther ? "Their name" : "Your name"} autoComplete={forOther ? "off" : "given-name"} maxLength={30} />
               </label>
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                <legend className={`${label} mb-2`}>The big day</legend>
+                <legend className={`${label} mb-2`}>{forOther ? "Their birthday" : "Your birthday"}</legend>
                 <div className="grid grid-cols-[1.4fr_1fr] gap-2">
                   <select aria-label="Month" className={field} value={month || ""} onChange={(e) => { const m = Number(e.target.value); setMonth(m); if (day > daysInMonth(m)) setDay(0); }}>
                     <option value="" disabled>Month</option>
@@ -472,6 +485,21 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 <p className={`m-0 self-start rounded-2xl px-4 py-2.5 text-[14px] font-bold text-fm-canvas ${s.bob}`} style={{ background: "#ff7ab6" }} aria-live="polite">
                   {daysAway === 0 ? "That's today! Let's plan next year's." : `That's in ${daysAway} day${daysAway === 1 ? "" : "s"}, and it's a ${bdayAt.toLocaleDateString(undefined, { weekday: "long" })}.`}
                 </p>
+              )}
+              {forOther && (
+                <div className="flex flex-col gap-2">
+                  <label className="flex flex-col gap-2">
+                    <span className={label}>Their phone</span>
+                    <input className={field} type="tel" inputMode="tel" value={theirPhone} onChange={(e) => setTheirPhone(e.target.value)} placeholder="(555) 555-5555" autoComplete="off" />
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[14px] leading-snug text-fm-ink-2">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={surprise} onChange={(e) => setSurprise(e.target.checked)} />
+                    <span>It&apos;s a surprise. Leaf won&apos;t text {first || "them"}, and tells everyone to keep it quiet.</span>
+                  </label>
+                  <p className="m-0 text-[12px] leading-relaxed text-fm-muted">
+                    {surprise ? `You make the calls. Leaf keeps ${possessive(first || "their")} birthday so it can help plan the next one.` : `You make the calls, and Leaf texts ${first || "them"} the plans with everyone else.`}
+                  </p>
+                </div>
               )}
               <label className="flex flex-col gap-2">
                 <span className={label}>Where do you want to celebrate?</span>
@@ -694,7 +722,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                           </span>
                           <span className="flex flex-col gap-0.5">
                             <span className="text-[15px] font-bold">{shortDay(w.start).split(", ")[1]} – {shortDay(w.end).split(", ")[1]}</span>
-                            <span className="text-[13px]" style={{ color: w.birthday ? GOLD : "#8a9b93" }}>{w.birthday ? "Your birthday weekend" : w.end < bdayYmd ? "The weekend before" : "The weekend after"}</span>
+                            <span className="text-[13px]" style={{ color: w.birthday ? GOLD : "#8a9b93" }}>{w.birthday ? (forOther ? `${possessive(first || "Their")} birthday weekend` : "Your birthday weekend") : w.end < bdayYmd ? "The weekend before" : "The weekend after"}</span>
                           </span>
                         </button>
                       );
@@ -714,7 +742,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                       key={o.date}
                       type="button"
                       aria-pressed={on}
-                      aria-label={`${shortDay(o.date)}${o.birthday ? ", your birthday" : ""}`}
+                      aria-label={`${shortDay(o.date)}${o.birthday ? `, ${forOther ? `${possessive(first || "their")}` : "your"} birthday` : ""}`}
                       onClick={() => toggleDate({ date: o.date, time: o.time })}
                       className={`flex h-[78px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold uppercase transition ${on ? (o.birthday ? "text-fm-canvas" : "border-2 border-fm-accent bg-fm-surface text-fm-accent") : "border border-fm-line-dim bg-[#16231e] text-fm-muted hover:border-fm-line"}`}
                       style={o.birthday ? (on ? { background: GOLD } : { borderColor: GOLD, color: GOLD, borderWidth: 2 }) : undefined}
@@ -746,7 +774,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                     const isBday = (ideas || []).some((o) => o.date === d.date && o.birthday);
                     return (
                       <label key={d.date} className="flex items-center justify-between gap-3 rounded-2xl bg-fm-surface px-4 py-2.5 text-[14px]" style={isBday ? { color: GOLD } : undefined}>
-                        <span className="font-semibold">{shortDay(d.date)}{isBday ? " · your birthday" : ""}</span>
+                        <span className="font-semibold">{shortDay(d.date)}{isBday ? ` · ${forOther ? possessive(first || "their") : "your"} birthday` : ""}</span>
                         <select
                           value={d.time}
                           onChange={(e) => setDates((list) => list.map((x) => (x.date === d.date ? { ...x, time: e.target.value } : x)))}
@@ -886,15 +914,24 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               )}
               <span className={label}>What they&apos;ll get</span>
               <div className="max-w-[330px] self-start rounded-[20px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[14px] leading-snug text-[#e4e7e5]">
-                {weekendMode && plans.length
+                {forOther ? (() => {
+                  const planner = String(Parse.User.current()?.get("first_name") || "").split(" ")[0] || "You";
+                  const hush = surprise ? ` It's a surprise, so don't tell ${first}!` : "";
+                  return weekendMode && plans.length
+                    ? <>Leaf: {possessive(first)} birthday weekend is coming up and {planner} {planner === "You" ? "are" : "is"} planning it with Leaf: {weekendLine(sortedPlans)}.{hush} Say which ones you&apos;re in for: leaf.link/…</>
+                    : <>Leaf: {possessive(first)} birthday is coming up and {planner} {planner === "You" ? "are" : "is"} planning it with Leaf.{hush} Pick where and when: leaf.link/…</>;
+                })() : weekendMode && plans.length
                   ? <>Leaf: {possessive(first || "Your")} birthday weekend is coming up and Leaf is planning it: {weekendLine(sortedPlans)}. Say which ones you&apos;re in for: leaf.link/…</>
                   : <>Leaf: {possessive(first || "Your")} birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…</>}
               </div>
-              <p className="m-0 text-[12px] leading-relaxed text-fm-muted">Leaf sends one text with STOP to opt out. Only add people who&apos;d want to hear about your party.</p>
-              <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
-                <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
-                <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
-              </label>
+              {forOther && !surprise && <p className="m-0 text-[13px] leading-snug text-fm-ink-2">{first} gets their own text: &ldquo;You&apos;re planning their birthday&rdquo;, with the same link to the plans. No need to add them here.</p>}
+              <p className="m-0 text-[12px] leading-relaxed text-fm-muted">Leaf sends one text with STOP to opt out. Only add people who&apos;d want to hear about {forOther ? "the" : "your"} party.</p>
+              {!forOther && (
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
+                  <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
+                </label>
+              )}
             </>
           )}
 
@@ -951,8 +988,6 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
         </nav>
         <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div className="flex flex-col gap-6">
-            {/* Phones: the cake leads (desktop has it floating beside the sample party). */}
-            <img src="/birthday-cake.jpg" alt="" aria-hidden className={`h-24 w-24 rounded-[26px] object-cover shadow-[0_20px_50px_rgba(0,0,0,0.4)] lg:hidden ${s.rise} ${s.bob}`} style={{ ["--r" as string]: "-4deg" }} />
             <span className={`font-fm-mono text-[12px] uppercase tracking-[0.14em] ${s.rise}`} style={{ color: GOLD }}>Birthdays, by Leaf</span>
             <h1 className={`m-0 font-fm-serif text-[60px] font-normal leading-[0.93] sm:text-[80px] lg:text-[104px] ${s.rise}`} style={{ animationDelay: "80ms" }}>
               {hero.lead} <i className={s.cycle}>{hero.word}</i>{hero.tail}
@@ -1019,7 +1054,6 @@ function SamplePartyStage() {
       <div className={`absolute right-[50px] top-[330px] max-w-[230px] rounded-[18px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[13px] leading-snug text-[#e4e7e5] shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "-3deg", animationDelay: "-3s" }}>
         Maya&apos;s birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…
       </div>
-      <img src="/birthday-cake-og.jpg" alt="" className={`absolute left-0 top-[400px] h-[170px] w-[170px] rounded-[32px] object-cover shadow-[0_30px_70px_rgba(0,0,0,0.5)] ${s.bob}`} style={{ ["--r" as string]: "-8deg", animationDelay: "-0.8s" }} />
       <div className={`absolute right-[120px] top-[480px] rounded-2xl px-4 py-2.5 text-[13px] font-extrabold text-fm-canvas shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ background: GOLD, ["--r" as string]: "4deg", animationDelay: "-2.2s" }}>
         Sat · 7 can make it
       </div>
@@ -1043,8 +1077,8 @@ function Confetti({ count }: { count: number }) {
 }
 
 /** Desktop's left half: the party page as it'll look, filling in as you go. */
-function LivePreview({ first, bdayAt, daysAway, areaLabel, size, picked, dates, guests, step }: {
-  first: string; bdayAt: Date | null; daysAway: number | null; areaLabel: string; size: number;
+function LivePreview({ first, forOther = false, bdayAt, daysAway, areaLabel, size, picked, dates, guests, step }: {
+  first: string; forOther?: boolean; bdayAt: Date | null; daysAway: number | null; areaLabel: string; size: number;
   picked: PartyPlace[]; dates: { date: string; time: string }[]; guests: number; step: Step;
 }) {
   const [now, setNow] = useState(() => new Date());
@@ -1056,7 +1090,7 @@ function LivePreview({ first, bdayAt, daysAway, areaLabel, size, picked, dates, 
     <>
       <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>Live preview · your party page</span>
       <h2 className="m-0 font-fm-serif text-[84px] font-normal leading-[0.9] xl:text-[96px]">
-        {first ? <>{possessive(first)}<br />Birthday</> : <span className="text-fm-line">Your<br />Birthday</span>}
+        {first ? <>{possessive(first)}<br />Birthday</> : <span className="text-fm-line">{forOther ? "Their" : "Your"}<br />Birthday</span>}
       </h2>
       <div className="flex max-w-[420px] gap-2.5">
         {[[daysAway ?? "–", "Days"], [bdayAt ? String(hrs).padStart(2, "0") : "–", "Hrs"], [bdayAt ? String(mins).padStart(2, "0") : "–", "Min"]].map(([n, l], i) => (
