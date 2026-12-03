@@ -26,7 +26,20 @@ export type PartyPlace = {
   goodForGroups: boolean;
   kind: string | null;
   kindLabel: string | null;
+  /** From the party's area (straight line). */
+  distanceKm?: number | null;
+  /** false: farther out in the same metro, picked because it's worth the trip. */
+  nearby?: boolean;
+  /** Why a farther pick made the list: "Saved by 12 on Leaf", "4.7 from 3,800 reviews". */
+  why?: string | null;
 };
+
+/** "0.4 mi" / "6 mi" from km. */
+export function miles(km: number | null | undefined): string | null {
+  if (typeof km !== "number" || !Number.isFinite(km)) return null;
+  const mi = km * 0.621371;
+  return mi < 1 ? `${mi.toFixed(1)} mi` : `${Math.round(mi)} mi`;
+}
 
 export type PartyDate = { date: string; time: string; weekday: string; birthday: boolean };
 

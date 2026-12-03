@@ -21,7 +21,7 @@ import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
 import {
-  PARTY_KINDS, MONTH_NAMES, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
+  PARTY_KINDS, MONTH_NAMES, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
   possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
@@ -414,10 +414,11 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
             <>
               <h1 className={question}>
                 {places === null ? `Leaf is finding spots${center?.label && center.label !== "Near you" ? ` near ${center.label}` : areaText.trim() && areaText !== "Near you" ? ` near ${areaText.trim()}` : ""}…`
-                  : places.length ? `Leaf found ${places.length} spots${areaText.trim() && areaText !== "Near you" ? ` near ${areaText.trim()}` : " near you"}` : "Nothing came up"}
+                  : places.length ? `Leaf found ${places.filter((p) => p.nearby !== false).length || places.length} spots${places.some((p) => p.nearby !== false) ? (areaText.trim() && areaText !== "Near you" ? ` near ${areaText.trim()}` : " near you") : " around town"}` : "Nothing came up"}
               </h1>
               <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">
-                {places?.length === 0 ? "Try another vibe or a different neighborhood." : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.`}
+                {places?.length === 0 ? "Try another vibe or a different neighborhood."
+                  : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
               <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
                 {places === null
@@ -435,7 +436,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                       >
                         <div className="relative h-[150px] bg-fm-card">
                           {p.photo && <img src={p.photo} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-                          {(p.goodForGroups || p.reservable) && (
+                          {p.nearby === false ? (
+                            <span className="absolute left-2.5 top-2.5 rounded-lg px-2 py-1 text-[11px] font-bold text-fm-canvas" style={{ background: "#ff7ab6" }}>Worth the trip</span>
+                          ) : (p.goodForGroups || p.reservable) && (
                             <span className="absolute left-2.5 top-2.5 rounded-lg bg-fm-canvas/85 px-2 py-1 text-[11px] font-bold text-fm-accent">
                               {p.goodForGroups ? "Good for groups" : "Takes reservations"}
                             </span>
@@ -447,9 +450,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                         <div className="flex flex-col gap-1 px-3.5 pb-3.5 pt-3">
                           <span className="truncate text-[16px] font-extrabold">{p.name}</span>
                           <span className="truncate text-[12.5px] text-fm-muted">
-                            {[p.category || p.kindLabel, p.price, p.shortAddress?.split(",")[0]].filter(Boolean).join(" · ")}
+                            {[p.category || p.kindLabel, p.price, miles(p.distanceKm) || p.shortAddress?.split(",")[0]].filter(Boolean).join(" · ")}
                           </span>
-                          {p.rating && <span className="inline-flex items-center gap-1 text-[12px] text-fm-ink-2"><Star size={12} className="fill-current text-[#f5c84b]" aria-hidden />{p.rating.toFixed(1)} ({p.reviews.toLocaleString()})</span>}
+                          {p.nearby === false && p.why ? <span className="truncate text-[12px] font-semibold" style={{ color: "#ff7ab6" }}>{p.why}</span>
+                            : p.rating && <span className="inline-flex items-center gap-1 text-[12px] text-fm-ink-2"><Star size={12} className="fill-current text-[#f5c84b]" aria-hidden />{p.rating.toFixed(1)} ({p.reviews.toLocaleString()})</span>}
                         </div>
                       </button>
                     );
