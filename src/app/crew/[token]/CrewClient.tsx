@@ -448,7 +448,13 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {/* Invite and Settings sit top right, beside the crew's name. */}
             <div className={`flex justify-between gap-3 ${inApp ? "items-center" : "items-start"}`}>
               {/* In the app the screen's own top bar already names the crew. */}
-              {inApp ? membersButton : <DisplayTitle italic={second && <span className="block">{second}</span>}>{first}</DisplayTitle>}
+              {inApp ? membersButton : party ? (
+                <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/birthday-cake.jpg" alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover lg:h-16 lg:w-16" />
+                  <DisplayTitle italic={second && <span className="block">{second}</span>}>{first}</DisplayTitle>
+                </div>
+              ) : <DisplayTitle italic={second && <span className="block">{second}</span>}>{first}</DisplayTitle>}
               <div className={`flex shrink-0 items-center gap-2 ${inApp ? "" : "pt-1 lg:pt-3"}`}>
                 {me.inviteLink && (
                   <button

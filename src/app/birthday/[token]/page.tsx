@@ -6,6 +6,8 @@ const metadata: Metadata = {
   title: "Birthday · Leaf",
   // The URL is a bearer credential for one member; never indexed.
   robots: { index: false, follow: false, nocache: true },
+  openGraph: { title: "A birthday, planned by Leaf", siteName: "Leaf", images: [{ url: "/birthday-cake-og.jpg", width: 1200, height: 1200, alt: "A birthday cake" }] },
+  twitter: { card: "summary_large_image", images: ["/birthday-cake-og.jpg"] },
 };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<object> }): Promise<Metadata> {
