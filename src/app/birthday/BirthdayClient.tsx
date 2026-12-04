@@ -896,9 +896,17 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   <Users size={17} aria-hidden /> Choose from contacts
                 </button>
               )}
+              {!canPickContacts && <p className="-mt-2 m-0 text-[12.5px] text-fm-muted">Tip: copy a number from Contacts and paste it here. Pasting several at once adds them all.</p>}
               <form className="relative" onSubmit={(e) => { e.preventDefault(); addGuest(); }}>
                 <label className="sr-only" htmlFor="guest-phone">Guest phone number</label>
-                <input id="guest-phone" className={`${field} pr-24`} type="tel" inputMode="tel" autoComplete="off" placeholder="(555) 123-4567" value={guestInput} onChange={(e) => setGuestInput(e.target.value)} />
+                <input id="guest-phone" className={`${field} pr-24`} type="tel" inputMode="tel" autoComplete="off" placeholder="(555) 123-4567" value={guestInput} onChange={(e) => setGuestInput(e.target.value)} onPaste={(e) => {
+                  const found = phonesIn(e.clipboardData.getData("text"));
+                  if (!found.length) return;
+                  e.preventDefault();
+                  setError("");
+                  setGuests((g) => [...g, ...found.filter((p) => !g.includes(p))].slice(0, 25));
+                  setGuestInput("");
+                }} />
                 <button type="submit" className="absolute right-1.5 top-1.5 h-9 rounded-xl bg-fm-card px-4 text-[13px] font-bold text-fm-ink">Add</button>
               </form>
               {guests.length > 0 && (
@@ -928,12 +936,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               </div>
               {forOther && !surprise && <p className="m-0 text-[13px] leading-snug text-fm-ink-2">{first} gets their own text: &ldquo;You&apos;re planning their birthday&rdquo;, with the same link to the plans. No need to add them here.</p>}
               <p className="m-0 text-[12px] leading-relaxed text-fm-muted">Leaf sends one text with STOP to opt out. Only add people who&apos;d want to hear about {forOther ? "the" : "your"} party.</p>
-              {!forOther && (
-                <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
-                  <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
-                  <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
-                </label>
-              )}
             </>
           )}
 
@@ -959,6 +961,12 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
           {FLOW.includes(step) && (
             <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-fm-canvas from-70% to-transparent pb-1 pt-6">
+              {step === "invite" && !forOther && (
+                <label className="mb-3 flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
+                  <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
+                </label>
+              )}
               <button type="button" className={primary} disabled={busy} onClick={next}>
                 {busy ? "Planning…" : step === "about" || step === "vibe" ? "Next"
                   : step === "size" ? "Find my spots"
@@ -1180,6 +1188,16 @@ function Sent({ first, created, copied, onShare, onOpen }: { first: string; crea
       </div>
     </div>
   );
+}
+
+/** Every 10-digit US number in pasted text (one per line, commas, a copied contact card…). */
+function phonesIn(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.match(/(?:\+?1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g) || []) {
+    const p = cleanPhone(m);
+    if (p && !out.includes(p)) out.push(p);
+  }
+  return out;
 }
 
 /** One burst of confetti from the middle (canvas, no library). Skipped for "reduce motion". */
