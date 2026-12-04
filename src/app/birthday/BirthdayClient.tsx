@@ -941,8 +941,6 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
         </nav>
         <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div className="flex flex-col gap-6">
-            {/* Phones: the cake leads (desktop has it floating beside the sample party). */}
-            <img src="/birthday-cake.jpg" alt="" aria-hidden className={`h-24 w-24 rounded-[26px] object-cover shadow-[0_20px_50px_rgba(0,0,0,0.4)] lg:hidden ${s.rise} ${s.bob}`} style={{ ["--r" as string]: "-4deg" }} />
             <span className={`font-fm-mono text-[12px] uppercase tracking-[0.14em] ${s.rise}`} style={{ color: GOLD }}>Birthdays, by Leaf</span>
             <h1 className={`m-0 font-fm-serif text-[60px] font-normal leading-[0.93] sm:text-[80px] lg:text-[104px] ${s.rise}`} style={{ animationDelay: "80ms" }}>
               {hero.lead} <i className={s.cycle}>{hero.word}</i>{hero.tail}
@@ -954,6 +952,8 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
               </button>
               <span className="text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app needed</span>
             </div>
+            {/* Phones: the sample party right under the button (desktop has it beside the headline). */}
+            <div className={`-my-2 lg:hidden ${s.rise}`} style={{ animationDelay: "300ms" }}><SamplePartyStage /></div>
             <ol className={`m-0 mt-2 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3 ${s.rise}`} style={{ animationDelay: "360ms" }}>
               {[
                 { n: "01", t: "Pick spots", d: "Leaf suggests places that fit your crowd." },
@@ -968,7 +968,7 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
               ))}
             </ol>
           </div>
-          <SamplePartyStage />
+          <div className="hidden lg:block"><SamplePartyStage /></div>
         </div>
       </div>
       <div className="relative overflow-hidden pb-6" aria-hidden>
@@ -985,7 +985,9 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
 /** Landing's right side: a sample party page and a few floating cards. Decoration. */
 function SamplePartyStage() {
   return (
-    <div className="relative hidden h-[600px] lg:block" aria-hidden>
+    // Phones get the same scene, scaled down to fit (it's laid out at 540 wide).
+    <div className="relative mx-auto h-[400px] w-[340px] lg:h-[600px] lg:w-auto" aria-hidden>
+    <div className="absolute left-0 top-0 h-[600px] w-[540px] origin-top-left scale-[0.63] lg:static lg:w-auto lg:scale-100">
       <div className={`absolute left-[60px] top-2 flex h-[590px] w-[300px] flex-col gap-3 rounded-[40px] border-8 border-[#0b0f0d] bg-fm-canvas px-[18px] py-10 shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${s.bob}`} style={{ ["--r" as string]: "-4deg" }}>
         <span className="font-fm-mono text-[10px] tracking-[0.12em]" style={{ color: GOLD }}>SAT · BIRTHDAY</span>
         <span className="font-fm-serif text-[42px] leading-[0.95]">Maya&apos;s Birthday</span>
@@ -1013,6 +1015,7 @@ function SamplePartyStage() {
       <div className={`absolute right-[120px] top-[480px] rounded-2xl px-4 py-2.5 text-[13px] font-extrabold text-fm-canvas shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ background: GOLD, ["--r" as string]: "4deg", animationDelay: "-2.2s" }}>
         Sat · 7 can make it
       </div>
+    </div>
     </div>
   );
 }
@@ -1084,12 +1087,36 @@ function LivePreview({ first, forOther = false, bdayAt, daysAway, areaLabel, siz
 
 /** Phones: a slim strip of the party so far, above each step. */
 function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway: number | null; picked: PartyPlace[]; dates: { date: string }[] }) {
+  // The desktop live preview, folded into one card: name and countdown, the spots' photos, the nights.
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-[#0c1411] px-3.5 py-2.5" aria-label="Your party so far">
-      <span className="min-w-0 flex-1 truncate font-fm-serif text-[20px] leading-none">{possessive(first)} Birthday</span>
-      {daysAway !== null && <span className="shrink-0 font-fm-mono text-[11px]" style={{ color: GOLD }}>{daysAway}d</span>}
-      {picked.length > 0 && <span className="shrink-0 rounded-full bg-fm-surface px-2 py-0.5 text-[11px] font-bold">{picked.length} spot{picked.length > 1 ? "s" : ""}</span>}
-      {dates.length > 0 && <span className="shrink-0 rounded-full bg-fm-surface px-2 py-0.5 text-[11px] font-bold">{dates.length} night{dates.length > 1 ? "s" : ""}</span>}
+    <div className="flex items-center gap-3 rounded-[20px] border border-[#1f2e28] bg-[#0c1411] px-3.5 py-3" aria-label="Your party so far">
+      <div className="min-w-0 flex-1">
+        <span className="block truncate font-fm-serif text-[22px] leading-none">{possessive(first)} Birthday</span>
+        {daysAway !== null && <span className="mt-1 block font-fm-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>{daysAway === 0 ? "Today" : `In ${daysAway} day${daysAway === 1 ? "" : "s"}`}</span>}
+      </div>
+      {picked.length > 0 && (
+        <div className="flex shrink-0 pl-2">
+          {picked.slice(0, 4).map((p, i) => (
+            <span key={p.placeId} className="-ml-2 h-9 w-9 overflow-hidden rounded-full border-2 border-[#0c1411] bg-fm-card" style={{ transform: `rotate(${(i % 2 ? 1 : -1) * 4}deg)` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {p.photo ? <img src={p.photo} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-[12px] font-bold" style={{ background: CONFETTI[i % CONFETTI.length], color: "#0f1a16" }}>{p.name[0]}</span>}
+            </span>
+          ))}
+        </div>
+      )}
+      {dates.length > 0 && (
+        <div className="flex shrink-0 gap-1">
+          {dates.slice(0, 3).map((d) => {
+            const x = new Date(`${d.date}T12:00:00`);
+            return (
+              <span key={d.date} className="flex w-8 flex-col items-center rounded-lg bg-fm-surface py-1">
+                <span className="font-fm-mono text-[8px] uppercase text-fm-muted">{x.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                <span className="font-fm-serif text-[15px] leading-none">{x.getDate()}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
