@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Check, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
+  MessageCircle,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
@@ -401,11 +402,16 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     setPlans((list) => [...list, { id: `${kind}-${Date.now()}`, kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, slot.day), time: slot.time, placeIds: defaultSpots(kind, used) }]);
   };
 
+  const inviteText = weekendMode && plans.length
+    ? `${possessive(first)} birthday weekend is coming up and Leaf is planning it: ${weekendLine(sortedPlans)}. Say which ones you're in for:`
+    : `${possessive(first)} birthday is coming up and Leaf is planning it. Pick where and when:`;
+  // A new message in Messages with the invite typed in; they pick the group chat.
+  // "sms:?&body=" opens on both iPhone and Android.
+  const smsHref = created ? `sms:?&body=${encodeURIComponent(`${inviteText}\n${created.inviteLink}`)}` : "";
+
   const share = async () => {
     if (!created) return;
-    const text = weekendMode && plans.length
-      ? `${possessive(first)} birthday weekend is coming up and Leaf is planning it: ${weekendLine(sortedPlans)}. Say which ones you're in for:`
-      : `${possessive(first)} birthday is coming up and Leaf is planning it. Pick where and when:`;
+    const text = inviteText;
     try {
       // The link inside the text, on its own line: passed as a separate url,
       // some share targets glue the text onto the link and break it.
@@ -954,7 +960,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} created={created} copied={copied} onShare={share} onOpen={() => router.push(`/birthday/${encodeURIComponent(created.token)}`)} />
+            <Sent first={first} created={created} copied={copied} smsHref={smsHref} onShare={share} onOpen={() => router.push(`/birthday/${encodeURIComponent(created.token)}`)} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1152,7 +1158,10 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
 }
 
 /** Sent: a confetti burst, the share link, and the way to the party page. */
-function Sent({ first, created, copied, onShare, onOpen }: { first: string; created: PartyCreated; copied: boolean; onShare: () => void; onOpen: () => void }) {
+function Sent({ first, created, copied, smsHref, onShare, onOpen }: { first: string; created: PartyCreated; copied: boolean; smsHref: string; onShare: () => void; onOpen: () => void }) {
+  // Only phones have Messages to open.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => { queueMicrotask(() => setPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
   return (
     <div className="relative flex flex-1 flex-col items-center justify-center gap-5 text-center">
       <Burst />
@@ -1174,7 +1183,7 @@ function Sent({ first, created, copied, onShare, onOpen }: { first: string; crea
           // Nobody texted yet: sharing the link is the next thing to do.
           const shareFirst = !created.invited;
           const shareBtn = (
-            <button key="share" type="button" onClick={onShare} className={shareFirst ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
+            <button key="share" type="button" onClick={onShare} className={shareFirst && !phone ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
               {copied ? <><Check size={16} aria-hidden /> Link copied</> : <>{typeof navigator !== "undefined" && "share" in navigator ? <Share size={16} aria-hidden /> : <Copy size={16} aria-hidden />} {shareFirst ? "Share the invite link" : "Share the invite link too"}</>}
             </button>
           );
@@ -1183,7 +1192,12 @@ function Sent({ first, created, copied, onShare, onOpen }: { first: string; crea
               See my party page <ArrowRight size={17} aria-hidden />
             </button>
           );
-          return shareFirst ? [shareBtn, openBtn] : [openBtn, shareBtn];
+          const smsBtn = phone ? (
+            <a key="sms" href={smsHref} onClick={() => trackMarketingEvent("birthday_invite_sms")} className={shareFirst ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
+              <MessageCircle size={16} aria-hidden /> Text it from Messages
+            </a>
+          ) : null;
+          return shareFirst ? [smsBtn, shareBtn, openBtn] : [openBtn, smsBtn, shareBtn];
         })()}
       </div>
     </div>
