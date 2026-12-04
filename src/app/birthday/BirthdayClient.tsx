@@ -64,12 +64,12 @@ const KIND_ICONS: Record<string, ReactNode> = {
 const SUGGEST = ["rooftop", "private room", "live music", "tacos", "a big table", "late night"];
 
 /** The ad someone clicked (utm_content) picks the headline they land on. */
-const HEROES: Record<string, { lead: string; word: string; tail: string; sub: string }> = {
+const HEROES: Record<string, { lead: string; word: string; tail: string; sub: string; cta?: string }> = {
   default: { lead: "Your", word: "birthday", tail: ", planned.", sub: "Pick a few spots you love and a few nights that work. Leaf gets your friends to vote, books the table, and keeps everyone posted. You just show up." },
   "plan-own": { lead: "You shouldn't plan your own", word: "birthday", tail: ".", sub: "Tell Leaf what you're into, pick a few spots, and Leaf handles the group chat, the date, and the reservation." },
   "group-chat": { lead: "Skip the group chat. Keep the", word: "birthday", tail: ".", sub: "No more 47 messages and still no plan. Leaf gets everyone to pick a night and a place, and books it." },
   "two-minutes": { lead: "Your", word: "birthday", tail: " plans, in 2 minutes.", sub: "Pick 3 spots you love. Pick a few nights. Invite your people. Leaf handles the rest, from the vote to the table for 12." },
-  friend: { lead: "Your friend's", word: "birthday", tail: ", planned.", sub: "Pick a few spots, invite everyone, and Leaf gets them to vote and books it. Keep it a surprise if you want." },
+  friend: { lead: "Your friend's", word: "birthday", tail: ", planned.", sub: "Pick a few spots, invite everyone, and Leaf gets them to vote and books it. Keep it a surprise if you want.", cta: "Plan their birthday" },
   after: { lead: "Your", word: "birthday", tail: " first. Then every month.", sub: "The best birthday parties don't end. Leaf plans yours, then turns the group into a monthly night out with the same people." },
 };
 
@@ -953,7 +953,7 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
             <p className={`m-0 max-w-[520px] text-[17px] leading-relaxed text-fm-ink-2 lg:text-[20px] ${s.rise}`} style={{ animationDelay: "160ms" }}>{hero.sub}</p>
             <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5 ${s.rise}`} style={{ animationDelay: "240ms" }}>
               <button type="button" onClick={onStart} className="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
-                Plan my birthday <ArrowRight size={18} aria-hidden />
+                {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
               </button>
               <span className="text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app needed</span>
             </div>
