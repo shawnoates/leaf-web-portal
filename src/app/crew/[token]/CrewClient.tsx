@@ -3411,16 +3411,16 @@ function PartyAppRow({ set }: { set: boolean }) {
   if (hidden) return null;
   const perks = set ? ["Group chat", "Reminders", "Photos"] : ["Party chat", "Vote updates", "Reminders"];
   return (
-    <div className="relative flex items-center gap-3.5 overflow-hidden rounded-[24px] border border-fm-line bg-gradient-to-br from-fm-surface to-fm-card py-4 pl-4 pr-5">
+    <div className="relative flex items-center gap-3 overflow-hidden rounded-[24px] border border-fm-line bg-gradient-to-br from-fm-surface to-fm-card py-4 pl-4 pr-4">
       <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
         <X size={14} aria-hidden />
       </button>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-2xl bg-fm-card text-fm-accent" aria-hidden>
-        <Smartphone size={20} />
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-xl bg-fm-card text-fm-accent" aria-hidden>
+        <Smartphone size={17} />
       </span>
       <div className="min-w-0 flex-1 pr-5">
         <div className="text-[15px] font-semibold leading-tight">{set ? "It\u2019s set. Bring it with you" : "Follow the party in Leaf"}</div>
-        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] text-fm-muted">
+        <div className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-[12px] text-fm-muted">
           {perks.map((p) => <span key={p} className="inline-flex items-center gap-1"><Check size={11} aria-hidden className="text-fm-accent" />{p}</span>)}
         </div>
         <a href={LEAF_APP_URL} target="_blank" rel="noreferrer" className="mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-full bg-fm-ink px-4 text-[13px] font-bold text-fm-canvas">
