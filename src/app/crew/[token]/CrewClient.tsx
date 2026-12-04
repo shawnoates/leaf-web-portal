@@ -3409,7 +3409,7 @@ function PartyAppRow({ set }: { set: boolean }) {
   // The crew page renders after its data loads, on the client, so localStorage is there.
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(PARTY_APP_KEY) === "1"; } catch { return false; } });
   if (hidden) return null;
-  const perks = set ? ["Group chat", "Reminders", "Photos after"] : ["Party chat", "Vote updates", "Reminders"];
+  const perks = set ? ["Group chat", "Reminders", "Photos"] : ["Party chat", "Vote updates", "Reminders"];
   return (
     <div className="relative flex items-center gap-3.5 overflow-hidden rounded-[24px] border border-fm-line bg-gradient-to-br from-fm-surface to-fm-card py-4 pl-4 pr-5">
       <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
