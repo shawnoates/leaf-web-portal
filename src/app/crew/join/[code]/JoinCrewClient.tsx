@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CalendarDays, MapPin } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import { setVerifiedUserCookie, getVerifiedUserCookie } from "@/lib/verified-user";
 import { CrewShell, Card, Button } from "@/components/crew/CrewShell";
@@ -40,33 +41,31 @@ const bdayFmt = (mmdd: string) => new Date(`2000-${mmdd}T12:00:00`).toLocaleDate
 const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 const iso = (v: string | { iso: string } | null) => (v ? (typeof v === "string" ? v : v.iso) : null);
 
-/** What's planned so far: per round, the places and nights on the vote, or the set night. */
+/** What's planned so far: per round, the places and nights on the vote, or the set night. Plain lines, not boxes (a box reads like a field to fill in). */
 function PartyPlan({ party }: { party: PartyInvite }) {
   if (!party.rounds.length) return null;
+  const line = (icon: React.ReactNode, text: string) => (
+    <p className="m-0 flex items-start gap-2.5 text-[15px] text-zinc-800">
+      <span className="mt-0.5 shrink-0 text-zinc-500" aria-hidden>{icon}</span>
+      <span>{text}</span>
+    </p>
+  );
   return (
-    <div className="mt-4 space-y-3">
+    <div className="mt-4 space-y-4">
       {party.rounds.map((r, i) => {
         const at = iso(r.startsAt);
         return (
-          <div key={i} className="rounded-xl border border-zinc-200 px-3 py-2.5">
-            {r.label && <p className="m-0 mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{r.label}</p>}
+          <div key={i} className="space-y-1.5">
+            {r.label && <p className="m-0 text-xs font-semibold uppercase tracking-wide text-zinc-500">{r.label}</p>}
             {r.set && at ? (
-              <p className="m-0 text-[15px] text-zinc-800">
-                <strong>{new Date(at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</strong>
-                {r.places[0] ? ` at ${r.places[0]}` : ""}
-              </p>
+              <>
+                {line(<CalendarDays size={16} />, new Date(at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}
+                {r.places[0] && line(<MapPin size={16} />, r.places[0])}
+              </>
             ) : (
               <>
-                {r.places.length > 0 && (
-                  <p className="m-0 text-[15px] text-zinc-800">
-                    <span className="text-zinc-500">{r.places.length > 1 ? "Where: " : "At "}</span>{r.places.join(" · ")}
-                  </p>
-                )}
-                {r.nights.length > 0 && (
-                  <p className="m-0 mt-1 text-[15px] text-zinc-800">
-                    <span className="text-zinc-500">{r.nights.length > 1 ? "When: " : "On "}</span>{r.nights.map((n) => dayFmt(n.date) + timeFmt(n.time)).join(" · ")}
-                  </p>
-                )}
+                {r.nights.length > 0 && line(<CalendarDays size={16} />, r.nights.map((n) => dayFmt(n.date) + timeFmt(n.time)).join(" · "))}
+                {r.places.length > 0 && line(<MapPin size={16} />, r.places.join(" · "))}
               </>
             )}
           </div>

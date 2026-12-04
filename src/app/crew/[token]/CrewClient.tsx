@@ -492,23 +492,19 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {party && <PartyCountdown party={party} cycle={open[0] || null} cycles={rounds} title={crew.name} />}
             {/* The invite link lives here, so it's never lost after the first share. */}
             {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
-              <div className="flex flex-col gap-3 rounded-[22px] border border-fm-line-dim bg-fm-surface p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[15px] font-semibold">Invite people</span>
-                  <button type="button" onClick={copyInviteLink} className="min-w-0 truncate font-fm-mono text-[12px] text-fm-muted underline-offset-2 hover:underline" title="Copy link">
-                    {linkDone === "Link copied" ? "Copied" : me.inviteLink.replace(/^https?:\/\/(www\.)?/, "")}
-                  </button>
+              <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] font-semibold">Invite people</div>
+                  <div className="truncate text-[12px] text-fm-muted">Anyone with the link can join</div>
                 </div>
-                <div className="flex gap-2">
-                  {onPhone && (
-                    <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-fm-accent text-[14px] font-bold text-fm-canvas">
-                      <MessageCircle size={15} aria-hidden /> Text it
-                    </a>
-                  )}
-                  <button type="button" onClick={onPhone ? shareInviteLink : copyInviteLink} className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[14px] font-bold ${onPhone ? "border border-fm-line text-fm-ink" : "bg-fm-accent text-fm-canvas"}`}>
-                    {onPhone ? (linkDone === "Shared" ? "Shared" : "Share") : linkDone === "Link copied" ? "Link copied" : "Copy the link"}
-                  </button>
-                </div>
+                {onPhone && (
+                  <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} aria-label="Text the invite" className="flex h-10 items-center gap-1.5 rounded-full bg-fm-accent px-4 text-[13px] font-bold text-fm-canvas">
+                    <MessageCircle size={14} aria-hidden /> Text
+                  </a>
+                )}
+                <button type="button" onClick={onPhone ? shareInviteLink : copyInviteLink} className="flex h-10 items-center rounded-full border border-fm-line px-4 text-[13px] font-bold text-fm-ink">
+                  {onPhone ? (linkDone === "Shared" ? "Shared" : "Share") : linkDone === "Link copied" ? "Copied" : "Copy link"}
+                </button>
               </div>
             )}
           </div>
