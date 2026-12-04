@@ -10,7 +10,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, MapPin } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import { setVerifiedUserCookie, getVerifiedUserCookie } from "@/lib/verified-user";
 import { CrewShell, Card, Button } from "@/components/crew/CrewShell";
@@ -41,36 +40,74 @@ const bdayFmt = (mmdd: string) => new Date(`2000-${mmdd}T12:00:00`).toLocaleDate
 const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 const iso = (v: string | { iso: string } | null) => (v ? (typeof v === "string" ? v : v.iso) : null);
 
-/** What's planned so far: per round, the places and nights on the vote, or the set night. Plain lines, not boxes (a box reads like a field to fill in). */
-function PartyPlan({ party }: { party: PartyInvite }) {
-  if (!party.rounds.length) return null;
-  const line = (icon: React.ReactNode, text: string) => (
-    <p className="m-0 flex items-start gap-2.5 text-[15px] text-zinc-800">
-      <span className="mt-0.5 shrink-0 text-zinc-500" aria-hidden>{icon}</span>
-      <span>{text}</span>
-    </p>
-  );
+const CONFETTI = ["#c8f25a", "#f472b6", "#fb923c", "#60a5fa", "#a78bfa", "#f5c84b"];
+const fullDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+/** The top of a party's invite, set like a printed invitation. */
+function Invitation({ invite, party }: { invite: Invite; party: PartyInvite }) {
+  const host = firstOf(invite.ownerName);
+  const one = party.rounds.length === 1 ? party.rounds[0] : null;
+  const at = one?.set ? iso(one.startsAt) : null;
+  const nights = one && !one.set ? one.nights : [];
+  // Two stages: an invite to help plan (nights/places still open), then the real invitation once it's set.
+  const settled = party.rounds.length > 0 && party.rounds.every((r) => r.set);
   return (
-    <div className="mt-4 space-y-4">
-      {party.rounds.map((r, i) => {
-        const at = iso(r.startsAt);
-        return (
-          <div key={i} className="space-y-1.5">
-            {r.label && <p className="m-0 text-xs font-semibold uppercase tracking-wide text-zinc-500">{r.label}</p>}
-            {r.set && at ? (
-              <>
-                {line(<CalendarDays size={16} />, new Date(at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}
-                {r.places[0] && line(<MapPin size={16} />, r.places[0])}
-              </>
-            ) : (
-              <>
-                {r.nights.length > 0 && line(<CalendarDays size={16} />, r.nights.map((n) => dayFmt(n.date) + timeFmt(n.time)).join(" · "))}
-                {r.places.length > 0 && line(<MapPin size={16} />, r.places.join(" · "))}
-              </>
-            )}
-          </div>
-        );
-      })}
+    <div className="flex flex-col items-center text-center">
+      <div className="mb-5 flex gap-1.5" aria-hidden>
+        {CONFETTI.map((c) => <span key={c} className="h-1.5 w-6 rounded-full" style={{ background: c }} />)}
+      </div>
+      <span className="font-fm-mono text-[11px] uppercase tracking-[0.2em]" style={{ color: "#f5c84b" }}>{settled ? "You’re invited" : `Help plan ${host}’s birthday`}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/birthday-cake.jpg" alt="" className="mt-5 h-24 w-24 rounded-full object-cover ring-4 ring-fm-canvas" />
+      <h1 className="m-0 mt-4 font-fm-serif text-[44px] font-normal leading-[0.95]">{invite.name}</h1>
+      <p className="m-0 mt-2 text-[14px] text-fm-muted">
+        {settled
+          ? <>Hosted by {invite.ownerName}{invite.joined > 1 ? ` · ${invite.joined} going` : ""}</>
+          : <>{invite.ownerName} invited you{party.birthday ? ` · birthday ${bdayFmt(party.birthday)}` : ""}</>}
+      </p>
+      <div className="my-6 h-px w-16 bg-fm-line" aria-hidden />
+      {at ? (
+        <>
+          <p className="m-0 font-fm-serif text-[26px] leading-tight">{new Date(at).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
+          <p className="m-0 mt-1 text-[15px] text-fm-ink-2">{new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}{one?.places[0] ? ` · ${one.places[0]}` : ""}</p>
+        </>
+      ) : !settled && one ? (
+        <div className="w-full rounded-2xl border border-dashed border-fm-line px-4 py-4">
+          <p className="m-0 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{nights.length > 1 ? "The nights on the table" : "The night"}</p>
+          <p className="m-0 mt-1.5 font-fm-serif text-[21px] leading-snug">{nights.map((n) => dayFmt(n.date) + timeFmt(n.time)).join("  ·  ")}</p>
+          {one.places.length > 0 && (
+            <>
+              <p className="m-0 mt-3 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{one.places.length > 1 ? "The spots" : "The spot"}</p>
+              <p className="m-0 mt-1 text-[15px] text-fm-ink-2">{one.places.join(" · ")}</p>
+            </>
+          )}
+        </div>
+      ) : nights.length === 1 ? (
+        <>
+          <p className="m-0 font-fm-serif text-[26px] leading-tight">{fullDay(nights[0].date)}</p>
+          <p className="m-0 mt-1 text-[15px] text-fm-ink-2">{timeFmt(nights[0].time).trim()}{one && one.places.length ? ` · ${one.places.length > 1 ? `${one.places.length} spots to pick from` : one.places[0]}` : ""}</p>
+        </>
+      ) : one ? (
+        <>
+          <p className="m-0 font-fm-serif text-[22px] leading-snug">{nights.map((n) => dayFmt(n.date)).join("  ·  ")}</p>
+          <p className="m-0 mt-1 text-[14px] text-fm-ink-2">{one.places.length > 1 ? `${one.places.length} spots to pick from` : one.places[0] || ""}</p>
+        </>
+      ) : (
+        <div className="w-full space-y-3">
+          {party.rounds.map((r, i) => (
+            <div key={i}>
+              {r.label && <p className="m-0 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{r.label}</p>}
+              <p className="m-0 font-fm-serif text-[20px]">{r.nights.map((n) => dayFmt(n.date) + timeFmt(n.time)).join(" · ")}</p>
+              {r.places.length > 0 && <p className="m-0 text-[13px] text-fm-ink-2">{r.places.join(" · ")}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="m-0 mt-6 max-w-[320px] text-[14px] leading-relaxed text-fm-ink-2">
+        {settled
+          ? "Tap I’m in so you get the details and a reminder the day of."
+          : party.decider === "vote" ? "Say what works for you; the most votes wins. Once it’s set, you’ll get the invitation." : `Say what works for you, and ${host} makes the final call. Once it’s set, you’ll get the invitation.`}
+      </p>
     </div>
   );
 }
@@ -203,37 +240,22 @@ export default function JoinCrewClient({ code }: { code: string }) {
   }
   return (
     <CrewShell>
-      <div className="mb-5 flex items-center gap-3">
-        {party
-          // eslint-disable-next-line @next/next/no-img-element
-            ? <img src="/birthday-cake.jpg" alt="" className="h-12 w-12 rounded-xl object-cover" />
-          : invite.image
+      {!party && <div className="mb-5 flex items-center gap-3">
+        {invite.image
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={invite.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
             : <FriendModeIcon size={48} />}
         <div>
           <h1 className="text-2xl font-semibold text-leaf-900">{invite.name}</h1>
           <p className="text-[14px] text-zinc-600">
-            {party
-              ? <>{invite.ownerName} invited you{party.birthday ? ` · birthday ${bdayFmt(party.birthday)}` : ""} · {invite.joined} in</>
-              : <>{invite.ownerName} invited you · {cadenceLabel(invite)} · {invite.joined} in</>}
+            {invite.ownerName} invited you · {cadenceLabel(invite)} · {invite.joined} in
           </p>
         </div>
-      </div>
+      </div>}
 
-      <Card>
+      <Card className={party ? "relative overflow-hidden px-6 pt-7" : ""}>
         {party ? (
-          <>
-            <p className="m-0 text-[15px] text-zinc-700">
-              {firstOf(invite.ownerName)}&rsquo;s birthday is coming up and Leaf is planning it.{" "}
-              {party.rounds.some((r) => !r.set)
-                ? party.decider === "vote"
-                  ? "Say which nights and places work; the most votes wins."
-                  : `Say which nights and places work, and ${firstOf(invite.ownerName)} makes the final call.`
-                : "Tap I'm in so you get the details."}
-            </p>
-            <PartyPlan party={party} />
-          </>
+          <Invitation invite={invite} party={party} />
         ) : (
           <p className="text-[15px] text-zinc-700">
             Recurring plans with your crew, on your schedule. Leaf picks a place, asks everyone which dates work, and locks {isEvening(invite.usualTime ?? null) ? "the night" : "it in"}.
