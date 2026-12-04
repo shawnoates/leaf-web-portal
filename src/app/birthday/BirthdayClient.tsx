@@ -771,15 +771,19 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   { v: "host", t: "I'll decide", d: "Guests say what works for them. You pick the night." },
                   { v: "vote", t: "Let my guests vote", d: "Most votes wins when the poll closes." },
                   { v: "set", t: "It's set", d: "One night, one spot. Guests get the invitation and just say if they're in." },
-                ] as const).map((o) => (
-                  <label key={o.v} className={`flex cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 transition ${decider === o.v ? "border-2 border-fm-accent bg-fm-surface" : "border border-fm-line-dim bg-[#16231e]"}`}>
-                    <input type="radio" name="decider" checked={decider === o.v} onChange={() => { setDecider(o.v); if (o.v === "set") { setDates((l) => l.slice(0, 1)); setSetSpot((x) => x || picked[0]?.placeId || null); } }} className="mt-1 accent-[#c8f25a]" />
+                ] as const).map((o) => {
+                  // "It's set" is one night: greyed out while more than one is picked.
+                  const off = o.v === "set" && dates.length > 1;
+                  return (
+                  <label key={o.v} className={`flex items-start gap-3 rounded-2xl px-4 py-3 transition ${off ? "cursor-not-allowed opacity-45" : "cursor-pointer"} ${decider === o.v ? "border-2 border-fm-accent bg-fm-surface" : "border border-fm-line-dim bg-[#16231e]"}`}>
+                    <input type="radio" name="decider" disabled={off} checked={decider === o.v} onChange={() => { setDecider(o.v); if (o.v === "set") setSetSpot((x) => x || picked[0]?.placeId || null); }} className="mt-1 accent-[#c8f25a]" />
                     <span className="flex flex-col gap-0.5">
                       <span className="text-[15px] font-bold">{o.t}</span>
-                      <span className="text-[13px] text-fm-muted">{o.d}</span>
+                      <span className="text-[13px] text-fm-muted">{off ? "Pick just one night to use this." : o.d}</span>
                     </span>
                   </label>
-                ))}
+                  );
+                })}
               </fieldset>
               {decider === "set" && picked.length > 1 && (
                 <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
