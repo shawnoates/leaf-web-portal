@@ -576,7 +576,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </section>
           )}
           <section className="flex flex-col gap-3 lg:gap-5">
-            <div className="hidden items-center justify-between lg:flex">
+            {/* A party's card says what's happening: no "Up next" over it. */}
+            <div className={party ? "hidden" : "hidden items-center justify-between lg:flex"}>
               <SectionTitle>Up next</SectionTitle>
               {canStart && !party && !proposing && !fixedPlace && <div className="flex gap-2">{startButtons}</div>}
             </div>
