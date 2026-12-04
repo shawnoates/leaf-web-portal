@@ -492,6 +492,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </div>
             {!inApp && membersButton}
             {party && <PartyCountdown party={party} cycle={open[0] || null} cycles={rounds} title={crew.name} />}
+            {party && !inApp && me.status === "in" && (
+              <PartyAppRow set={rounds.some((c) => c.state === "locked" || c.state === "booked")} />
+            )}
             {/* The invite link lives here, so it's never lost after the first share. */}
             {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
@@ -3378,5 +3381,28 @@ function KeepGoingCard({ auth, crewName, onDone }: { auth: CrewAuth; crewName: s
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
       <div><Button onClick={keep} disabled={busy}>{busy ? "Starting…" : "Keep it going"}</Button></div>
     </section>
+  );
+}
+
+const PARTY_APP_KEY = "fm-party-app-row-hidden";
+const LEAF_APP_URL = "https://apps.apple.com/us/app/leaf-build-your-community/id1040588046";
+
+/** A party guest on the web: a soft nudge to the app (the plan, its chat and
+ *  reminders live there). Never required; closing it hides it on this device. */
+function PartyAppRow({ set }: { set: boolean }) {
+  // The crew page renders after its data loads, on the client, so localStorage is there.
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(PARTY_APP_KEY) === "1"; } catch { return false; } });
+  if (hidden) return null;
+  return (
+    <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
+      <div className="min-w-0 flex-1">
+        <div className="text-[15px] font-semibold">{set ? "It's set. Get the Leaf app" : "Get the Leaf app"}</div>
+        <div className="truncate text-[12px] text-fm-muted">{set ? "The plan, the group chat and reminders" : "The party chat and reminders, on your phone"}</div>
+      </div>
+      <a href={LEAF_APP_URL} target="_blank" rel="noreferrer" className="inline-flex h-10 shrink-0 items-center rounded-full bg-fm-ink px-4 text-sm font-semibold text-fm-canvas">Get it</a>
+      <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
+        <X size={16} aria-hidden />
+      </button>
+    </div>
   );
 }
