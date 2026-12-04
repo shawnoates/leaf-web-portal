@@ -70,6 +70,8 @@ export type EventMatch = {
 export type CycleState = "picking" | "polling" | "locked" | "booked" | "done" | "skipped" | "cancelled";
 
 export type CycleView = {
+  /** A party round before its vote opens: the places on the table (names). */
+  proposedPlaces?: string[] | null;
   /** A set night at a time its place is closed (its opening hours). */
   closedThen?: boolean;
   /** A party the birthday person decides ('host'): they pick the night (pickPartyNight). */

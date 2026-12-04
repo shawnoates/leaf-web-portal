@@ -1947,7 +1947,34 @@ function CycleCard({
         return <p className="m-0 text-xs text-fm-muted">{who} {firsts.length === 1 ? "is" : "are"} sitting this one out (their pace).</p>;
       })()}
 
-      {c.state === "picking" && (
+      {c.state === "picking" && partySize !== undefined && c.options.length > 0 && (
+        // A party before its first guest: what's on the table. The vote opens as soon as someone joins.
+        <div className="flex flex-col gap-3">
+          <Mono className="text-[10px] text-fm-muted">{c.options.length > 1 ? "The nights on the vote" : "The night"}</Mono>
+          <div className="flex flex-wrap gap-2">
+            {c.options.map((o) => {
+              const d = new Date(`${o.date}T12:00:00`);
+              return (
+                <div key={o.date} className="flex w-[78px] flex-col items-center rounded-2xl border border-fm-line bg-fm-canvas py-2">
+                  <Mono className="text-[10px] text-fm-muted">{d.toLocaleDateString("en-US", { weekday: "short" })}</Mono>
+                  <span className="font-fm-serif text-[28px] leading-none">{d.getDate()}</span>
+                  <span className="mt-0.5 text-[11px] text-fm-ink-2">{d.toLocaleDateString("en-US", { month: "short" })}{o.time ? ` ${timeLabel(o.time)}` : ""}</span>
+                </div>
+              );
+            })}
+          </div>
+          {(c.proposedPlaces?.length ?? 0) > 1 && (
+            <>
+              <Mono className="text-[10px] text-fm-muted">The spots on the vote</Mono>
+              <div className="flex flex-wrap gap-2">
+                {c.proposedPlaces!.map((p) => <span key={p} className="rounded-full border border-fm-line bg-fm-canvas px-4 py-2 text-[14px] font-semibold">{p}</span>)}
+              </div>
+            </>
+          )}
+          <p className="m-0 text-[14px] text-fm-ink-2">The vote opens as soon as the first guest joins. Guests pick from these on the invite.</p>
+        </div>
+      )}
+      {c.state === "picking" && !(partySize !== undefined && c.options.length > 0) && (
         <p className="m-0 text-[15px] text-fm-ink-2">
           {c.waitingForQuorum
             ? `${joined} of ${quorum} needed have joined. Leaf starts planning as soon as the rest say IN.`

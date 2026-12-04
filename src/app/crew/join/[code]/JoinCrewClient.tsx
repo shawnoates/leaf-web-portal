@@ -44,11 +44,23 @@ const CONFETTI = ["#c8f25a", "#f472b6", "#fb923c", "#60a5fa", "#a78bfa", "#f5c84
 const fullDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 /** The top of a party's invite, set like a printed invitation. */
-function Invitation({ invite, party }: { invite: Invite; party: PartyInvite }) {
+type Picks = { dates: string[]; place: string | null };
+
+/** What a guest must choose before I'm in: a night when there's more than one, a spot when there's more than one. */
+export function picksNeeded(party: PartyInvite | null, picks: Picks): string | null {
+  const one = party && party.rounds.length === 1 && !party.rounds[0].set ? party.rounds[0] : null;
+  if (!one) return null;
+  const needNight = one.nights.length > 1 && !picks.dates.length;
+  const needSpot = one.places.length > 1 && !picks.place;
+  return needNight && needSpot ? "Pick the nights and the spot that work for you" : needNight ? "Pick the nights that work for you" : needSpot ? "Pick the spot you'd like" : null;
+}
+
+function Invitation({ invite, party, picks, onPicks }: { invite: Invite; party: PartyInvite; picks: Picks; onPicks: (p: Picks) => void }) {
   const host = firstOf(invite.ownerName);
   const one = party.rounds.length === 1 ? party.rounds[0] : null;
   const at = one?.set ? iso(one.startsAt) : null;
   const nights = one && !one.set ? one.nights : [];
+  const on = (d: string) => picks.dates.includes(d);
   // Two stages: an invite to help plan (nights/places still open), then the real invitation once it's set.
   // One night and one spot ("It's set") is settled too: Leaf locks it as soon as someone's in.
   const settled = party.rounds.length > 0 && party.rounds.every((r) => r.set || (r.nights.length === 1 && r.places.length <= 1));
@@ -75,26 +87,33 @@ function Invitation({ invite, party }: { invite: Invite; party: PartyInvite }) {
       ) : !settled && one ? (
         <div className="flex w-full flex-col gap-4">
           <div>
-            <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{nights.length > 1 ? `${nights.length} nights to choose from` : "The night"}</p>
+            <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{nights.length > 1 ? "Which nights work for you?" : "The night"}</p>
             <div className="flex justify-center gap-2">
               {nights.map((n) => {
                 const d = new Date(`${n.date}T12:00:00`);
                 return (
-                  <div key={n.date} className="flex w-[84px] flex-col items-center rounded-2xl border border-fm-line bg-fm-canvas py-2.5">
+                  <button key={n.date} type="button" aria-pressed={on(n.date)} disabled={nights.length < 2}
+                    onClick={() => onPicks({ ...picks, dates: on(n.date) ? picks.dates.filter((x) => x !== n.date) : [...picks.dates, n.date] })}
+                    className={`relative flex w-[84px] flex-col items-center rounded-2xl py-2.5 transition ${on(n.date) ? "border-2 border-fm-accent bg-fm-card" : "border border-fm-line bg-fm-canvas"}`}>
+                    {on(n.date) && <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-fm-accent text-[11px] font-bold text-fm-canvas" aria-hidden>✓</span>}
                     <span className="font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
                     <span className="font-fm-serif text-[30px] leading-none">{d.getDate()}</span>
                     <span className="mt-0.5 text-[11px] text-fm-ink-2">{d.toLocaleDateString("en-US", { month: "short" })}{timeFmt(n.time)}</span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
           {one.places.length > 0 && (
             <div>
-              <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{one.places.length > 1 ? `${one.places.length} spots to choose from` : "The spot"}</p>
+              <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{one.places.length > 1 ? "Where would you like to go?" : "The spot"}</p>
               <div className="flex flex-wrap justify-center gap-2">
                 {one.places.map((pl) => (
-                  <span key={pl} className="rounded-full border border-fm-line bg-fm-canvas px-4 py-2 text-[14px] font-semibold">{pl}</span>
+                  <button key={pl} type="button" aria-pressed={picks.place === pl} disabled={one.places.length < 2}
+                    onClick={() => onPicks({ ...picks, place: picks.place === pl ? null : pl })}
+                    className={`rounded-full px-4 py-2 text-[14px] font-semibold transition ${picks.place === pl ? "border-2 border-fm-accent bg-fm-card text-fm-accent" : "border border-fm-line bg-fm-canvas"}`}>
+                    {picks.place === pl ? "✓ " : ""}{pl}
+                  </button>
                 ))}
               </div>
             </div>
@@ -146,6 +165,8 @@ export default function JoinCrewClient({ code }: { code: string }) {
   // Signed out and tapped Join: now ask who they are (name, phone, code),
   // then join straight away. The choice comes first, sign-in second.
   const [joining, setJoining] = useState(false);
+  // A party guest's choices on the invite: their first votes when they join.
+  const [picks, setPicks] = useState<Picks>({ dates: [], place: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // Set once they're in: the optional tap-to-add step runs before the crew
@@ -209,7 +230,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
     try {
       // Joining turns on texts about the crew (the terms sit under the
       // button), same as the crew page's invite screen.
-      const r = (await Parse.Cloud.run("joinCrewByCode", { code, sms: true, phone: verified || hasPhone ? null : smsPhone || null })) as { crewId: string };
+      const r = (await Parse.Cloud.run("joinCrewByCode", { code, sms: true, phone: verified || hasPhone ? null : smsPhone || null, ...(invite?.party && (picks.dates.length || picks.place) ? { picks } : {}) })) as { crewId: string };
       // A party: straight to its page (it asks for their birthday there).
       if (invite?.party) { router.push(`/birthday/${r.crewId}`); return; }
       setJoinedCrewId(r.crewId);
@@ -246,6 +267,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
 
   const party = invite.party || null;
   const smsOk = hasPhone || smsPhone.replace(/\D/g, "").length >= 10;
+  const needPick = picksNeeded(party, picks);
 
   if (passed) {
     return (
@@ -273,7 +295,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
 
       <Card className={party ? "relative overflow-hidden px-6 pt-7" : ""}>
         {party ? (
-          <Invitation invite={invite} party={party} />
+          <Invitation invite={invite} party={party} picks={picks} onPicks={setPicks} />
         ) : (
           <p className="text-[15px] text-zinc-700">
             Recurring plans with your crew, on your schedule. Leaf picks a place, asks everyone which dates work, and locks {isEvening(invite.usualTime ?? null) ? "the night" : "it in"}.
@@ -284,8 +306,9 @@ export default function JoinCrewClient({ code }: { code: string }) {
           <p className="mt-4 text-[15px] text-zinc-700">This crew is full.</p>
         ) : !signedIn && !joining ? (
           <div className="mt-2">
+            {needPick && <p className="m-0 mt-4 text-center text-[13px] font-semibold text-fm-accent">{needPick} first.</p>}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => setJoining(true)}>{party ? "I'm in" : "Join"}</Button>
+              <Button onClick={() => setJoining(true)} disabled={Boolean(needPick)}>{party ? "I'm in" : "Join"}</Button>
               <Button kind="ghost" onClick={() => setPassed(true)}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
@@ -334,8 +357,9 @@ export default function JoinCrewClient({ code }: { code: string }) {
                 <input value={smsPhone} onChange={(e) => setSmsPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(555) 555-5555" className="mt-1 h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" />
               </label>
             )}
+            {needPick && <p className="m-0 mt-4 text-center text-[13px] font-semibold text-fm-accent">{needPick} first.</p>}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => join()} disabled={busy || !smsOk}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
+              <Button onClick={() => join()} disabled={busy || !smsOk || Boolean(needPick)}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
               <Button kind="ghost" onClick={() => setPassed(true)} disabled={busy}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
