@@ -19,7 +19,7 @@ type Answer = { kinds: string[]; kindOptions: { key: string; label: string }[]; 
 
 const field = "h-11 min-w-0 flex-1 rounded-full border border-fm-line bg-fm-canvas px-4 text-[15px] text-fm-ink placeholder:text-fm-muted focus:border-fm-accent focus:outline-none";
 
-export default function StarterPlaces({ crewName, picked, onPicked, onKinds, onArea, oneTime = false }: {
+export default function StarterPlaces({ crewName, picked, onPicked, onKinds, onArea, oneTime = false, initialKinds }: {
   crewName: string;
   picked: StarterPlace[];
   onPicked: (next: StarterPlace[]) => void;
@@ -27,6 +27,8 @@ export default function StarterPlaces({ crewName, picked, onPicked, onKinds, onA
   onArea: (area: StarterArea | null) => void;
   /** "Just once": the first place tapped is the night's (the others go in the vote). */
   oneTime?: boolean;
+  /** Kinds to start with instead of the ones the name asks for (a kept birthday party: the party's). */
+  initialKinds?: string[];
 }) {
   const [options, setOptions] = useState<{ key: string; label: string }[]>([]);
   const [kinds, setKinds] = useState<string[] | null>(null);
@@ -46,7 +48,8 @@ export default function StarterPlaces({ crewName, picked, onPicked, onKinds, onA
     const t = setTimeout(() => {
       ask({ name: crewName }).then((r) => {
         setOptions(r.kindOptions);
-        if (!kindsTouched.current) { setKinds(r.kinds); onKinds(r.kinds); }
+        const start = initialKinds?.length ? initialKinds : r.kinds;
+        if (!kindsTouched.current) { setKinds(start); onKinds(start); }
       }).catch(() => {});
     }, 500);
     return () => clearTimeout(t);

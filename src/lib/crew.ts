@@ -21,6 +21,8 @@ export type PartyInfo = {
   partySize: number | null;
   decider: "host" | "vote";
   keepGoing: boolean;
+  /** Keeping it going: the kinds of place the party went for (crew starter kinds). */
+  kinds?: string[];
   /** A birthday weekend: its span and plans (each plan is a round in `open`, with `weekendPlan`). */
   weekend?: { start: string; end: string; plans: { kind: string | null; label: string; date: string; time: string }[] } | null;
 };

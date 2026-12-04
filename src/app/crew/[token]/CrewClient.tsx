@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Play, Plus, Search, Settings, Smartphone, UserPlus, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
+import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlaces";
 import Parse from "@/lib/parse-client";
 import { useCrewAuth } from "@/components/crew/useCrewAuth";
 import {
@@ -553,7 +554,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
 
         {/* What needs you */}
         <div className="mt-7 flex min-w-0 flex-col gap-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:gap-14">
-          {party?.keepGoing && me.isOwner && <KeepGoingCard auth={auth} crewName={crew.name} onDone={reload} />}
+          {party?.keepGoing && me.isOwner && <KeepGoingCard auth={auth} crewName={crew.name} ownerName={me.name} kinds={party.kinds || []} onDone={reload} />}
           {crew.lastOneTime && !party && (
             <section className="flex flex-col gap-3 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
               <Eyebrow>{crew.lastOneTime.happened ? `That was the ${ev ? "night" : "day"}` : "It didn't come together"}</Eyebrow>
@@ -3381,28 +3382,105 @@ function WeekendAgenda({ cycles, auth, busy, onAct }: { cycles: CycleView[]; aut
 }
 
 /** After the party: keep the same people going, a night every four weeks. */
-function KeepGoingCard({ auth, crewName, onDone }: { auth: CrewAuth; crewName: string; onDone: () => Promise<void> }) {
+const KEEP_PACES = [{ days: 7, label: "Weekly" }, { days: 14, label: "Every 2 weeks" }, { days: 28, label: "Monthly" }];
+
+/**
+ * After the party, the birthday person can keep the group going: the
+ * new-crew steps, prefilled from the party (keepBirthdayCrew). Nobody is
+ * invited again; everyone who was in stays in.
+ */
+function KeepGoingCard({ auth, crewName, ownerName, kinds, onDone }: { auth: CrewAuth; crewName: string; ownerName: string; kinds: string[]; onDone: () => Promise<void> }) {
+  const first = (ownerName || "").trim().split(/\s+/)[0];
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(first ? `${first}${/s$/i.test(first) ? "\u2019" : "\u2019s"} crew` : "Our crew");
+  const [pace, setPace] = useState(28);
+  const [samePlace, setSamePlace] = useState(false);
+  const [onePlace, setOnePlace] = useState<{ placeId?: string | null; name: string; address?: string | null } | null>(null);
+  const [oneQuery, setOneQuery] = useState("");
+  const [takeTurns, setTakeTurns] = useState(false);
+  const [placeKinds, setPlaceKinds] = useState<string[]>(kinds);
+  const [starter, setStarter] = useState<StarterPlace[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const keep = async () => {
     setBusy(true); setError("");
     try {
-      await run("keepBirthdayCrew", auth, {});
+      await run("keepBirthdayCrew", auth, {
+        name: name.trim(), rhythmDays: pace,
+        ...(samePlace && onePlace ? { fixedPlace: { placeId: onePlace.placeId || null, label: onePlace.name, address: onePlace.address || null } } : {}),
+        hostRotation: !samePlace && takeTurns,
+        placeKinds,
+        starterPlaces: samePlace ? [] : starter,
+      });
       await onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't do that just now.");
       setBusy(false);
     }
   };
+  const pill = (on: boolean) => `flex h-11 items-center justify-center rounded-full border text-sm font-semibold transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink hover:bg-fm-card"}`;
+  const legend = "mb-2 text-sm font-semibold text-fm-ink-2";
   return (
-    <section className="flex flex-col gap-3 rounded-[28px] border border-fm-accent bg-fm-surface p-5 lg:p-7">
+    <section className="flex flex-col gap-4 rounded-[28px] border border-fm-accent bg-fm-surface p-5 lg:p-7">
       <Eyebrow>That was {crewName}</Eyebrow>
       <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">Keep this group going?</h2>
       <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
-        A night out every 4 weeks. Leaf finds the date, picks the place, and asks who&rsquo;s in. Anyone can step out.
+        The same group, a night out on repeat. Leaf finds the date, picks the place, and asks who&rsquo;s in. Anyone can step out.
       </p>
-      {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
-      <div><Button onClick={keep} disabled={busy}>{busy ? "Starting…" : "Keep it going"}</Button></div>
+      {!open ? (
+        <div><Button onClick={() => setOpen(true)}>Keep it going</Button></div>
+      ) : (
+        <>
+          <label className="flex flex-col gap-2">
+            <span className="text-sm font-semibold text-fm-ink-2">Name your crew</span>
+            <input className="h-12 w-full rounded-2xl border border-fm-line bg-fm-canvas px-4 text-base text-fm-ink focus:border-fm-accent focus:outline-none" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" />
+          </label>
+          <fieldset className="m-0 flex flex-col border-0 p-0">
+            <legend className={legend}>How often?</legend>
+            <div className="grid grid-cols-[1fr_1.4fr_1fr] gap-2">
+              {KEEP_PACES.map((p) => <button key={p.days} type="button" aria-pressed={pace === p.days} onClick={() => setPace(p.days)} className={pill(pace === p.days)}>{p.label}</button>)}
+            </div>
+          </fieldset>
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className={legend}>Where do you meet?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([[false, "Somewhere new"], [true, "Same place"]] as const).map(([same, label]) => (
+                <button key={label} type="button" aria-pressed={samePlace === same} onClick={() => setSamePlace(same)} className={pill(samePlace === same)}>{label}</button>
+              ))}
+            </div>
+            {samePlace && (onePlace ? (
+              <div className="flex h-12 items-center gap-2.5 rounded-2xl border border-fm-accent bg-fm-canvas px-4 text-[15px]">
+                <MapPin size={16} aria-hidden className="shrink-0 text-fm-accent" />
+                <span className="min-w-0 flex-1 truncate">{onePlace.name}</span>
+                <button type="button" aria-label="Change the place" onClick={() => { setOnePlace(null); setOneQuery(""); }} className="text-fm-muted hover:text-fm-ink"><X size={16} aria-hidden /></button>
+              </div>
+            ) : (
+              <VenueSearch value={oneQuery} onChange={setOneQuery} onSelect={(v) => setOnePlace({ placeId: v.placeId, name: v.name, address: v.address })} placeholder="The party spot, the usual bar, an address…" className="h-12 w-full rounded-2xl border border-fm-line bg-fm-canvas px-4 text-base text-fm-ink placeholder:text-fm-muted focus:border-fm-accent focus:outline-none" />
+            ))}
+          </fieldset>
+          {!samePlace && (
+            <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+              <legend className={legend}>Who books each night?</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {([[false, "Me"], [true, "Take turns"]] as const).map(([turns, label]) => (
+                  <button key={label} type="button" aria-pressed={takeTurns === turns} onClick={() => setTakeTurns(turns)} className={pill(takeTurns === turns)}>{label}</button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {!samePlace && (
+            <>
+              <p className="m-0 text-xs leading-relaxed text-fm-muted">The party&rsquo;s places are already in the crew&rsquo;s book. Tap more to add them.</p>
+              <StarterPlaces crewName={name} picked={starter} onPicked={setStarter} onKinds={setPlaceKinds} onArea={() => {}} initialKinds={kinds} />
+            </>
+          )}
+          {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
+          <div className="flex items-center gap-3">
+            <Button onClick={keep} disabled={busy || !name.trim() || (samePlace && !onePlace)}>{busy ? "Starting\u2026" : samePlace && !onePlace ? "Pick the place first" : "Start the crew"}</Button>
+            <button type="button" onClick={() => setOpen(false)} className="text-sm font-semibold text-fm-muted hover:text-fm-ink">Not now</button>
+          </div>
+        </>
+      )}
     </section>
   );
 }
