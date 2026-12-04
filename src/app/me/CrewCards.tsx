@@ -575,7 +575,7 @@ export function NeedsYou({ actions, goAgain, extra = [], below = null, onRefresh
             meta: [a.crewName, `${a.dateOptions.length} night${a.dateOptions.length === 1 ? "" : "s"}`, a.venue?.name].filter(Boolean).join(" · "),
             act: <Link className="row-btn primary" href={href}>Vote</Link> };
         case "rsvp":
-          return { key, tag: "RSVP", title: "Are you in?",
+          return { key, tag: "RSVP", title: "Are you in?", inline: true,
             meta: [a.crewName, when(a.chosenOption), a.venue?.name, a.going ? `${a.going} going` : null].filter(Boolean).join(" · "),
             act: <>
               <button className="row-btn primary" disabled={!!busy} onClick={() => run(key, () => call("crewRsvp", { cycleId: a.cycleId, going: true }))}>I&rsquo;m in</button>
