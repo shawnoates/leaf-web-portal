@@ -50,7 +50,8 @@ function Invitation({ invite, party }: { invite: Invite; party: PartyInvite }) {
   const at = one?.set ? iso(one.startsAt) : null;
   const nights = one && !one.set ? one.nights : [];
   // Two stages: an invite to help plan (nights/places still open), then the real invitation once it's set.
-  const settled = party.rounds.length > 0 && party.rounds.every((r) => r.set);
+  // One night and one spot ("It's set") is settled too: Leaf locks it as soon as someone's in.
+  const settled = party.rounds.length > 0 && party.rounds.every((r) => r.set || (r.nights.length === 1 && r.places.length <= 1));
   return (
     <div className="flex flex-col items-center text-center">
       <div className="mb-5 flex gap-1.5" aria-hidden>
@@ -72,14 +73,31 @@ function Invitation({ invite, party }: { invite: Invite; party: PartyInvite }) {
           <p className="m-0 mt-1 text-[15px] text-fm-ink-2">{new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}{one?.places[0] ? ` · ${one.places[0]}` : ""}</p>
         </>
       ) : !settled && one ? (
-        <div className="w-full rounded-2xl border border-dashed border-fm-line px-4 py-4">
-          <p className="m-0 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{nights.length > 1 ? "The nights on the table" : "The night"}</p>
-          <p className="m-0 mt-1.5 font-fm-serif text-[21px] leading-snug">{nights.map((n) => dayFmt(n.date) + timeFmt(n.time)).join("  ·  ")}</p>
+        <div className="flex w-full flex-col gap-4">
+          <div>
+            <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{nights.length > 1 ? `${nights.length} nights to choose from` : "The night"}</p>
+            <div className="flex justify-center gap-2">
+              {nights.map((n) => {
+                const d = new Date(`${n.date}T12:00:00`);
+                return (
+                  <div key={n.date} className="flex w-[84px] flex-col items-center rounded-2xl border border-fm-line bg-fm-canvas py-2.5">
+                    <span className="font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                    <span className="font-fm-serif text-[30px] leading-none">{d.getDate()}</span>
+                    <span className="mt-0.5 text-[11px] text-fm-ink-2">{d.toLocaleDateString("en-US", { month: "short" })}{timeFmt(n.time)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
           {one.places.length > 0 && (
-            <>
-              <p className="m-0 mt-3 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{one.places.length > 1 ? "The spots" : "The spot"}</p>
-              <p className="m-0 mt-1 text-[15px] text-fm-ink-2">{one.places.join(" · ")}</p>
-            </>
+            <div>
+              <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{one.places.length > 1 ? `${one.places.length} spots to choose from` : "The spot"}</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {one.places.map((pl) => (
+                  <span key={pl} className="rounded-full border border-fm-line bg-fm-canvas px-4 py-2 text-[14px] font-semibold">{pl}</span>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       ) : nights.length === 1 ? (
