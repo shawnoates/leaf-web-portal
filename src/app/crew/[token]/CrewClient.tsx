@@ -437,7 +437,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   );
 
   return (
-    <CrewShell wide topBar={<CrewTopBar auth={auth} active="crew" noTabs={partyPlanning} />}>
+    <CrewShell wide topBar={<CrewTopBar auth={auth} active="crew" noTabs={partyPlanning} leafLogo={Boolean(party)} />}>
       {verifyForCalendar && (
         <PhoneVerificationModal
           onClose={() => setVerifyForCalendar(false)}
@@ -1853,6 +1853,9 @@ function CycleCard({
   const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const titleNamesPlace = Boolean(hapTitle && plain(hapTitle).includes(plain(c.venue!.name)));
   // A set birthday night: the party is the headline, where it is right under it, then Add to calendar.
+  // A party still voting: say what the guest is doing, and who has the last word.
+  const partyVote = c.state === "polling" && (c.trigger === "birthday" || partySize !== undefined);
+  const decidedBy = c.decider === "host" ? names[c.birthdayOfId || c.hostId || ""] || null : null;
   const bday = settled && !hapTitle && c.venue?.name && (c.trigger === "birthday" || partySize !== undefined)
     ? `${names[c.birthdayOfId || ""] ? `${names[c.birthdayOfId || ""]}\u2019s` : "The"} Birthday` : null;
 
@@ -1895,7 +1898,7 @@ function CycleCard({
               <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name}</h2>
             </a>
           ) : (
-            <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || "Picking a place…"}</h2>
+            <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || (partyVote ? `Help pick the ${ev ? "night" : "day"}` : "Picking a place…")}</h2>
           )}
           {bday && (
             <a href={placeHref || undefined} target={inApp ? undefined : "_blank"} rel="noreferrer" className="mt-0.5 flex w-fit min-w-0 items-start gap-1.5 text-[15px] text-fm-ink hover:underline underline-offset-4">
@@ -1910,7 +1913,9 @@ function CycleCard({
               ? [hapTitle && !titleNamesPlace ? `at ${c.venue?.name}` : null, chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
               : c.venue?.address && placeHref
                 ? <a href={placeHref} target={inApp ? undefined : "_blank"} rel="noreferrer" className="hover:underline underline-offset-4">{c.venue.address}</a>
-                : c.venue?.address || cycleStatusLine(c, names)}
+                : partyVote
+                  ? [`${Object.keys(c.votes || {}).length} answered so far`, decidedBy ? `${decidedBy} makes the final pick` : null].filter(Boolean).join(" · ")
+                  : c.venue?.address || cycleStatusLine(c, names)}
           </p>
           {/* The set night's forecast, once it's within ~10 days (refreshed every few hours). */}
           {bday && toDate(c.startsAt) && (
@@ -2054,8 +2059,8 @@ function CycleCard({
             </span>
           </div>
           {!calendarSynced && (
-            <div className="flex items-center gap-3 rounded-2xl border border-fm-line-dim px-3.5 py-2.5">
-              <p className="m-0 min-w-0 flex-1 text-[13px] leading-snug text-fm-ink-2">Connect your calendar and Leaf ticks the {ev ? "nights" : "days"} you&rsquo;re free.</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-fm-line-dim px-3.5 py-2.5">
+              <p className="m-0 min-w-[200px] flex-1 basis-full text-[13px] leading-snug text-fm-ink-2 sm:basis-0">Connect your calendar and Leaf ticks the {ev ? "nights" : "days"} you&rsquo;re free.</p>
               <button
                 type="button"
                 onClick={() => onConnectCalendar("google")}
@@ -2092,7 +2097,7 @@ function CycleCard({
               </div>
             </div>
           )}
-          {(c.placeOptions?.length ?? 0) > 1 && <PlaceVote c={c} auth={auth} />}
+          {(c.placeOptions?.length ?? 0) > 1 && <PlaceVote c={c} auth={auth} decidedBy={decidedBy} />}
           <ul className="grid grid-cols-3 gap-2 lg:gap-2.5">
             {c.options.map((o, i) => {
               const clash = c.clashes?.[String(i)];
@@ -2834,7 +2839,7 @@ function SmsOptInBox({ checked, onChange, phone, onPhone, last4 }: {
  * once; the server keeps it (crewPlaceVote). Nobody has to pick: Leaf's pick
  * counts for anyone who doesn't, and the most-voted place wins at close.
  */
-function PlaceVote({ c, auth }: { c: CycleView; auth: CrewAuth }) {
+function PlaceVote({ c, auth, decidedBy = null }: { c: CycleView; auth: CrewAuth; decidedBy?: string | null }) {
   const inApp = useInApp();
   const [mine, setMine] = useState<number | null>(c.myPlaceVote ?? null);
   const [error, setError] = useState("");
@@ -2877,7 +2882,7 @@ function PlaceVote({ c, auth }: { c: CycleView; auth: CrewAuth }) {
           );
         })}
       </ul>
-      <p className="m-0 text-xs text-fm-muted">{mine === null ? "Tap where you'd go. " : ""}The most votes wins when the vote closes; a tie or no votes keeps Leaf&rsquo;s pick.</p>
+      <p className="m-0 text-xs text-fm-muted">{mine === null ? "Tap where you'd go. " : ""}{decidedBy ? `${decidedBy} makes the final pick; your votes help.` : <>The most votes wins when the vote closes; a tie or no votes keeps Leaf&rsquo;s pick.</>}</p>
       {error && <p className="m-0 text-xs text-fm-danger">{error}</p>}
       <Eyebrow>When?</Eyebrow>
     </div>
@@ -3410,7 +3415,7 @@ function PartyAppRow({ set }: { set: boolean }) {
   // The crew page renders after its data loads, on the client, so localStorage is there.
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(PARTY_APP_KEY) === "1"; } catch { return false; } });
   if (hidden) return null;
-  const perks = set ? ["Group chat", "Reminders", "Photos"] : ["Vote updates", "Reminders", "Group chat"];
+  const perks = set ? ["Group chat", "Reminders", "Photos"] : ["Updates", "Reminders", "Group chat"];
   return (
     <div className="relative flex items-center gap-3 overflow-hidden rounded-[24px] border border-fm-line bg-gradient-to-br from-fm-surface to-fm-card py-4 pl-4 pr-4">
       <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-fm-muted hover:text-fm-ink">

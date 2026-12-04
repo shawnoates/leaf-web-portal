@@ -62,7 +62,8 @@ export function CrewShell({ children, wide = false, topBar }: { children: ReactN
 }
 
 /** Friend Mode mark on the left; on desktop, Crew / The book tabs in the middle. */
-export function CrewTopBar({ auth, active, noTabs = false }: { auth: CrewAuth; active: "crew" | "book"; noTabs?: boolean }) {
+/** `leafLogo`: a birthday page shows Leaf's own logo, not the Friend Mode mark. */
+export function CrewTopBar({ auth, active, noTabs = false, leafLogo = false }: { auth: CrewAuth; active: "crew" | "book"; noTabs?: boolean; leafLogo?: boolean }) {
   const tab = (key: "crew" | "book", label: string, href: string) => (
     <Link
       href={href}
@@ -77,8 +78,10 @@ export function CrewTopBar({ auth, active, noTabs = false }: { auth: CrewAuth; a
   return (
     <header className="mx-auto flex h-14 max-w-lg items-center justify-between px-5 pt-3.5 lg:h-[72px] lg:max-w-none lg:border-b lg:border-fm-line-dim lg:px-12 lg:pt-0">
       <div className="flex items-center gap-2.5 lg:w-44">
-        <FriendModeMark width={36} />
-        <Mono className="text-fm-muted">Friend Mode</Mono>
+        {leafLogo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <Link href="/" aria-label="Leaf"><img src="/leaf-logo-white.svg" alt="Leaf" className="h-6 w-auto" /></Link>
+          : <><FriendModeMark width={36} /><Mono className="text-fm-muted">Friend Mode</Mono></>}
       </div>
       {!noTabs && <nav aria-label="Crew" className="hidden gap-1 rounded-full border border-fm-line-dim bg-fm-surface p-1 lg:flex">
         {tab("crew", "Crew", crewHref(auth))}
