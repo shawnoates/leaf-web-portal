@@ -796,7 +796,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               {dates.length === 1 && picked.length === 1 ? (
                 // One night, one spot: nothing to decide. The invite reads "You're invited".
                 <p className="m-0 rounded-2xl border border-fm-line-dim bg-[#16231e] px-4 py-3 text-[14px] text-fm-ink-2">
-                  <span className="font-bold text-fm-ink">It&apos;s set.</span> One night, one spot, so there&apos;s no vote: guests get the invitation and just say if they&apos;re in.
+                  <span className="font-bold text-fm-ink">It&apos;s set.</span>{" "}One night, one spot, so there&apos;s no vote: guests get the invitation and just say if they&apos;re in.
                 </p>
               ) : (
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
