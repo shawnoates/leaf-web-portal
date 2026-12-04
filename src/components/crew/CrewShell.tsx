@@ -62,7 +62,7 @@ export function CrewShell({ children, wide = false, topBar }: { children: ReactN
 }
 
 /** Friend Mode mark on the left; on desktop, Crew / The book tabs in the middle. */
-export function CrewTopBar({ auth, active }: { auth: CrewAuth; active: "crew" | "book" }) {
+export function CrewTopBar({ auth, active, noTabs = false }: { auth: CrewAuth; active: "crew" | "book"; noTabs?: boolean }) {
   const tab = (key: "crew" | "book", label: string, href: string) => (
     <Link
       href={href}
@@ -80,10 +80,10 @@ export function CrewTopBar({ auth, active }: { auth: CrewAuth; active: "crew" | 
         <FriendModeMark width={36} />
         <Mono className="text-fm-muted">Friend Mode</Mono>
       </div>
-      <nav aria-label="Crew" className="hidden gap-1 rounded-full border border-fm-line-dim bg-fm-surface p-1 lg:flex">
+      {!noTabs && <nav aria-label="Crew" className="hidden gap-1 rounded-full border border-fm-line-dim bg-fm-surface p-1 lg:flex">
         {tab("crew", "Crew", crewHref(auth))}
         {tab("book", "The book", crewHref(auth, "book"))}
-      </nav>
+      </nav>}
       <div className="hidden lg:block lg:w-44" />
     </header>
   );

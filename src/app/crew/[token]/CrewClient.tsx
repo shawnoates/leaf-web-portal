@@ -89,6 +89,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const { crew, me, members, names, open, past } = data;
   // A birthday party (/birthday): its own page until it becomes a crew.
   const party = crew.party || null;
+  // A party being planned is just the party: no book, no Discover. They come back once it's over (keepGoing).
+  const partyPlanning = Boolean(party && !party.keepGoing);
   usePartyPath(Boolean(party));
   // A birthday weekend: its plans in order (each is a round).
   const weekend = party?.weekend || null;
@@ -433,7 +435,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   );
 
   return (
-    <CrewShell wide topBar={<CrewTopBar auth={auth} active="crew" />}>
+    <CrewShell wide topBar={<CrewTopBar auth={auth} active="crew" noTabs={partyPlanning} />}>
       {verifyForCalendar && (
         <PhoneVerificationModal
           onClose={() => setVerifyForCalendar(false)}
@@ -761,7 +763,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
 
           {/* A party's page is the party: no book, no Tell Leaf, no pulse (they come back once it's a crew). */}
-          {party ? null : fixedPlace ? (
+          {partyPlanning ? null : fixedPlace ? (
             <section className="flex flex-col gap-2 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
               <Eyebrow>Where</Eyebrow>
               <div className="font-fm-serif text-[28px] leading-tight">{fixedPlace.label}</div>
@@ -1349,7 +1351,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       {/* Ideas for the book (the crew's saves, places like where it's been,
           events nearby, popular) and Search: at the bottom, right above Start
           your own crew. */}
-      {(data.discover?.length ?? 0) > 0 && (
+      {!partyPlanning && (data.discover?.length ?? 0) > 0 && (
         <section className="mt-12 lg:mt-16">
           <DiscoverRow items={data.discover!} auth={auth} canAdd={me.status === "in"} onAdded={reload} searchHref={`${crewHref(auth, "book")}?add=1`} />
         </section>
