@@ -83,6 +83,8 @@ export type CycleView = {
   hostAskedAt?: string | { iso: string } | null;
   /** "Have Leaf book it": Leaf's team is booking a party's table. */
   leafBooking?: { requestedAt: string | { iso: string } } | null;
+  /** Leaf's team couldn't book it: why, and the place it was for. */
+  leafBookingFailed?: { note: string | null; venue: string | null } | null;
   /** The happening behind the night, when it came from one shared into the book. */
   happening?: { title: string | null; description: string | null; imageUrl: string | null; videoUrl: string | null; sourceUrl: string | null } | null;
   cycleId: string;

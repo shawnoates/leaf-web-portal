@@ -2164,10 +2164,22 @@ function CycleCard({
           </div>}
 
           {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && c.leafBooking && (
-            <p className="m-0 rounded-[18px] bg-fm-card px-4 py-3.5 text-sm leading-snug text-fm-ink-2">Leaf is booking this one{partySize ? ` for ${partySize}` : ""}. You&rsquo;ll hear as soon as the table&rsquo;s held.</p>
+            <div className="flex flex-col gap-3 rounded-[18px] bg-fm-card px-4 py-3.5">
+              <p className="m-0 text-sm leading-snug text-fm-ink-2">Leaf is booking this one{partySize ? ` for ${partySize}` : ""}. You&rsquo;ll get a text as soon as the table&rsquo;s held, usually within a few hours.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button kind="ghost" small disabled={busy !== null} onClick={() => onAct("leafunbook", () => run("cancelLeafBooking", auth, { cycleId: c.cycleId }))}>
+                  I&rsquo;ll book it myself
+                </Button>
+              </div>
+            </div>
           )}
           {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && !c.leafBooking && (
             <div className="flex flex-col gap-3 rounded-[18px] bg-fm-card px-4 py-3.5">
+              {c.leafBookingFailed && (
+                <p className="m-0 text-sm leading-snug text-fm-ink">
+                  Leaf couldn&rsquo;t book {c.leafBookingFailed.venue || "it"}{c.leafBookingFailed.note ? `: ${c.leafBookingFailed.note}` : "."} Move the night or change the place and ask Leaf again, or book it yourself.
+                </p>
+              )}
               <p className="m-0 text-sm leading-snug text-fm-ink-2">You&rsquo;re booking this one. Tap when it&rsquo;s done and Leaf tells everyone.</p>
               {partySize !== undefined && <p className="m-0 text-[13px] leading-snug text-fm-muted">{bookingTips(partySize)}</p>}
               <div className="flex flex-wrap gap-2">
