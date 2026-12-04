@@ -1087,34 +1087,35 @@ function LivePreview({ first, forOther = false, bdayAt, daysAway, areaLabel, siz
 
 /** Phones: a slim strip of the party so far, above each step. */
 function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway: number | null; picked: PartyPlace[]; dates: { date: string }[] }) {
-  // The desktop live preview, folded into one card: name and countdown, the spots' photos, the nights.
+  // The desktop live preview, folded into one card: name and countdown, then the spots' photos and the nights.
   return (
-    <div className="flex items-center gap-3 rounded-[20px] border border-[#1f2e28] bg-[#0c1411] px-3.5 py-3" aria-label="Your party so far">
-      <div className="min-w-0 flex-1">
-        <span className="block truncate font-fm-serif text-[22px] leading-none">{possessive(first)} Birthday</span>
-        {daysAway !== null && <span className="mt-1 block font-fm-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>{daysAway === 0 ? "Today" : `In ${daysAway} day${daysAway === 1 ? "" : "s"}`}</span>}
+    <div className="flex flex-col gap-2.5 rounded-[20px] border border-[#1f2e28] bg-[#0c1411] px-3.5 py-3" aria-label="Your party so far">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate font-fm-serif text-[22px] leading-none">{possessive(first)} Birthday</span>
+        {daysAway !== null && <span className="shrink-0 font-fm-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>{daysAway === 0 ? "Today" : `In ${daysAway} day${daysAway === 1 ? "" : "s"}`}</span>}
       </div>
-      {picked.length > 0 && (
-        <div className="flex shrink-0 pl-2">
-          {picked.slice(0, 4).map((p, i) => (
-            <span key={p.placeId} className="-ml-2 h-9 w-9 overflow-hidden rounded-full border-2 border-[#0c1411] bg-fm-card" style={{ transform: `rotate(${(i % 2 ? 1 : -1) * 4}deg)` }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {p.photo ? <img src={p.photo} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-[12px] font-bold" style={{ background: CONFETTI[i % CONFETTI.length], color: "#0f1a16" }}>{p.name[0]}</span>}
-            </span>
-          ))}
-        </div>
-      )}
-      {dates.length > 0 && (
-        <div className="flex shrink-0 gap-1">
-          {dates.slice(0, 3).map((d) => {
-            const x = new Date(`${d.date}T12:00:00`);
-            return (
-              <span key={d.date} className="flex w-8 flex-col items-center rounded-lg bg-fm-surface py-1">
-                <span className="font-fm-mono text-[8px] uppercase text-fm-muted">{x.toLocaleDateString("en-US", { weekday: "short" })}</span>
-                <span className="font-fm-serif text-[15px] leading-none">{x.getDate()}</span>
+      {(picked.length > 0 || dates.length > 0) && (
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center pl-2">
+            {picked.slice(0, 4).map((p, i) => (
+              <span key={p.placeId} className="-ml-2 h-8 w-8 overflow-hidden rounded-full border-2 border-[#0c1411] bg-fm-card" style={{ transform: `rotate(${(i % 2 ? 1 : -1) * 4}deg)` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {p.photo ? <img src={p.photo} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-[11px] font-bold" style={{ background: CONFETTI[i % CONFETTI.length], color: "#0f1a16" }}>{p.name[0]}</span>}
               </span>
-            );
-          })}
+            ))}
+            {picked.length > 0 && <span className="ml-2 text-[12px] font-semibold text-fm-ink-2">{picked.length} spot{picked.length > 1 ? "s" : ""}</span>}
+          </div>
+          <div className="flex gap-1">
+            {dates.slice(0, 3).map((d) => {
+              const x = new Date(`${d.date}T12:00:00`);
+              return (
+                <span key={d.date} className="flex w-8 flex-col items-center rounded-lg bg-fm-surface py-1">
+                  <span className="font-fm-mono text-[8px] uppercase text-fm-muted">{x.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                  <span className="font-fm-serif text-[15px] leading-none">{x.getDate()}</span>
+                </span>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
