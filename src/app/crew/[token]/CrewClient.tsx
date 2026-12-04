@@ -3399,7 +3399,7 @@ function KeepGoingCard({ auth, crewName, onDone }: { auth: CrewAuth; crewName: s
       <Eyebrow>That was {crewName}</Eyebrow>
       <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">Keep this group going?</h2>
       <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
-        Same people, a night out every month. Leaf finds the date, picks the place, and asks who&rsquo;s in. Anyone can step out.
+        A night out every 4 weeks. Leaf finds the date, picks the place, and asks who&rsquo;s in. Anyone can step out.
       </p>
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
       <div><Button onClick={keep} disabled={busy}>{busy ? "Starting…" : "Keep it going"}</Button></div>
