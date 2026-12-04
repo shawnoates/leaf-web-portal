@@ -364,9 +364,12 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     setPlans((list) => [...list, { id: `${kind}-${Date.now()}`, kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, slot.day), time: slot.time, placeIds: defaultSpots(kind, used) }]);
   };
 
+  // Sent by the person themself (Messages or the share sheet), so it's in their voice.
+  const whose = forOther ? `${possessive(first)} birthday` : "My birthday";
+  const helping = forOther ? "I'm planning it with Leaf" : "Leaf is helping me plan it";
   const inviteText = weekendMode && plans.length
-    ? `${possessive(first)} birthday weekend is coming up and Leaf is planning it: ${weekendLine(sortedPlans)}. Say which ones you're in for:`
-    : `${possessive(first)} birthday is coming up and Leaf is planning it. Pick where and when:`;
+    ? `${whose} weekend is coming up and ${helping}: ${weekendLine(sortedPlans)}. Help me pick which ones you're in for:`
+    : `${whose} is coming up and ${helping}. Help me pick where and when:`;
   // A new message in Messages with the invite typed in; they pick the group chat.
   // "sms:?&body=" opens on both iPhone and Android.
   const smsHref = created ? `sms:?&body=${encodeURIComponent(`${inviteText}\n${created.inviteLink}`)}` : "";
