@@ -78,6 +78,22 @@ const field = "h-12 w-full rounded-2xl border border-fm-line-dim bg-fm-surface p
 const label = "font-fm-mono text-[11px] uppercase tracking-[0.12em] text-fm-muted";
 const question = "m-0 font-fm-serif text-[34px] font-normal leading-[1.02] lg:text-[52px]";
 
+/**
+ * BirthdayStart (the Meta Pixel event the Leads ads optimize for), once per
+ * visit: tapping Start again after going back, or after a reload in the same
+ * tab, isn't a new start.
+ */
+function trackStartOnce(variant: string) {
+  const key = "leaf_bday_start_sent";
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    // Storage blocked (private mode): count it, as before.
+  }
+  trackMarketingEvent("birthday_cta_click", { variant });
+}
+
 export default function BirthdayClient({ variant = "default" }: { variant?: string }) {
   const router = useRouter();
   const hero = HEROES[variant] || HEROES.default;
@@ -404,7 +420,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   );
 
   if (step === "landing") {
-    return <Landing hero={hero} onStart={() => { trackMarketingEvent("birthday_cta_click", { variant }); go("about"); }} />;
+    return <Landing hero={hero} onStart={() => { trackStartOnce(variant); go("about"); }} />;
   }
 
   const stepClass = dir === "forward" ? s.stepForward : s.stepBack;
