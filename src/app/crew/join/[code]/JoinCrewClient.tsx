@@ -366,7 +366,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
           <div className="mt-2">
             {!hasPhone && (
               <label className="mt-3 block">
-                <span className="block text-xs text-zinc-500">Mobile number, for texts</span>
+                <span className="block text-xs text-zinc-500">Your mobile number. We&rsquo;ll text you {party ? "the party plans" : "the crew&rsquo;s plans"}.</span>
                 <input value={smsPhone} onChange={(e) => setSmsPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(555) 555-5555" className="mt-1 h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" />
               </label>
             )}
