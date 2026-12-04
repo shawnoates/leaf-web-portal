@@ -1233,8 +1233,7 @@ function DashboardView({
           )}
           <div className="topbar-r">
             <div className="topbar-acts">
-              <button className="pill alt" onClick={() => setStartCrew({ people: [], name: "" })}>+ Start a crew</button>
-              <button className="pill" onClick={openCreate}>+ New plan</button>
+              <NewMenu onPlan={openCreate} onCrew={() => setStartCrew({ people: [], name: "" })} />
             </div>
             <PointsChip />
             {!inApp && (
@@ -3571,6 +3570,32 @@ function OtpModal({ onVerified }: { onVerified: () => void | Promise<void> }) {
 }
 
 // ---- Scoped CSS (design tokens from the /me handoff spec) ------------------
+/** One "+ New" button in the header: a plan (one night) or a crew (the same people, again and again). */
+function NewMenu({ onPlan, onCrew }: { onPlan: () => void; onCrew: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const pick = (fn: () => void) => () => { setOpen(false); fn(); };
+  return (
+    <div className="newmenu" ref={ref}>
+      <button className="pill" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>+ New</button>
+      {open && (
+        <div className="newmenu-pop" role="menu">
+          <button role="menuitem" onClick={pick(onPlan)}><b>Plan</b><span>One night, on your calendar</span></button>
+          <button role="menuitem" onClick={pick(onCrew)}><b>Crew</b><span>The same people, again and again</span></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const CSS = `
 .leafme{
   --ink:#17150f; --body:#6f6a5f; --muted:#8b8578; --faint:#c9c4b8;
@@ -3602,6 +3627,12 @@ const CSS = `
 .leafme .brand-logo{height:22px;width:auto;display:block}
 .leafme .topbar-r{display:flex;align-items:center;gap:14px}
 .leafme .topbar-acts{display:flex;align-items:center;gap:10px}
+.leafme .newmenu{position:relative}
+.leafme .newmenu-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:40;min-width:240px;background:#fff;border:1px solid var(--edge);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:6px}
+.leafme .newmenu-pop button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;background:none;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;font:inherit;color:var(--ink)}
+.leafme .newmenu-pop button:hover{background:var(--fill)}
+.leafme .newmenu-pop b{font-size:13.5px;font-weight:500}
+.leafme .newmenu-pop span{font-size:12px;color:var(--body)}
 .leafme .topbar.inapp{background:transparent;border-bottom:0}
 .leafme .topbar.inapp .topbar-in{justify-content:flex-end}
 .leafme .pill{border:0;background:var(--ink);color:#fff;font-size:12px;font-weight:500;
@@ -4089,7 +4120,9 @@ const CSS = `
   /* Brand, points and avatar on top; the two actions get their own row. */
   .leafme .topbar-r{display:contents}
   .leafme .topbar-acts{order:3;width:100%}
-  .leafme .topbar-acts .pill{flex:1 1 0;padding:11px 0;font-size:12.5px;text-align:center}
+  .leafme .topbar-acts .newmenu{flex:1 1 0}
+  .leafme .topbar-acts .pill{width:100%;padding:11px 0;font-size:12.5px;text-align:center}
+  .leafme .newmenu-pop{left:0;right:0;min-width:0}
   .leafme .pill{padding:9px 14px;font-size:11.5px}
   .leafme .who span{display:none}
   .leafme .ava{width:30px;height:30px;font-size:11.5px}
