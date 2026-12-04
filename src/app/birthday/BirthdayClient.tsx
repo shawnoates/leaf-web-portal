@@ -393,7 +393,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
   const preview = (
     <LivePreview
-      first={first} forOther={forOther} bdayAt={bdayAt} daysAway={daysAway} areaLabel={center?.label && center.label !== "Near you" ? center.label : areaText.trim()}
+      first={first} forOther={forOther} bdayAt={bdayAt} areaLabel={center?.label && center.label !== "Near you" ? center.label : areaText.trim()}
       size={size} picked={picked} dates={weekendMode ? sortedPlans : dates} guests={0} step={step}
     />
   );
@@ -1036,13 +1036,16 @@ function Confetti({ count }: { count: number }) {
 }
 
 /** Desktop's left half: the party page as it'll look, filling in as you go. */
-function LivePreview({ first, forOther = false, bdayAt, daysAway, areaLabel, size, picked, dates, guests, step }: {
-  first: string; forOther?: boolean; bdayAt: Date | null; daysAway: number | null; areaLabel: string; size: number;
+function LivePreview({ first, forOther = false, bdayAt, areaLabel, size, picked, dates, guests, step }: {
+  first: string; forOther?: boolean; bdayAt: Date | null; areaLabel: string; size: number;
   picked: PartyPlace[]; dates: { date: string; time: string }[]; guests: number; step: Step;
 }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
   const ms = bdayAt ? Math.max(0, bdayAt.getTime() - now.getTime()) : 0;
+  // Days, hours and minutes from the same clock, as the party page counts them
+  // (calendar days, "That's in 16 days", read one more until midnight).
+  const days = Math.floor(ms / 86_400_000);
   const hrs = Math.floor(ms / 3_600_000) % 24;
   const mins = Math.floor(ms / 60_000) % 60;
   return (
@@ -1052,7 +1055,7 @@ function LivePreview({ first, forOther = false, bdayAt, daysAway, areaLabel, siz
         {first ? <>{possessive(first)}<br />Birthday</> : <span className="text-fm-line">{forOther ? "Their" : "Your"}<br />Birthday</span>}
       </h2>
       <div className="flex max-w-[420px] gap-2.5">
-        {[[daysAway ?? "–", "Days"], [bdayAt ? String(hrs).padStart(2, "0") : "–", "Hrs"], [bdayAt ? String(mins).padStart(2, "0") : "–", "Min"]].map(([n, l], i) => (
+        {[[bdayAt ? days : "–", "Days"], [bdayAt ? String(hrs).padStart(2, "0") : "–", "Hrs"], [bdayAt ? String(mins).padStart(2, "0") : "–", "Min"]].map(([n, l], i) => (
           <span key={String(l)} className="flex flex-1 flex-col items-center rounded-2xl bg-fm-surface py-3">
             <span className={`font-fm-serif text-[38px] leading-none ${i === 2 && bdayAt ? s.blink : ""}`}>{n}</span>
             <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
