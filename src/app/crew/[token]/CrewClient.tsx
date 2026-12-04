@@ -3415,7 +3415,7 @@ function PartyAppRow({ set }: { set: boolean }) {
     <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
       <div className="min-w-0 flex-1">
         <div className="text-[15px] font-semibold">{set ? "It's set. Get the Leaf app" : "Get the Leaf app"}</div>
-        <div className="truncate text-[12px] text-fm-muted">{set ? "The plan, the group chat and reminders" : "The party chat and reminders, on your phone"}</div>
+        <div className="truncate text-[12px] text-fm-muted">{set ? "Group chat and reminders" : "Party chat and reminders"}</div>
       </div>
       <a href={LEAF_APP_URL} target="_blank" rel="noreferrer" className="inline-flex h-10 shrink-0 items-center rounded-full bg-fm-ink px-4 text-sm font-semibold text-fm-canvas">Get it</a>
       <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
