@@ -16,6 +16,8 @@ export type GenerateSource =
 const META_EVENTS: Record<string, { name: string; standard?: boolean }> = {
   homepage_birthday_cta_click: { name: "BirthdayStart" },
   homepage_birthday_step: { name: "BirthdayStep" },
+  // Switched between "It's my birthday" and "Someone else's" ({ whose, variant }).
+  homepage_birthday_whose: { name: "BirthdayWhose" },
   homepage_birthday_party_created: { name: "Lead", standard: true },
   homepage_birthday_invite_sms: { name: "BirthdayInviteSms" },
 };

@@ -304,7 +304,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         area: (() => { const c = center || foundCenter; return c ? { lat: c.lat, lng: c.lng, label: (c.label && c.label !== "Near you" ? c.label : null) || areaText.trim() || null } : null; })(),
       });
       setCreated(r);
-      trackMarketingEvent("birthday_party_created", { places: picked.length, dates: weekendMode ? plans.length : dates.length, guests: phones.length, decider, variant, weekend: weekendMode });
+      trackMarketingEvent("birthday_party_created", { whose: forOther ? "someone_else" : "mine", places: picked.length, dates: weekendMode ? plans.length : dates.length, guests: phones.length, decider, variant, weekend: weekendMode });
       go("sent");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't plan the party. Try again.");
@@ -440,7 +440,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               <h1 className={question}>{forOther ? "Whose birthday are you planning?" : "When's your birthday?"}</h1>
               <div role="radiogroup" aria-label="Whose birthday" className="grid grid-cols-2 gap-1 rounded-full bg-[#16231e] p-1">
                 {[{ v: false, t: "It's my birthday" }, { v: true, t: "Someone else's" }].map((o) => (
-                  <button key={o.t} type="button" role="radio" aria-checked={forOther === o.v} onClick={() => { setForOther(o.v); setError(""); }}
+                  <button key={o.t} type="button" role="radio" aria-checked={forOther === o.v} onClick={() => { if (o.v !== forOther) trackMarketingEvent("birthday_whose", { whose: o.v ? "someone_else" : "mine", variant }); setForOther(o.v); setError(""); }}
                     className={`h-10 rounded-full text-[14px] font-bold transition ${forOther === o.v ? "bg-fm-surface text-fm-ink" : "text-fm-muted hover:text-fm-ink-2"}`}>
                     {o.t}
                   </button>
