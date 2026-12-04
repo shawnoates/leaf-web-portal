@@ -500,7 +500,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] font-semibold">Invite people</div>
-                  <div className="truncate text-[12px] text-fm-muted">Anyone with the link can join</div>
+                  <div className="text-[12px] leading-snug text-fm-muted">Anyone with the link</div>
                 </div>
                 {onPhone && (
                   <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} aria-label="Text the invite" className="flex h-10 items-center gap-1.5 rounded-full bg-fm-accent px-4 text-[13px] font-bold text-fm-canvas">
@@ -1869,11 +1869,14 @@ function CycleCard({
   // "Dinner at Apapachó" already says where: no "at Apapacho" under it.
   const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const titleNamesPlace = Boolean(hapTitle && plain(hapTitle).includes(plain(c.venue!.name)));
+  // A set birthday night: the party is the headline, where it is right under it, then Add to calendar.
+  const bday = settled && !hapTitle && c.venue?.name && (c.trigger === "birthday" || partySize !== undefined)
+    ? `${names[c.birthdayOfId || ""] ? `${names[c.birthdayOfId || ""]}\u2019s` : "The"} Birthday` : null;
 
   return (
     <Card className="flex flex-col gap-4 lg:gap-5">
       <div className="flex items-center justify-between gap-3">
-        <Eyebrow>{stateWord ? `${who} · ${stateWord}` : who}</Eyebrow>
+        <Eyebrow>{bday && stateWord ? stateWord : stateWord ? `${who} · ${stateWord}` : who}</Eyebrow>
         {c.state === "polling" && closes && (
           <span className="text-xs text-fm-muted lg:text-[13px]">Closes {closes.toLocaleDateString("en-US", { weekday: "short", hour: "numeric" })}</span>
         )}
@@ -1898,7 +1901,7 @@ function CycleCard({
           {settled && c.planId ? (
             // A set night is a plan: its title opens it (the app opens it natively).
             <a href={`/p/${c.planId}${c.myInviteId ? `?n=${c.myInviteId}` : ""}`} className="w-fit hover:underline decoration-fm-line underline-offset-4">
-              <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{hapTitle || c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
+              <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{bday || hapTitle || c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
             </a>
           ) : c.state === "picking" && (c.proposedPlaces?.length ?? 0) > 1 ? (
             // A party before its vote: several spots are on the table, so no one place in the title.
@@ -1911,14 +1914,27 @@ function CycleCard({
           ) : (
             <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || "Picking a place…"}</h2>
           )}
+          {bday && (
+            <a href={placeHref || undefined} target={inApp ? undefined : "_blank"} rel="noreferrer" className="mt-0.5 flex w-fit min-w-0 items-start gap-1.5 text-[15px] text-fm-ink hover:underline underline-offset-4">
+              <MapPin size={15} aria-hidden className="mt-[3px] shrink-0 text-fm-accent" />
+              <span className="min-w-0"><span className="font-semibold">{c.venue!.name}</span>{c.venue!.address ? <span className="text-fm-muted"> · {c.venue!.address}</span> : null}</span>
+            </a>
+          )}
           <p className="m-0 text-sm text-fm-muted">
-            {settled && c.chosenOption
+            {bday && c.chosenOption
+              ? [chosen?.dow, timeLabel(c.chosenOption.time)].filter(Boolean).join(" · ")
+              : settled && c.chosenOption
               ? [hapTitle && !titleNamesPlace ? `at ${c.venue?.name}` : null, chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
               : c.venue?.address && placeHref
                 ? <a href={placeHref} target={inApp ? undefined : "_blank"} rel="noreferrer" className="hover:underline underline-offset-4">{c.venue.address}</a>
                 : c.venue?.address || cycleStatusLine(c, names)}
           </p>
           {/* The set night's forecast, once it's within ~10 days (refreshed every few hours). */}
+          {bday && toDate(c.startsAt) && (
+            <button type="button" onClick={() => downloadIcs(bday, toDate(c.startsAt)!, c)} className="mt-1 inline-flex w-fit items-center gap-2 rounded-full border border-fm-line px-3.5 py-1.5 text-[13px] font-semibold text-fm-ink hover:border-fm-ink-2">
+              <CalendarDays size={14} aria-hidden /> Add to calendar
+            </button>
+          )}
           {settled && c.chosenOption && c.weather?.[c.chosenOption.date] && (
             <p className="m-0 flex items-center gap-1.5 text-sm text-fm-ink-2">
               <span className="font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">Forecast</span>
@@ -3240,7 +3256,7 @@ function PartyCountdown({ party, cycle: first, cycles = [], title }: { party: No
           ))}
         </div>
       )}
-      {(weekend ? set.length > 0 : locked) && (
+      {weekend && set.length > 0 && (
         <button type="button" onClick={ics} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
           <CalendarDays size={15} aria-hidden /> {weekend ? `Add the weekend to calendar (${set.length} ${set.length === 1 ? "plan" : "plans"})` : "Add to calendar"}
         </button>
@@ -3411,16 +3427,37 @@ function PartyAppRow({ set }: { set: boolean }) {
   // The crew page renders after its data loads, on the client, so localStorage is there.
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(PARTY_APP_KEY) === "1"; } catch { return false; } });
   if (hidden) return null;
+  const perks = set ? ["Group chat", "Reminders", "Photos after"] : ["Party chat", "Vote updates", "Reminders"];
   return (
-    <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-semibold">{set ? "It's set. Get the Leaf app" : "Get the Leaf app"}</div>
-        <div className="truncate text-[12px] text-fm-muted">{set ? "Group chat and reminders" : "Party chat and reminders"}</div>
-      </div>
-      <a href={LEAF_APP_URL} target="_blank" rel="noreferrer" className="inline-flex h-10 shrink-0 items-center rounded-full bg-fm-ink px-4 text-sm font-semibold text-fm-canvas">Get it</a>
-      <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
-        <X size={16} aria-hidden />
+    <div className="relative flex items-center gap-3.5 overflow-hidden rounded-[24px] border border-fm-line bg-gradient-to-br from-fm-surface to-fm-card p-3.5 pr-4">
+      <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
+        <X size={14} aria-hidden />
       </button>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/leaf-mark.png" alt="" className="h-14 w-14 shrink-0 rounded-[14px] bg-white object-contain p-2 shadow-sm" />
+      <div className="min-w-0 flex-1 pr-5">
+        <div className="text-[15px] font-semibold leading-tight">{set ? "It\u2019s set. Bring it with you" : "Follow the party in Leaf"}</div>
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] text-fm-muted">
+          {perks.map((p) => <span key={p} className="inline-flex items-center gap-1"><Check size={11} aria-hidden className="text-fm-accent" />{p}</span>)}
+        </div>
+        <a href={LEAF_APP_URL} target="_blank" rel="noreferrer" className="mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-full bg-fm-ink px-4 text-[13px] font-bold text-fm-canvas">
+          <svg viewBox="0 0 384 512" width="12" height="12" aria-hidden fill="currentColor"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+          Get the app
+        </a>
+      </div>
     </div>
   );
+}
+
+/** One night as an .ics download. */
+function downloadIcs(title: string, at: Date, c: CycleView) {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const clean = (x: string) => x.replace(/[,;\n]/g, " ");
+  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Leaf//Birthday//EN", "BEGIN:VEVENT", `UID:${c.cycleId}@leaf`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(at)}`,
+    `DTEND:${stamp(new Date(at.getTime() + 3 * 3_600_000))}`, `SUMMARY:${clean(title)}`, c.venue?.name ? `LOCATION:${clean([c.venue.name, c.venue.address].filter(Boolean).join(" "))}` : "",
+    `URL:${window.location.href}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" }));
+  a.download = "birthday.ics";
+  a.click();
 }
