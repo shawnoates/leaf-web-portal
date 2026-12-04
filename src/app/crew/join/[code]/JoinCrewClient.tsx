@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import { setVerifiedUserCookie, getVerifiedUserCookie } from "@/lib/verified-user";
 import { CrewShell, Card, Button } from "@/components/crew/CrewShell";
@@ -26,7 +27,7 @@ type Invite = {
 };
 type PartyInvite = {
   birthday: string | null; partySize: number | null; decider: "host" | "vote"; weekend: boolean;
-  rounds: { places: string[]; nights: { date: string; time: string | null }[]; set: boolean; startsAt: string | { iso: string } | null; label: string | null }[];
+  rounds: { places: string[]; placeInfo?: { name: string; url: string; photo?: string | null; category?: string | null }[]; nights: { date: string; time: string | null }[]; set: boolean; startsAt: string | { iso: string } | null; label: string | null }[];
 };
 
 const dayFmt = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -108,13 +109,25 @@ function Invitation({ invite, party, picks, onPicks }: { invite: Invite; party: 
             <div>
               <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{one.places.length > 1 ? "Where would you like to go?" : "The spot"}</p>
               <div className="flex flex-wrap justify-center gap-2">
-                {one.places.map((pl) => (
-                  <button key={pl} type="button" aria-pressed={picks.place === pl} disabled={one.places.length < 2}
-                    onClick={() => onPicks({ ...picks, place: picks.place === pl ? null : pl })}
-                    className={`rounded-full px-4 py-2 text-[14px] font-semibold transition ${picks.place === pl ? "border-2 border-fm-accent bg-fm-card text-fm-accent" : "border border-fm-line bg-fm-canvas"}`}>
-                    {picks.place === pl ? "✓ " : ""}{pl}
-                  </button>
-                ))}
+                {one.places.map((pl) => {
+                  const info = one.placeInfo?.find((x) => x.name === pl) || { name: pl, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pl)}`, photo: null, category: null };
+                  const on = picks.place === pl;
+                  return (
+                    <span key={pl} className={`inline-flex items-center rounded-full transition ${on ? "border-2 border-fm-accent bg-fm-card" : "border border-fm-line bg-fm-canvas"}`}>
+                      <button type="button" aria-pressed={on} disabled={one.places.length < 2}
+                        onClick={() => onPicks({ ...picks, place: on ? null : pl })}
+                        className={`inline-flex items-center gap-2 py-1.5 pl-1.5 pr-2 text-left text-[14px] font-semibold ${on ? "text-fm-accent" : "text-fm-ink"}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {info.photo ? <img src={info.photo} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="w-1.5" aria-hidden />}
+                        <span className="flex flex-col leading-tight">{on ? "✓ " : ""}{pl}{info.category && <span className="text-[11px] font-normal text-fm-muted">{info.category}</span>}</span>
+                      </button>
+                      {/* More about the place, without picking it. */}
+                      <a href={info.url} target="_blank" rel="noreferrer" aria-label={`More about ${pl}`} className="mr-1.5 flex h-7 w-7 items-center justify-center rounded-full text-fm-muted hover:bg-fm-line-dim hover:text-fm-ink">
+                        <ArrowUpRight size={14} aria-hidden />
+                      </a>
+                    </span>
+                  );
+                })}
               </div>
             </div>
           )}

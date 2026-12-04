@@ -12,6 +12,9 @@ import Parse from "@/lib/parse-client";
 export type CrewAuth = { token: string } | { crewId: string };
 
 /** A birthday party's settings (crew-party.js on the server). `birthday`: 'MM-DD'. */
+/** A party's place with where to read more (its Google Maps page). */
+export type PartyPlaceInfo = { name: string; url: string; address?: string | null; photo?: string | null; category?: string | null; neighborhood?: string | null };
+
 export type PartyInfo = {
   birthdayOfId: string | null;
   birthday: string | null;
@@ -71,7 +74,7 @@ export type CycleState = "picking" | "polling" | "locked" | "booked" | "done" | 
 
 export type CycleView = {
   /** A party round before its vote opens: the places on the table (names). */
-  proposedPlaces?: string[] | null;
+  proposedPlaces?: (string | PartyPlaceInfo)[] | null;
   /** A set night at a time its place is closed (its opening hours). */
   closedThen?: boolean;
   /** A party the birthday person decides ('host'): they pick the night (pickPartyNight). */

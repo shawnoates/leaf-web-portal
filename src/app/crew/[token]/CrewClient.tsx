@@ -1966,11 +1966,22 @@ function CycleCard({
               );
             })}
           </div>
-          {(c.proposedPlaces?.length ?? 0) > 1 && (
+          {(c.proposedPlaces?.length ?? 0) > 0 && (
             <>
-              <Mono className="text-[10px] text-fm-muted">The spots on the vote</Mono>
+              <Mono className="text-[10px] text-fm-muted">{(c.proposedPlaces?.length ?? 0) > 1 ? "The spots on the vote" : "The spot"}</Mono>
               <div className="flex flex-wrap gap-2">
-                {c.proposedPlaces!.map((p) => <span key={p} className="rounded-full border border-fm-line bg-fm-canvas px-4 py-2 text-[14px] font-semibold">{p}</span>)}
+                {c.proposedPlaces!.map((p) => {
+                  const info = typeof p === "string" ? { name: p, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`, photo: null, category: null } : p;
+                  return (
+                    // Opens the place (Google Maps: photos, menu, reviews).
+                    <a key={info.name} href={info.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-fm-line bg-fm-canvas py-1.5 pl-1.5 pr-4 text-[14px] font-semibold text-fm-ink no-underline transition hover:border-fm-ink-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {info.photo ? <img src={info.photo} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="h-7 w-1" aria-hidden />}
+                      <span className="flex flex-col leading-tight">{info.name}{info.category && <span className="text-[11px] font-normal text-fm-muted">{info.category}</span>}</span>
+                      <ArrowUpRight size={13} className="text-fm-muted" aria-hidden />
+                    </a>
+                  );
+                })}
               </div>
             </>
           )}
