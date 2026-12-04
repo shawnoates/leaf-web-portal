@@ -16,10 +16,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import VenueSearch from "@/components/VenueSearch";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Check, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
-  MessageCircle,
+  MessageCircle, Search,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
@@ -100,6 +101,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   // On the picks step: searching somewhere else.
   const [moving, setMoving] = useState(false);
   const [moveText, setMoveText] = useState("");
+  // On the picks step: a spot of their own (Google search), added to the picks.
+  const [ownQuery, setOwnQuery] = useState("");
   // The vibe
   const [kinds, setKinds] = useState<string[]>([]);
   const [popped, setPopped] = useState<string | null>(null);
@@ -591,6 +594,20 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   <span className="text-fm-muted">·</span> Search somewhere else
                 </button>
               )}
+              <div className="relative">
+                <Search size={16} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-fm-muted" aria-hidden />
+                <VenueSearch
+                  value={ownQuery}
+                  onChange={setOwnQuery}
+                  placeholder="Know a spot? Search for it"
+                  className={`${field} pl-11`}
+                  onSelect={(v) => {
+                    setOwnQuery("");
+                    if (picked.some((x) => x.placeId === v.placeId)) return;
+                    togglePlace({ placeId: v.placeId, name: v.name, address: v.address || null, shortAddress: v.address ? v.address.split(",")[0] : null, category: null, rating: null, reviews: 0, lat: null, lng: null, photo: null, price: null, reservable: false, goodForGroups: false, kind: null, kindLabel: null });
+                  }}
+                />
+              </div>
               {places && shown.length > 0 && (
                 <PartyPicksMap places={shown} picked={picked.map((p) => p.placeId)} center={center || foundCenter} active={activePlace} onPin={showCard} onSearchArea={searchMapArea} />
               )}
