@@ -158,7 +158,31 @@ export async function createBirthdayParty(params: {
   /** Planning it for someone else: their first name (then `name` is theirs too), phone, and whether it's a surprise. */
   honoree?: { name: string; phone: string; surprise: boolean } | null;
 }): Promise<PartyCreated> {
-  return Parse.Cloud.run("createBirthdayParty", { ...params, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  return Parse.Cloud.run("createBirthdayParty", { ...params, attribution: adAttribution(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+}
+
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"] as const;
+const AD_KEY = "leaf:birthday-ad";
+
+/**
+ * Which ad brought them: the utm_* tags on the link, kept for this tab so a
+ * reload or a step that drops the query string doesn't lose them. Saved on
+ * the party (friendMode.party.attribution).
+ */
+export function adAttribution(): Record<string, string> | null {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  const fromUrl = Object.fromEntries(UTM_KEYS.map((k) => [k.slice(4), (q.get(k) || "").slice(0, 80)]).filter(([, v]) => v));
+  try {
+    if (Object.keys(fromUrl).length) {
+      sessionStorage.setItem(AD_KEY, JSON.stringify(fromUrl));
+      return fromUrl;
+    }
+    const kept = sessionStorage.getItem(AD_KEY);
+    return kept ? (JSON.parse(kept) as Record<string, string>) : null;
+  } catch {
+    return Object.keys(fromUrl).length ? fromUrl : null;
+  }
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

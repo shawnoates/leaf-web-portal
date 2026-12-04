@@ -26,7 +26,7 @@ import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
 import {
-  PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
+  PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, adAttribution, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
   possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
@@ -164,9 +164,15 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const weekend = weekends?.find((w) => w.start === weekendStart) || null;
   const bdayYmd = bdayAt ? `${bdayAt.getFullYear()}-${String(bdayAt.getMonth() + 1).padStart(2, "0")}-${String(bdayAt.getDate()).padStart(2, "0")}` : "";
 
-  useEffect(() => { trackMarketingEvent("birthday_page_view", { variant }); }, [variant]);
+  // Keep the ad's tags for this tab now, before any step can drop them from the URL.
+  useEffect(() => { adAttribution(); trackMarketingEvent("birthday_page_view", { variant }); }, [variant]);
   // Each step starts at the top (a phone scrolled down the last one).
   useEffect(() => { if (step !== "landing") window.scrollTo({ top: 0 }); }, [step]);
+  // Each step reached (going forward): where people drop off, for the Pixel.
+  useEffect(() => {
+    if (step !== "landing" && dir === "forward") trackMarketingEvent("birthday_step", { step });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   const go = (next: Step, back = false) => { setError(""); setDir(back ? "back" : "forward"); setStep(next); };
   const back = () => {
@@ -240,7 +246,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       if (!bday) return setError("Pick the month and day.");
       if (forOther && !cleanPhone(theirPhone)) return setError("Add their phone number (10 digits).");
       if (!center && !areaText.trim()) return setError("Where do you want to celebrate? A neighborhood works.");
-      trackMarketingEvent("birthday_step", { step: "about" });
       return go("vibe");
     }
     if (step === "vibe") return go("size");

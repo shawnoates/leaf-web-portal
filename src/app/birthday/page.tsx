@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import BirthdayClient from "./BirthdayClient";
+import MetaPixel from "./MetaPixel";
 
 const TITLE = "Your birthday, planned · Leaf";
 const DESCRIPTION =
@@ -20,5 +21,10 @@ export const metadata: Metadata = {
 export default async function BirthdayPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { utm_content: raw } = await searchParams;
   const variant = typeof raw === "string" ? raw : "default";
-  return <BirthdayClient variant={variant} />;
+  return (
+    <>
+      <MetaPixel />
+      <BirthdayClient variant={variant} />
+    </>
+  );
 }
