@@ -1991,6 +1991,24 @@ function CycleCard({
             </>
           )}
           <p className="m-0 text-[14px] text-fm-ink-2">The vote opens as soon as the first guest joins. Guests pick from these on the invite.</p>
+          {/* Nobody's said yes yet: the planner can call it off (Leaf asks two days out). */}
+          {c.waitingForQuorum && (c.isHost || isOwner) && (
+            confirmCancel ? (
+              <div className="flex flex-col gap-2.5 rounded-[18px] border border-fm-line px-4 py-3.5">
+                <p className="m-0 text-sm leading-snug text-fm-ink">Call off the party? Nobody&rsquo;s said yes yet, so Leaf just stops sending invites.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button small disabled={busy !== null} onClick={() => onAct("cancelNight", () => run("cancelCrewNight", auth, { cycleId: c.cycleId }))}>
+                    {busy === "cancelNight" ? "Calling it off…" : "Yes, call it off"}
+                  </Button>
+                  <Button small kind="ghost" disabled={busy !== null} onClick={() => setConfirmCancel(false)}>Keep it</Button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setConfirmCancel(true)} className="min-h-11 w-fit text-sm text-fm-muted underline underline-offset-4 hover:text-fm-danger">
+                Call off the party
+              </button>
+            )
+          )}
         </div>
       )}
       {c.state === "picking" && !(partySize !== undefined && c.options.length > 0) && (
