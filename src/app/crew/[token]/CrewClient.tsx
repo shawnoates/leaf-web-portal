@@ -1841,7 +1841,8 @@ function CycleCard({
   const stateWord = started ? "Happening now" : { picking: "Picking", polling: "Voting", locked: "Locked in", booked: "Booked" }[c.state as string];
   const who = c.trigger === "member_proposal" ? `${names[c.hostId || ""] || "A member"}'s idea`
     : c.trigger === "weather" ? "Nice day ahead"
-    : c.trigger === "birthday" ? `${names[c.birthdayOfId || ""] || "Someone"}'s birthday`
+    // First name only: "Shawn's birthday", not "Shawn Dates's birthday".
+    : c.trigger === "birthday" ? `${(names[c.birthdayOfId || ""] || "Someone").split(" ")[0]}'s birthday`
     : c.trigger === "event" ? "It's on"
     : c.trigger === "free" ? (c.freeCount ? `${c.freeCount} of you are free` : "You're free") : "Up next";
   const chosen = c.chosenOption ? dayParts(c.chosenOption.date) : null;
