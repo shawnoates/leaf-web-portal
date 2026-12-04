@@ -172,15 +172,25 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         .catch(() => setInvitable([]));
     }
   };
+  // Sent by the person themself, so it's in their voice ("My birthday…" for the birthday person).
+  const myId = members.find((m) => m.membershipId === me.membershipId)?.userId || "";
+  const whose = party && party.birthdayOfId && party.birthdayOfId === myId ? "My birthday" : crew.name;
+  const inviteText = weekend
+    ? `${whose} weekend is coming up and Leaf is helping plan it. Help me pick which plans you're in for: ${me.inviteLink}`
+    : party
+    ? `${whose} is coming up and Leaf is helping plan it. Help me pick where and when: ${me.inviteLink}`
+    : `Join our crew on Leaf so we can ${ev ? "plan nights out together" : "get together"}: ${me.inviteLink}`;
+  const [onPhone, setOnPhone] = useState(false);
+  useEffect(() => { queueMicrotask(() => setOnPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
+  const copyInviteLink = async () => {
+    if (!me.inviteLink) return;
+    try { await navigator.clipboard.writeText(me.inviteLink); setLinkDone("Link copied"); setTimeout(() => setLinkDone(""), 2000); } catch { /* ignore */ }
+  };
   const shareInviteLink = async () => {
     if (!me.inviteLink) return;
     // The link's preview already shows the crew (name, who invited you, how
     // often), so the message stays short: no name, no title field.
-    const text = weekend
-      ? `${crew.name} weekend is coming up and Leaf is planning it. Say which plans you're in for: ${me.inviteLink}`
-      : party
-      ? `${crew.name} is coming up and Leaf is planning it. Pick where and when: ${me.inviteLink}`
-      : `Join our crew on Leaf so we can ${ev ? "plan nights out together" : "get together"}: ${me.inviteLink}`;
+    const text = inviteText;
     try {
       if (navigator.share) { await navigator.share({ text }); setLinkDone("Shared"); return; }
     } catch { return; }
@@ -480,6 +490,27 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </div>
             {!inApp && membersButton}
             {party && <PartyCountdown party={party} cycle={open[0] || null} cycles={rounds} title={crew.name} />}
+            {/* The invite link lives here, so it's never lost after the first share. */}
+            {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
+              <div className="flex flex-col gap-3 rounded-[22px] border border-fm-line-dim bg-fm-surface p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[15px] font-semibold">Invite people</span>
+                  <button type="button" onClick={copyInviteLink} className="min-w-0 truncate font-fm-mono text-[12px] text-fm-muted underline-offset-2 hover:underline" title="Copy link">
+                    {linkDone === "Link copied" ? "Copied" : me.inviteLink.replace(/^https?:\/\/(www\.)?/, "")}
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  {onPhone && (
+                    <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-fm-accent text-[14px] font-bold text-fm-canvas">
+                      <MessageCircle size={15} aria-hidden /> Text it
+                    </a>
+                  )}
+                  <button type="button" onClick={onPhone ? shareInviteLink : copyInviteLink} className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[14px] font-bold ${onPhone ? "border border-fm-line text-fm-ink" : "bg-fm-accent text-fm-canvas"}`}>
+                    {onPhone ? (linkDone === "Shared" ? "Shared" : "Share") : linkDone === "Link copied" ? "Link copied" : "Copy the link"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {me.isOwner && !party && (
