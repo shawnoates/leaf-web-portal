@@ -289,7 +289,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     setCalHidden(true);
     try { window.localStorage.setItem(calKey, "1"); } catch { /* private mode */ }
   };
-  const showCalNudge = me.status === "in" && !me.calendarSynced && !calHidden && !open.some((c) => c.state === "polling");
+  const showCalNudge = !party && me.status === "in" && !me.calendarSynced && !calHidden && !open.some((c) => c.state === "polling");
 
   const joined = members.filter((m) => m.status === "in");
   const invited = members.filter((m) => m.status === "invited");
