@@ -3429,12 +3429,10 @@ function PartyAppRow({ set }: { set: boolean }) {
   if (hidden) return null;
   const perks = set ? ["Group chat", "Reminders", "Photos after"] : ["Party chat", "Vote updates", "Reminders"];
   return (
-    <div className="relative flex items-center gap-3.5 overflow-hidden rounded-[24px] border border-fm-line bg-gradient-to-br from-fm-surface to-fm-card p-3.5 pr-4">
+    <div className="relative flex items-center gap-3.5 overflow-hidden rounded-[24px] border border-fm-line bg-gradient-to-br from-fm-surface to-fm-card px-5 py-4">
       <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(PARTY_APP_KEY, "1"); } catch {} }} className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
         <X size={14} aria-hidden />
       </button>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/leaf-mark.png" alt="" className="h-14 w-14 shrink-0 rounded-[14px] bg-white object-contain p-2 shadow-sm" />
       <div className="min-w-0 flex-1 pr-5">
         <div className="text-[15px] font-semibold leading-tight">{set ? "It\u2019s set. Bring it with you" : "Follow the party in Leaf"}</div>
         <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] text-fm-muted">
