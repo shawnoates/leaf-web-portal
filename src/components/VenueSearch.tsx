@@ -277,7 +277,7 @@ export default function VenueSearch({
         />
       </div>
       {showDropdown && rows.length > 0 && (
-        <ul className={`absolute z-50 left-0 right-0 bg-white border border-zinc-200 shadow-lg mt-1 overflow-y-auto rounded-lg ${extra ? "max-h-80" : "max-h-60"}`}>
+        <ul className={`absolute z-50 left-0 right-0 bg-white text-zinc-900 border border-zinc-200 shadow-lg mt-1 overflow-y-auto rounded-lg ${extra ? "max-h-80" : "max-h-60"}`}>
           {rows.map((row, i) =>
             row.kind === "place" ? (
               <li
