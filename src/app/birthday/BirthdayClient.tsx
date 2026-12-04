@@ -738,7 +738,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               <>
               <p className="-mt-1 m-0 text-[15px] text-fm-ink-2">Pick up to {MAX_DATES}. Your friends say which work for them. Just one? Then it&apos;s set.</p>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4 xl:grid-cols-6">
-                {ideas === null && Array.from({ length: 6 }, (_, i) => <div key={i} className={`h-[78px] rounded-2xl ${s.shimmer}`} aria-hidden />)}
+                {ideas === null && Array.from({ length: 6 }, (_, i) => <div key={i} className={`h-[88px] rounded-2xl ${s.shimmer}`} aria-hidden />)}
                 {(ideas || []).map((o) => {
                   const on = dates.some((d) => d.date === o.date);
                   const d = new Date(`${o.date}T12:00:00`);
@@ -749,18 +749,19 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                       aria-pressed={on}
                       aria-label={`${shortDay(o.date)}${o.birthday ? `, ${forOther ? `${possessive(first || "their")}` : "your"} birthday` : ""}`}
                       onClick={() => toggleDate({ date: o.date, time: o.time })}
-                      className={`flex h-[78px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold uppercase transition ${on ? "border-2 border-fm-accent bg-fm-surface text-fm-accent" : "border border-fm-line-dim bg-[#16231e] text-fm-muted hover:border-fm-line"}`}
+                      className={`flex h-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold uppercase transition ${on ? "border-2 border-fm-accent bg-fm-surface text-fm-accent" : "border border-fm-line-dim bg-[#16231e] text-fm-muted hover:border-fm-line"}`}
                     >
                       {o.weekday}
-                      <span className="text-[22px] font-extrabold normal-case text-fm-ink">{d.getDate()}</span>
-                      {o.birthday && <span className="text-[14px] leading-none" aria-hidden>🎂</span>}
+                      <span className="text-[22px] font-extrabold normal-case leading-none text-fm-ink">{d.getDate()}</span>
+                      <span className="text-[10px] font-semibold normal-case text-fm-muted">{monthLabel(o.date)}{o.birthday && <span className="ml-0.5" aria-hidden>🎂</span>}</span>
                     </button>
                   );
                 })}
                 {dates.filter((d) => !(ideas || []).some((o) => o.date === d.date)).map((d) => (
-                  <button key={d.date} type="button" aria-pressed onClick={() => toggleDate(d)} className="flex h-[78px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-fm-accent bg-fm-surface text-[11px] font-bold uppercase text-fm-accent">
+                  <button key={d.date} type="button" aria-pressed onClick={() => toggleDate(d)} className="flex h-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-fm-accent bg-fm-surface text-[11px] font-bold uppercase text-fm-accent">
                     {shortDay(d.date).split(",")[0]}
-                    <span className="text-[22px] font-extrabold text-fm-ink">{new Date(`${d.date}T12:00:00`).getDate()}</span>
+                    <span className="text-[22px] font-extrabold leading-none text-fm-ink">{new Date(`${d.date}T12:00:00`).getDate()}</span>
+                    <span className="text-[10px] font-semibold normal-case text-fm-muted">{monthLabel(d.date)}</span>
                   </button>
                 ))}
               </div>
@@ -939,6 +940,13 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       </div>
     </main>
   );
+}
+
+/** "May", or "Jan ’27" when it's not this year. */
+function monthLabel(ymd: string) {
+  const d = new Date(`${ymd}T12:00:00`);
+  const m = d.toLocaleDateString("en-US", { month: "short" });
+  return d.getFullYear() === new Date().getFullYear() ? m : `${m} \u2019${String(d.getFullYear()).slice(2)}`;
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
