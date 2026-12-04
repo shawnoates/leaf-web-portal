@@ -108,18 +108,18 @@ function Invitation({ invite, party, picks, onPicks }: { invite: Invite; party: 
           {one.places.length > 0 && (
             <div>
               <p className="m-0 mb-2 font-fm-mono text-[10px] uppercase tracking-[0.14em] text-fm-muted">{one.places.length > 1 ? "Where would you like to go?" : "The spot"}</p>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="mx-auto flex w-full max-w-[320px] flex-col gap-2">
                 {one.places.map((pl) => {
                   const info = one.placeInfo?.find((x) => x.name === pl) || { name: pl, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pl)}`, photo: null, category: null };
                   const on = picks.place === pl;
                   return (
-                    <span key={pl} className={`inline-flex items-center rounded-full transition ${on ? "border-2 border-fm-accent bg-fm-card" : "border border-fm-line bg-fm-canvas"}`}>
+                    <span key={pl} className={`flex w-full items-center rounded-full transition ${on ? "border-2 border-fm-accent bg-fm-card" : "border border-fm-line bg-fm-canvas"}`}>
                       <button type="button" aria-pressed={on} disabled={one.places.length < 2}
                         onClick={() => onPicks({ ...picks, place: on ? null : pl })}
-                        className={`inline-flex items-center gap-2 py-1.5 pl-1.5 pr-2 text-left text-[14px] font-semibold ${on ? "text-fm-accent" : "text-fm-ink"}`}>
+                        className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-1.5 pr-2 text-left text-[14px] font-semibold ${on ? "text-fm-accent" : "text-fm-ink"}`}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {info.photo ? <img src={info.photo} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="w-1.5" aria-hidden />}
-                        <span className="flex flex-col leading-tight">{on ? "✓ " : ""}{pl}{info.category && <span className="text-[11px] font-normal text-fm-muted">{info.category}</span>}</span>
+                        <span className="flex min-w-0 flex-col leading-tight"><span className="truncate">{on ? "✓ " : ""}{pl}</span>{info.category && <span className="text-[11px] font-normal text-fm-muted">{info.category}</span>}</span>
                       </button>
                       {/* More about the place, without picking it. */}
                       <a href={info.url} target="_blank" rel="noreferrer" aria-label={`More about ${pl}`} className="mr-1.5 flex h-7 w-7 items-center justify-center rounded-full text-fm-muted hover:bg-fm-line-dim hover:text-fm-ink">
