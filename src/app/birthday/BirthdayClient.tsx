@@ -137,9 +137,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [ideasFor, setIdeasFor] = useState("");
   const [dates, setDates] = useState<{ date: string; time: string }[]>([]);
   const [otherDay, setOtherDay] = useState("");
-  const [decider, setDecider] = useState<"host" | "vote" | "set">("host");
-  // "It's set": one night, one spot, no vote. Which of the picked spots.
-  const [setSpot, setSetSpot] = useState<string | null>(null);
+  const [decider, setDecider] = useState<"host" | "vote">("host");
   // A birthday weekend instead of one night.
   const [weekendMode, setWeekendMode] = useState(false);
   const [weekends, setWeekends] = useState<PartyWeekend[] | null>(null);
@@ -255,7 +253,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         return go("weekend");
       }
       if (!dates.length) return setError("Pick at least one night.");
-      if (decider === "set" && dates.length > 1) return setError("It's set: pick just one night.");
       return finish();
     }
     if (step === "weekend") {
@@ -283,7 +280,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       const r = await createBirthdayParty({
         name: first,
         birthday: bday,
-        places: weekendMode ? [] : decider === "set" ? [picked.find((p) => p.placeId === setSpot) || picked[0]].filter(Boolean).map(placeArg) : picked.map(placeArg),
+        places: weekendMode ? [] : picked.map(placeArg),
         options: weekendMode ? [] : dates,
         weekend: weekendMode && weekend ? {
           start: weekend.start,
@@ -291,7 +288,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           plans: sortedPlans.map((p) => ({ kind: p.kind, label: p.label, date: p.date, time: p.time, places: p.placeIds.map((id) => byId.get(id)).filter((x): x is PartyPlace => Boolean(x)).map(placeArg) })),
         } : null,
         // One night and one spot: the server locks it as soon as someone's in, no vote.
-        decider: decider === "set" ? "host" : decider,
+        decider,
         partySize: size,
         phones,
         marketingOptIn: !forOther && textMe,
@@ -317,7 +314,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   };
   const toggleDate = (d: { date: string; time: string }) => {
     setError("");
-    if (decider === "set") { setDates((list) => (list.some((x) => x.date === d.date) ? [] : [d])); return; }
     setDates((list) => list.some((x) => x.date === d.date)
       ? list.filter((x) => x.date !== d.date)
       : list.length >= MAX_DATES ? (setError(`Up to ${MAX_DATES} nights.`), list) : [...list, d].sort((a, b) => a.date.localeCompare(b.date)));
@@ -709,7 +705,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 </>
               ) : (
               <>
-              <p className="-mt-1 m-0 text-[15px] text-fm-ink-2">{decider === "set" ? "Pick the night." : `Pick up to ${MAX_DATES}. Your friends say which work for them.`}</p>
+              <p className="-mt-1 m-0 text-[15px] text-fm-ink-2">Pick up to {MAX_DATES}. Your friends say which work for them. Just one? Then it&apos;s set.</p>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4 xl:grid-cols-6">
                 {ideas === null && Array.from({ length: 6 }, (_, i) => <div key={i} className={`h-[78px] rounded-2xl ${s.shimmer}`} aria-hidden />)}
                 {(ideas || []).map((o) => {
@@ -765,41 +761,27 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   })}
                 </div>
               )}
+              {dates.length === 1 && picked.length === 1 ? (
+                // One night, one spot: nothing to decide. The invite reads "You're invited".
+                <p className="m-0 rounded-2xl border border-fm-line-dim bg-[#16231e] px-4 py-3 text-[14px] text-fm-ink-2">
+                  <span className="font-bold text-fm-ink">It&apos;s set.</span> One night, one spot, so there&apos;s no vote: guests get the invitation and just say if they&apos;re in.
+                </p>
+              ) : (
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                 <legend className={`${label} mb-2`}>Who makes the final call?</legend>
                 {([
                   { v: "host", t: "I'll decide", d: "Guests say what works for them. You pick the night." },
                   { v: "vote", t: "Let my guests vote", d: "Most votes wins when the poll closes." },
-                  { v: "set", t: "It's set", d: "One night, one spot. Guests get the invitation and just say if they're in." },
-                ] as const).map((o) => {
-                  // "It's set" is one night: greyed out while more than one is picked.
-                  const off = o.v === "set" && dates.length > 1;
-                  return (
-                  <label key={o.v} className={`flex items-start gap-3 rounded-2xl px-4 py-3 transition ${off ? "cursor-not-allowed opacity-45" : "cursor-pointer"} ${decider === o.v ? "border-2 border-fm-accent bg-fm-surface" : "border border-fm-line-dim bg-[#16231e]"}`}>
-                    <input type="radio" name="decider" disabled={off} checked={decider === o.v} onChange={() => { setDecider(o.v); if (o.v === "set") setSetSpot((x) => x || picked[0]?.placeId || null); }} className="mt-1 accent-[#c8f25a]" />
+                ] as const).map((o) => (
+                  <label key={o.v} className={`flex cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 transition ${decider === o.v ? "border-2 border-fm-accent bg-fm-surface" : "border border-fm-line-dim bg-[#16231e]"}`}>
+                    <input type="radio" name="decider" checked={decider === o.v} onChange={() => setDecider(o.v)} className="mt-1 accent-[#c8f25a]" />
                     <span className="flex flex-col gap-0.5">
                       <span className="text-[15px] font-bold">{o.t}</span>
-                      <span className="text-[13px] text-fm-muted">{off ? "Pick just one night to use this." : o.d}</span>
+                      <span className="text-[13px] text-fm-muted">{o.d}</span>
                     </span>
                   </label>
-                  );
-                })}
+                ))}
               </fieldset>
-              {decider === "set" && picked.length > 1 && (
-                <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                  <legend className={`${label} mb-2`}>Which spot?</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {picked.map((p) => {
-                      const on = (setSpot || picked[0].placeId) === p.placeId;
-                      return (
-                        <button key={p.placeId} type="button" aria-pressed={on} onClick={() => setSetSpot(p.placeId)}
-                          className={`rounded-full px-4 py-2 text-[14px] font-semibold transition ${on ? "border-2 border-fm-accent bg-fm-surface text-fm-accent" : "border border-fm-line-dim bg-[#16231e] text-fm-ink-2"}`}>
-                          {p.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
               )}
               </>
               )}
