@@ -610,6 +610,15 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                     setOwnQuery("");
                     if (picked.some((x) => x.placeId === v.placeId)) return;
                     togglePlace({ placeId: v.placeId, name: v.name, address: v.address || null, shortAddress: v.address ? v.address.split(",")[0] : null, category: null, rating: null, reviews: 0, lat: null, lng: null, photo: null, price: null, reservable: false, goodForGroups: false, kind: null, kindLabel: null });
+                    // A searched place has no photo yet: Google's first one (the search
+                    // just loaded Maps in this browser, so ask it here), then fill it in.
+                    const g = window.google?.maps?.places;
+                    if (g) {
+                      new g.PlacesService(document.createElement("div")).getDetails({ placeId: v.placeId, fields: ["photos"] }, (place, status) => {
+                        const url = status === g.PlacesServiceStatus.OK ? place?.photos?.[0]?.getUrl({ maxWidth: 600 }) : null;
+                        if (url) setPicked((list) => list.map((x) => (x.placeId === v.placeId ? { ...x, photo: url } : x)));
+                      });
+                    }
                   }}
                 />
               </div>
