@@ -32,8 +32,8 @@ import s from "./birthday.module.css";
 import PartyPicksMap from "./PartyPicksMap";
 
 type Step = "landing" | "about" | "vibe" | "size" | "picks" | "dates" | "weekend" | "invite" | "signin" | "sent";
-const NIGHT_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "invite"];
-const WEEKEND_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "weekend", "invite"];
+const NIGHT_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates"];
+const WEEKEND_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates", "weekend"];
 const CONFETTI = ["#c8f25a", "#ff7ab6", "#ff9f4a", "#7cc8ff", "#b69cff", "#f5c84b"];
 const GOLD = "#f5c84b";
 const MAX_PLACES = 4;
@@ -145,14 +145,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [plans, setPlans] = useState<WeekendPlan[]>([]);
   // Next year's birthday text: its own consent, unticked (not the party's texts).
   const [textMe, setTextMe] = useState(false);
-  // Invite
-  const [guests, setGuests] = useState<string[]>([]);
-  const [guestInput, setGuestInput] = useState("");
-  // Names from the contact picker, by number, for the chips (only numbers go to the server).
-  const [guestNames, setGuestNames] = useState<Record<string, string>>({});
-  // The browser's contact picker (Android Chrome); iPhone Safari has none.
-  const [canPickContacts, setCanPickContacts] = useState(false);
-  useEffect(() => { setCanPickContacts(typeof navigator !== "undefined" && "contacts" in navigator && "ContactsManager" in window); }, []);
   const [created, setCreated] = useState<PartyCreated | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -175,7 +167,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
   const go = (next: Step, back = false) => { setError(""); setDir(back ? "back" : "forward"); setStep(next); };
   const back = () => {
-    if (step === "signin") return go("invite", true);
+    if (step === "signin") return go(FLOW[FLOW.length - 1], true);
     const i = FLOW.indexOf(step);
     go(i > 0 ? FLOW[i - 1] : "landing", true);
   };
@@ -261,7 +253,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         return go("weekend");
       }
       if (!dates.length) return setError("Pick at least one night.");
-      return go("invite");
+      return finish();
     }
     if (step === "weekend") {
       if (plans.length < MIN_WEEKEND_PLANS) return setError(`A weekend needs at least ${MIN_WEEKEND_PLANS} plans.`);
@@ -269,21 +261,20 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       if (empty) return setError(`Pick a spot for ${empty.label.toLowerCase()}.`);
       const slots = plans.map((p) => `${p.date} ${p.time}`);
       if (new Set(slots).size < slots.length) return setError("Two plans are at the same time. Move one.");
-      return go("invite");
-    }
-    if (step === "invite") {
-      const pending = cleanPhone(guestInput);
-      if (pending && !guests.includes(pending)) setGuests((g) => [...g, pending]);
-      // No numbers is fine: the next screen shares the invite link.
-      if (Parse.User.current()) return void create(pending);
-      return go("signin");
+      return finish();
     }
   };
 
-  const create = async (extra: string | null = null) => {
+  // No guest list step: the sent screen opens Messages or the share sheet with the invite.
+  const finish = () => {
+    if (Parse.User.current()) return void create();
+    go("signin");
+  };
+
+  const create = async () => {
     setBusy(true); setError("");
     try {
-      const phones = [...new Set([...guests, ...(extra ? [extra] : [])])];
+      const phones: string[] = [];
       const placeArg = (p: PartyPlace) => ({ placeId: p.placeId, name: p.name, address: p.address, lat: p.lat, lng: p.lng });
       const byId = new Map([...(places || []), ...picked].map((p) => [p.placeId, p]));
       const r = await createBirthdayParty({
@@ -308,39 +299,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       go("sent");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't plan the party. Try again.");
-      if (step === "signin") setStep("invite");
+      if (step === "signin") setStep(FLOW[FLOW.length - 1]);
     } finally {
       setBusy(false);
     }
-  };
-
-  const addGuest = () => {
-    const p = cleanPhone(guestInput);
-    if (!p) { setError("Enter a 10-digit phone number."); return; }
-    setError("");
-    setGuests((g) => (g.includes(p) ? g : [...g, p]).slice(0, 25));
-    setGuestInput("");
-  };
-
-  const pickContacts = async () => {
-    type Contact = { name?: string[]; tel?: string[] };
-    const contacts = (navigator as unknown as { contacts: { select: (props: string[], opts: { multiple: boolean }) => Promise<Contact[]> } }).contacts;
-    try {
-      const picked = await contacts.select(["name", "tel"], { multiple: true });
-      const names: Record<string, string> = {};
-      const phones: string[] = [];
-      let skipped = 0;
-      for (const c of picked) {
-        const phone = (c.tel || []).map(cleanPhone).find(Boolean);
-        if (!phone) { skipped += 1; continue; }
-        phones.push(phone);
-        if (c.name?.[0]) names[phone] = c.name[0];
-      }
-      setGuestNames((m) => ({ ...m, ...names }));
-      setGuests((g) => [...new Set([...g, ...phones])].slice(0, 25));
-      setError(skipped ? `${skipped} ${skipped === 1 ? "contact has" : "contacts have"} no US mobile number, so ${skipped === 1 ? "it was" : "they were"} skipped.` : "");
-      trackMarketingEvent("birthday_contacts_picked", { count: phones.length });
-    } catch { /* closed the picker */ }
   };
 
   const togglePlace = (p: PartyPlace) => {
@@ -425,7 +387,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const preview = (
     <LivePreview
       first={first} forOther={forOther} bdayAt={bdayAt} daysAway={daysAway} areaLabel={center?.label && center.label !== "Near you" ? center.label : areaText.trim()}
-      size={size} picked={picked} dates={weekendMode ? sortedPlans : dates} guests={guests.length} step={step}
+      size={size} picked={picked} dates={weekendMode ? sortedPlans : dates} guests={0} step={step}
     />
   );
 
@@ -752,12 +714,11 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                       aria-pressed={on}
                       aria-label={`${shortDay(o.date)}${o.birthday ? `, ${forOther ? `${possessive(first || "their")}` : "your"} birthday` : ""}`}
                       onClick={() => toggleDate({ date: o.date, time: o.time })}
-                      className={`flex h-[78px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold uppercase transition ${on ? (o.birthday ? "text-fm-canvas" : "border-2 border-fm-accent bg-fm-surface text-fm-accent") : "border border-fm-line-dim bg-[#16231e] text-fm-muted hover:border-fm-line"}`}
-                      style={o.birthday ? (on ? { background: GOLD } : { borderColor: GOLD, color: GOLD, borderWidth: 2 }) : undefined}
+                      className={`flex h-[78px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold uppercase transition ${on ? "border-2 border-fm-accent bg-fm-surface text-fm-accent" : "border border-fm-line-dim bg-[#16231e] text-fm-muted hover:border-fm-line"}`}
                     >
                       {o.weekday}
-                      <span className={`text-[22px] font-extrabold normal-case ${on && o.birthday ? "" : "text-fm-ink"}`}>{d.getDate()}</span>
-                      {o.birthday && <span className="text-[9px] tracking-wider">Birthday</span>}
+                      <span className="text-[22px] font-extrabold normal-case text-fm-ink">{d.getDate()}</span>
+                      {o.birthday && <span className="text-[14px] leading-none" aria-hidden>🎂</span>}
                     </button>
                   );
                 })}
@@ -893,58 +854,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
             </>
           )}
 
-          {step === "invite" && (
-            <>
-              <h1 className={question}>Who&apos;s coming?</h1>
-              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Add their numbers and Leaf texts each of them. Or skip this and share the invite link to your group chat next.</p>
-              {canPickContacts && (
-                <button type="button" onClick={pickContacts} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-fm-line bg-fm-surface text-[15px] font-bold text-fm-ink transition hover:bg-fm-card">
-                  <Users size={17} aria-hidden /> Choose from contacts
-                </button>
-              )}
-              {!canPickContacts && <p className="-mt-2 m-0 text-[12.5px] text-fm-muted">Tip: copy a number from Contacts and paste it here. Pasting several at once adds them all.</p>}
-              <form className="relative" onSubmit={(e) => { e.preventDefault(); addGuest(); }}>
-                <label className="sr-only" htmlFor="guest-phone">Guest phone number</label>
-                <input id="guest-phone" className={`${field} pr-24`} type="tel" inputMode="tel" autoComplete="off" placeholder="(555) 123-4567" value={guestInput} onChange={(e) => setGuestInput(e.target.value)} onPaste={(e) => {
-                  const found = phonesIn(e.clipboardData.getData("text"));
-                  if (!found.length) return;
-                  e.preventDefault();
-                  setError("");
-                  setGuests((g) => [...g, ...found.filter((p) => !g.includes(p))].slice(0, 25));
-                  setGuestInput("");
-                }} />
-                <button type="submit" className="absolute right-1.5 top-1.5 h-9 rounded-xl bg-fm-card px-4 text-[13px] font-bold text-fm-ink">Add</button>
-              </form>
-              {guests.length > 0 && (
-                <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-                  {guests.map((g, i) => (
-                    <li key={g} className="inline-flex items-center gap-2 rounded-full bg-fm-card py-1.5 pl-3 pr-1.5 text-[13px] font-semibold">
-                      <span className="h-2 w-2 rounded-full" style={{ background: CONFETTI[(i + 1) % CONFETTI.length] }} aria-hidden />
-                      {guestNames[g] || prettyPhone(g)}
-                      <button type="button" aria-label={`Remove ${guestNames[g] || prettyPhone(g)}`} onClick={() => setGuests((list) => list.filter((x) => x !== g))} className="flex h-6 w-6 items-center justify-center rounded-full text-fm-muted hover:bg-fm-line-dim hover:text-fm-ink">
-                        <X size={13} aria-hidden />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <span className={label}>What they&apos;ll get</span>
-              <div className="max-w-[330px] self-start rounded-[20px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[14px] leading-snug text-[#e4e7e5]">
-                {forOther ? (() => {
-                  const planner = String(Parse.User.current()?.get("first_name") || "").split(" ")[0] || "You";
-                  const hush = surprise ? ` It's a surprise, so don't tell ${first}!` : "";
-                  return weekendMode && plans.length
-                    ? <>Leaf: {possessive(first)} birthday weekend is coming up and {planner} {planner === "You" ? "are" : "is"} planning it with Leaf: {weekendLine(sortedPlans)}.{hush} Say which ones you&apos;re in for: leaf.link/…</>
-                    : <>Leaf: {possessive(first)} birthday is coming up and {planner} {planner === "You" ? "are" : "is"} planning it with Leaf.{hush} Pick where and when: leaf.link/…</>;
-                })() : weekendMode && plans.length
-                  ? <>Leaf: {possessive(first || "Your")} birthday weekend is coming up and Leaf is planning it: {weekendLine(sortedPlans)}. Say which ones you&apos;re in for: leaf.link/…</>
-                  : <>Leaf: {possessive(first || "Your")} birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…</>}
-              </div>
-              {forOther && !surprise && <p className="m-0 text-[13px] leading-snug text-fm-ink-2">{first} gets their own text: &ldquo;You&apos;re planning their birthday&rdquo;, with the same link to the plans. No need to add them here.</p>}
-              <p className="m-0 text-[12px] leading-relaxed text-fm-muted">Leaf sends one text with STOP to opt out. Only add people who&apos;d want to hear about {forOther ? "the" : "your"} party.</p>
-            </>
-          )}
-
           {step === "signin" && (
             <>
               <h1 className={question}>Last step: your number</h1>
@@ -967,7 +876,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
           {FLOW.includes(step) && (
             <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-fm-canvas from-70% to-transparent pb-1 pt-6">
-              {step === "invite" && !forOther && (
+              {step === FLOW[FLOW.length - 1] && !forOther && (
                 <label className="mb-3 flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
                   <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
@@ -979,7 +888,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   : step === "picks" ? (picked.length ? `Next · ${picked.length} of ${MAX_PLACES} picked` : "Pick at least one")
                   : step === "dates" ? (weekendMode ? "Next · build the weekend" : "Next · invite people")
                   : step === "weekend" ? `Next · ${plans.length} plans, invite people`
-                  : guests.length || cleanPhone(guestInput) ? "Send invites" : "Skip · share the link instead"}
+                  : "Next"}
                 {!busy && <ArrowRight size={17} aria-hidden />}
               </button>
             </div>
@@ -1202,16 +1111,6 @@ function Sent({ first, forOther = false, created, copied, smsHref, onShare, onOp
       </div>
     </div>
   );
-}
-
-/** Every 10-digit US number in pasted text (one per line, commas, a copied contact card…). */
-function phonesIn(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.match(/(?:\+?1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g) || []) {
-    const p = cleanPhone(m);
-    if (p && !out.includes(p)) out.push(p);
-  }
-  return out;
 }
 
 /** One burst of confetti from the middle (canvas, no library). Skipped for "reduce motion". */
