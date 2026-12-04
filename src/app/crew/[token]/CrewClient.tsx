@@ -278,18 +278,20 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // "Connect your calendar": for members who haven't, when no vote is open
   // (the vote has its own prompt). Not now hides it for this crew on this device.
   const calKey = `crew-cal-nudge:${crew.id}`;
-  const [calHidden, setCalHidden] = useState(true);
+  // First the full card (what it does); closed once, a slim row; closed again, gone.
+  const [calStage, setCalStage] = useState<"big" | "slim" | "hidden">("hidden");
   useEffect(() => {
     const t = setTimeout(() => {
-      try { setCalHidden(window.localStorage.getItem(calKey) === "1"); } catch { setCalHidden(false); }
+      try { const v = window.localStorage.getItem(calKey); setCalStage(v === "1" ? "hidden" : v === "slim" ? "slim" : "big"); } catch { setCalStage("big"); }
     }, 0);
     return () => clearTimeout(t);
   }, [calKey]);
   const hideCal = () => {
-    setCalHidden(true);
-    try { window.localStorage.setItem(calKey, "1"); } catch { /* private mode */ }
+    const next = calStage === "big" ? "slim" : "hidden";
+    setCalStage(next);
+    try { window.localStorage.setItem(calKey, next === "slim" ? "slim" : "1"); } catch { /* private mode */ }
   };
-  const showCalNudge = !party && me.status === "in" && !me.calendarSynced && !calHidden && !open.some((c) => c.state === "polling");
+  const showCalNudge = !party && me.status === "in" && !me.calendarSynced && calStage !== "hidden" && !open.some((c) => c.state === "polling");
 
   const joined = members.filter((m) => m.status === "in");
   const invited = members.filter((m) => m.status === "invited");
@@ -686,27 +688,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
 
           </section>
 
-          {showCalNudge && (
-            <section className="flex items-start gap-3.5 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-fm-card text-fm-accent" aria-hidden>
-                <CalendarDays size={20} />
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <div>
-                  <p className="m-0 text-[16px] font-semibold text-fm-ink">Connect your calendar</p>
-                  <p className="m-0 mt-1 text-[14px] leading-relaxed text-fm-ink-2">
-                    {`Leaf finds ${ev ? "nights" : "days"} that work for you and skips the ones you're busy.`}{" "}
-                    Your crew never sees your calendar, just which dates work.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button small disabled={busy !== null} onClick={() => connectCalendar("google")}>{busy === "gcal" ? "Opening…" : "Connect Google Calendar"}</Button>
-                  <Button small kind="ghost" disabled={busy !== null} onClick={() => connectCalendar("outlook")}>Connect Outlook</Button>
-                  <button type="button" className="text-sm text-fm-muted underline underline-offset-4" onClick={hideCal}>Not now</button>
-                </div>
-              </div>
-            </section>
-          )}
+          {showCalNudge && <CalNudge slim={calStage === "slim"} ev={ev} busy={busy} onConnect={connectCalendar} onClose={hideCal} />}
 
           {split && (split.receipt || split.went) && split.cycleId !== data.lastNight?.cycleId && (
             <CrewMoneyCard kind="after" split={split} auth={auth} onChange={setSplit} />
@@ -3458,4 +3440,57 @@ function downloadIcs(title: string, at: Date, c: CycleView) {
   a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" }));
   a.download = "birthday.ics";
   a.click();
+}
+
+const GoogleG = () => (
+  <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden><path fill="#4285F4" d="M44 24.5c0-1.6-.1-2.8-.4-4H24v7.4h11.3c-.5 2.9-2.4 5.3-5 6.9l7.7 6C42.4 36.7 44 31 44 24.5z" /><path fill="#34A853" d="M24 46c6.1 0 11.2-2 14.9-5.4l-7.7-6c-2 1.4-4.6 2.3-7.2 2.3-5.6 0-10.4-3.8-12.1-8.9l-8 6.2C7.6 41.2 15.2 46 24 46z" /><path fill="#FBBC05" d="M11.9 28c-.4-1.3-.7-2.6-.7-4s.3-2.7.7-4l-8-6.2C2.3 17 1.5 20.4 1.5 24s.8 7 2.4 10.2l8-6.2z" /><path fill="#EA4335" d="M24 10.9c3.2 0 5.4 1.4 6.7 2.6l6.8-6.6C33.2 3 28.1 1 24 1 15.2 1 7.6 5.8 3.9 13.8l8 6.2C13.6 14.7 18.4 10.9 24 10.9z" /></svg>
+);
+const OutlookO = () => (
+  <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden><path d="M30 14h14v20H30z" fill="#28A8EA" /><rect x="4" y="8" width="26" height="32" rx="3" fill="#0A64C9" /><ellipse cx="17" cy="24" rx="6.5" ry="8" fill="none" stroke="#fff" strokeWidth="3.5" /></svg>
+);
+
+/** "Connect your calendar": first the card that shows what it does; after one close, a slim row. */
+function CalNudge({ slim, ev, busy, onConnect, onClose }: { slim: boolean; ev: boolean; busy: string | null; onConnect: (p: "google" | "outlook") => void; onClose: () => void }) {
+  const close = (
+    <button type="button" aria-label={slim ? "Hide" : "Not now"} onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-fm-muted hover:text-fm-ink">
+      <X size={15} aria-hidden />
+    </button>
+  );
+  if (slim) {
+    return (
+      <div className="flex items-center gap-2 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-1.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-semibold">Sync your calendar</div>
+          <div className="text-[12px] leading-snug text-fm-muted">Leaf skips {ev ? "nights" : "days"} you&rsquo;re busy</div>
+        </div>
+        <button type="button" aria-label="Connect Google Calendar" disabled={busy !== null} onClick={() => onConnect("google")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#fff]"><GoogleG /></button>
+        <button type="button" aria-label="Connect Outlook" disabled={busy !== null} onClick={() => onConnect("outlook")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#fff]"><OutlookO /></button>
+        {close}
+      </div>
+    );
+  }
+  const week = [["Thu", false], ["Fri", true], ["Sat", true], ["Sun", false], ["Mon", true]] as const;
+  return (
+    <section className="relative rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
+      <div className="absolute right-2.5 top-2.5">{close}</div>
+      <p className="m-0 pr-8 font-fm-serif text-[26px] leading-tight lg:text-[30px]">Never get picked for a {ev ? "night" : "day"} you&rsquo;re busy</p>
+      <div className="mt-4 flex max-w-[420px] gap-1.5" aria-hidden>
+        {week.map(([d, free]) => (
+          <div key={d} className={`flex flex-1 flex-col items-center gap-1 rounded-xl py-2 ${free ? "bg-fm-accent/15 text-fm-ink" : "bg-fm-card text-fm-muted"}`}>
+            <span className={`font-fm-mono text-[10px] uppercase ${free ? "" : "line-through"}`}>{d}</span>
+            {free ? <Check size={14} className="text-fm-accent" /> : <span className="text-[10px]">busy</span>}
+          </div>
+        ))}
+      </div>
+      <p className="m-0 mt-3 text-[13px] leading-snug text-fm-muted">Leaf ticks your free {ev ? "nights" : "days"} on every vote. The crew only sees which dates work, never your calendar.</p>
+      <div className="mt-4 grid max-w-[420px] grid-cols-2 gap-2">
+        <button type="button" disabled={busy !== null} onClick={() => onConnect("google")} className="flex h-11 items-center justify-center gap-2 rounded-full bg-[#fff] text-sm font-semibold text-[#18181b] disabled:opacity-60">
+          <GoogleG /> {busy === "gcal" ? "Opening…" : "Google"}
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => onConnect("outlook")} className="flex h-11 items-center justify-center gap-2 rounded-full bg-[#fff] text-sm font-semibold text-[#18181b] disabled:opacity-60">
+          <OutlookO /> Outlook
+        </button>
+      </div>
+    </section>
+  );
 }
