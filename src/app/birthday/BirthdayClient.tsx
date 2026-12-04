@@ -948,7 +948,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           {step === "signin" && (
             <>
               <h1 className={question}>Last step: your number</h1>
-              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">So Leaf can send you updates as people answer, and you can get back to your party page.</p>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">So Leaf can send you updates as people answer, and you can get back to {forOther && first ? `${possessive(first)} birthday page` : "your birthday page"}.</p>
               <LeafSignIn
                 tone="dark"
                 firstMethod="phone"
@@ -960,7 +960,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} created={created} copied={copied} smsHref={smsHref} onShare={share} onOpen={() => router.push(`/birthday/${encodeURIComponent(created.token)}`)} />
+            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} onShare={share} onOpen={() => router.push(`/birthday/${encodeURIComponent(created.token)}`)} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1107,7 +1107,7 @@ function LivePreview({ first, forOther = false, bdayAt, daysAway, areaLabel, siz
   const mins = Math.floor(ms / 60_000) % 60;
   return (
     <>
-      <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>Live preview · your party page</span>
+      <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>Live preview · {forOther ? (first ? `${possessive(first)} birthday page` : "their birthday page") : "your birthday page"}</span>
       <h2 className="m-0 font-fm-serif text-[84px] font-normal leading-[0.9] xl:text-[96px]">
         {first ? <>{possessive(first)}<br />Birthday</> : <span className="text-fm-line">{forOther ? "Their" : "Your"}<br />Birthday</span>}
       </h2>
@@ -1158,7 +1158,7 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
 }
 
 /** Sent: a confetti burst, the share link, and the way to the party page. */
-function Sent({ first, created, copied, smsHref, onShare, onOpen }: { first: string; created: PartyCreated; copied: boolean; smsHref: string; onShare: () => void; onOpen: () => void }) {
+function Sent({ first, forOther = false, created, copied, smsHref, onShare, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; onShare: () => void; onOpen: () => void }) {
   // Only phones have Messages to open.
   const [phone, setPhone] = useState(false);
   useEffect(() => { queueMicrotask(() => setPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
@@ -1170,7 +1170,7 @@ function Sent({ first, created, copied, smsHref, onShare, onOpen }: { first: str
         {created.invited ? `Leaf texted ${created.invited} ${created.invited === 1 ? "person" : "people"}. You'll hear from Leaf as they answer.` : "Send the link to your group chat. You'll hear from Leaf as people answer."}
       </p>
       <div className="w-full max-w-[300px] -rotate-2 rounded-[20px] border border-fm-line-dim bg-fm-surface p-4 text-left">
-        <span className={label}>Your party page</span>
+        <span className={label}>{forOther ? `${possessive(first)} birthday page` : "Your birthday page"}</span>
         <span className="mt-1 block font-fm-serif text-[28px] leading-tight">{possessive(first)} Birthday</span>
       </div>
       {created.textYourself.length > 0 && (
@@ -1189,7 +1189,7 @@ function Sent({ first, created, copied, smsHref, onShare, onOpen }: { first: str
           );
           const openBtn = (
             <button key="open" type="button" onClick={onOpen} className={shareFirst ? "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface" : primary}>
-              See my party page <ArrowRight size={17} aria-hidden />
+              {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"} <ArrowRight size={17} aria-hidden />
             </button>
           );
           const smsBtn = phone ? (
