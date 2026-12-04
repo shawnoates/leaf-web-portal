@@ -6,7 +6,7 @@ import Script from "next/script";
  * made) from trackMarketingEvent (src/components/marketing/analytics.ts).
  * Only this page: the party pages guests open aren't ad traffic.
  */
-export const META_PIXEL_ID = "";
+export const META_PIXEL_ID = "2221561325402529";
 
 export default function MetaPixel() {
   if (!META_PIXEL_ID) return null;
