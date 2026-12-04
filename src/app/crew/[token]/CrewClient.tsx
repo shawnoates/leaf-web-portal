@@ -1895,6 +1895,9 @@ function CycleCard({
             <a href={`/p/${c.planId}${c.myInviteId ? `?n=${c.myInviteId}` : ""}`} className="w-fit hover:underline decoration-fm-line underline-offset-4">
               <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{hapTitle || c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
             </a>
+          ) : c.state === "picking" && (c.proposedPlaces?.length ?? 0) > 1 ? (
+            // A party before its vote: several spots are on the table, so no one place in the title.
+            <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">Up for a vote</h2>
           ) : placeHref ? (
             // While it's voting, the place opens its page: the app's location detail, else Google Maps.
             <a href={placeHref} target={inApp ? undefined : "_blank"} rel="noreferrer" className="w-fit underline decoration-fm-line decoration-1 underline-offset-[6px] hover:decoration-fm-ink-2">
