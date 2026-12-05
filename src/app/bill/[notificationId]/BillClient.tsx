@@ -105,6 +105,21 @@ function requestedLine(p: Person): string {
   return p.share > 0 ? "Not asked yet" : "Nothing picked yet";
 }
 
+const INVALID_SESSION_TOKEN = 209;
+
+// A sign-in left over in this browser can have expired, and the server turns
+// the whole call away for it before it reads the signed link. Drop the stale
+// sign-in and ask again: the link (or nothing) is what stands for the seat.
+async function runBillFunction(name: string, params: Record<string, unknown>): Promise<unknown> {
+  try {
+    return await Parse.Cloud.run(name, params);
+  } catch (e) {
+    if ((e as { code?: number } | null)?.code !== INVALID_SESSION_TOKEN) throw e;
+    await Parse.User.logOut().catch(() => {});
+    return Parse.Cloud.run(name, params);
+  }
+}
+
 export default function BillClient({ notificationId, token }: { notificationId: string; token: string | null }) {
   const [bill, setBill] = useState<Bill | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -136,7 +151,7 @@ export default function BillClient({ notificationId, token }: { notificationId: 
     setBusy(key);
     setError(null);
     try {
-      const r = (await Parse.Cloud.run(name, { notificationId, ...(token ? { token } : {}), ...params })) as T;
+      const r = (await runBillFunction(name, { notificationId, ...(token ? { token } : {}), ...params })) as T;
       setBill(r.bill);
       return r;
     } catch (e) {
@@ -150,7 +165,7 @@ export default function BillClient({ notificationId, token }: { notificationId: 
   useEffect(() => {
     (async () => {
       try {
-        const r = (await Parse.Cloud.run("getPlanBill", { notificationId, ...(token ? { token } : {}) })) as { bill: Bill };
+        const r = (await runBillFunction("getPlanBill", { notificationId, ...(token ? { token } : {}) })) as { bill: Bill };
         setBill(r.bill);
       } catch (e) {
         setLoadError(e instanceof Error ? e.message : "We couldn't load this bill.");
@@ -169,7 +184,7 @@ export default function BillClient({ notificationId, token }: { notificationId: 
     setError(null);
     try {
       const { b64, type } = await photoToBase64(file);
-      const r = (await Parse.Cloud.run("startPlanBill", { notificationId, ...(token ? { token } : {}), imageBase64: b64, mimeType: type })) as { bill: Bill };
+      const r = (await runBillFunction("startPlanBill", { notificationId, ...(token ? { token } : {}), imageBase64: b64, mimeType: type })) as { bill: Bill };
       setBill(r.bill);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't read that receipt. Type the total instead.");
