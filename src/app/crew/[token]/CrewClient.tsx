@@ -1710,10 +1710,10 @@ function MemberRow({ m, note }: { m: Member; note?: string }) {
 
 /**
  * "About this event" on a set night from a shared happening: its photo, its
- * own words and links. Open until you've said I'm in, then tucked away.
+ * own words and links. Open by default; the header folds it away.
  */
-function HappeningAbout({ h, startOpen }: { h: NonNullable<CycleView["happening"]>; startOpen: boolean }) {
-  const [open, setOpen] = useState(startOpen);
+function HappeningAbout({ h }: { h: NonNullable<CycleView["happening"]> }) {
+  const [open, setOpen] = useState(true);
   const [noPhoto, setNoPhoto] = useState(false);
   const linkCls = "inline-flex h-9 items-center gap-1.5 rounded-full border border-fm-line px-3.5 text-[13px] font-semibold text-fm-ink hover:bg-fm-card";
   // A reel or TikTok (or its own video link) plays from the photo.
@@ -2269,7 +2269,7 @@ function CycleCard({
               <MessageCircle size={17} aria-hidden /> Chat with the group
             </a>
           )}
-          {hap && <HappeningAbout key={c.cycleId} h={hap} startOpen={c.myRsvp !== "in"} />}
+          {hap && <HappeningAbout key={c.cycleId} h={hap} />}
           {!started && (c.isHost || isOwner) && (
             confirmCancel ? (
               <div className="flex flex-col gap-2.5 rounded-[18px] border border-fm-line px-4 py-3.5">
