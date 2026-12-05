@@ -25,6 +25,7 @@ import {
 import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
+import { track } from "@/lib/track";
 import {
   PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, adAttribution, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
   possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
@@ -77,6 +78,21 @@ const primary = "flex h-[52px] w-full items-center justify-center gap-2 rounded-
 const field = "h-12 w-full rounded-2xl border border-fm-line-dim bg-fm-surface px-4 text-base font-semibold text-fm-ink placeholder:font-normal placeholder:text-fm-muted focus:border-fm-accent focus:outline-none";
 const label = "font-fm-mono text-[11px] uppercase tracking-[0.12em] text-fm-muted";
 const question = "m-0 font-fm-serif text-[34px] font-normal leading-[1.02] lg:text-[52px]";
+
+/**
+ * One step of /birthday reached, in Leaf's own event log (Analytics › Ads
+ * draws the drop-off from it), with the ad that brought them if any.
+ */
+function funnel(step: string, variant: string, message?: string) {
+  const ad = adAttribution();
+  track("birthday_funnel", {
+    step,
+    variant,
+    source: ad?.source || null,
+    content: ad?.content || null,
+    ...(message ? { message: message.slice(0, 160) } : {}),
+  });
+}
 
 /**
  * BirthdayStart (the Meta Pixel event the Leads ads optimize for), once per
@@ -181,12 +197,16 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const bdayYmd = bdayAt ? `${bdayAt.getFullYear()}-${String(bdayAt.getMonth() + 1).padStart(2, "0")}-${String(bdayAt.getDate()).padStart(2, "0")}` : "";
 
   // Keep the ad's tags for this tab now, before any step can drop them from the URL.
-  useEffect(() => { adAttribution(); trackMarketingEvent("birthday_page_view", { variant }); }, [variant]);
+  useEffect(() => { adAttribution(); trackMarketingEvent("birthday_page_view", { variant }); funnel("view", variant); }, [variant]);
   // Each step starts at the top (a phone scrolled down the last one).
   useEffect(() => { if (step !== "landing") window.scrollTo({ top: 0 }); }, [step]);
   // Each step reached (going forward): where people drop off, for the Pixel.
   useEffect(() => {
-    if (step !== "landing" && dir === "forward") trackMarketingEvent("birthday_step", { step });
+    if (step !== "landing" && dir === "forward") {
+      trackMarketingEvent("birthday_step", { step });
+      // "sent" is logged as "created" once the party exists (below).
+      if (step !== "sent") funnel(step, variant);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
@@ -320,10 +340,12 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         area: (() => { const c = center || foundCenter; return c ? { lat: c.lat, lng: c.lng, label: (c.label && c.label !== "Near you" ? c.label : null) || areaText.trim() || null } : null; })(),
       });
       setCreated(r);
+      funnel("created", variant);
       trackMarketingEvent("birthday_party_created", { whose: forOther ? "someone_else" : "mine", places: picked.length, dates: weekendMode ? plans.length : dates.length, guests: phones.length, decider, variant, weekend: weekendMode });
       go("sent");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't plan the party. Try again.");
+      funnel("error", variant, e instanceof Error ? e.message : String(e));
       if (step === "signin") setStep(FLOW[FLOW.length - 1]);
     } finally {
       setBusy(false);

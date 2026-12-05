@@ -49,7 +49,8 @@ export type WebEvent =
   | "plan_rsvp_web"
   | "plan_invite_created"
   | "plan_invite_sms_opened"
-  | "plan_invite_arrival";
+  | "plan_invite_arrival"
+  | "birthday_funnel";
 
 const ANON_COOKIE = "leaf_anon_id";
 
