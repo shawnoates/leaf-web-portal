@@ -554,6 +554,11 @@ export default function HostIdeaModal({
               <div>
                 <p className="text-[11px] tracking-widest uppercase text-zinc-400 font-bold mb-1">Host this plan</p>
                 <h3 className="text-2xl md:text-3xl font-light">{idea.title}</h3>
+                {/* What the plan is: the modal used to show only the title,
+                    so someone arriving from a link had nothing to go on. */}
+                {idea.description && idea.description.trim() !== idea.title.trim() && (
+                  <p className="mt-3 text-sm leading-relaxed text-zinc-600 whitespace-pre-line break-words">{idea.description}</p>
+                )}
               </div>
 
               {/* Owner tools — edit the suggestion / assign. Delete is moved
