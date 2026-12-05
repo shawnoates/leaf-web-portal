@@ -9,7 +9,8 @@ import PayHandlesForm, { handleLines, type PayHandles } from "@/components/p2p/P
 
 type Paid = { at: string; method: string | null; confirmed: boolean };
 type Via = "push" | "sms" | "quiet" | "unreachable" | "recent" | "paid" | "nothing";
-type Person = { userId: string; name: string; share: number; paid: Paid | null; requested: { at: string; via: Via } | null };
+/** `notAsked`: whoever paid left them out of the asking (server: setPlanBillAsk). Absent from older server builds. */
+type Person = { userId: string; name: string; share: number; paid: Paid | null; requested: { at: string; via: Via } | null; notAsked?: boolean };
 
 /** A plan's bill for one person (server: billView in cloud/plan-bill.js). Dollars, not cents. */
 type Bill = {
@@ -98,9 +99,10 @@ function sentSummary(results: Result[]): string {
 
 const METHOD_LABELS: Record<string, string> = { venmo: "Venmo", cashapp: "Cash App", paypal: "PayPal", zelle: "Zelle", applecash: "Apple Cash" };
 
-function requestedLine(p: Person): string {
+function requestedLine(p: Person, leftOut: boolean): string {
   if (p.paid?.confirmed) return "Paid";
   if (p.paid) return `Says they paid${p.paid.method && METHOD_LABELS[p.paid.method] ? ` on ${METHOD_LABELS[p.paid.method]}` : ""}`;
+  if (leftOut) return "Not asking";
   if (p.requested) return `Asked by ${p.requested.via === "push" ? "notification" : "text"}`;
   return p.share > 0 ? "Not asked yet" : "Nothing picked yet";
 }
@@ -138,7 +140,10 @@ export default function BillClient({ notificationId, token }: { notificationId: 
   const [method, setMethod] = useState<string | null>(null);
   const [zelleOpen, setZelleOpen] = useState(false);
   const [editHandles, setEditHandles] = useState(false);
-  const [skip, setSkip] = useState<string[]>([]); // people the payer isn't asking
+  // People the payer has ticked or unticked on this visit (true = not asking).
+  // The bill remembers it (`notAsked`); this covers the moment before it
+  // answers, and a server that doesn't keep it yet.
+  const [skip, setSkip] = useState<Record<string, boolean>>({});
   // Whoever paid: one line split by percent, and a discount / deposit / fee being added
   const [pctItem, setPctItem] = useState<number | null>(null);
   const [pct, setPct] = useState<Record<string, string>>({});
@@ -251,7 +256,8 @@ export default function BillClient({ notificationId, token }: { notificationId: 
     const options = r.payOptions.filter((o) => apple || o.method !== "applecash");
     const zelle = options.find((o) => o.method === "zelle");
     const hint = options.find((o) => o.method === method)?.hint;
-    const toAsk = r.people.filter((p) => !p.paid && !skip.includes(p.userId) && (p.share > 0 || r.unclaimed > 0));
+    const leftOut = (p: Person) => skip[p.userId] ?? p.notAsked === true;
+    const toAsk = r.people.filter((p) => !p.paid && !leftOut(p) && (p.share > 0 || r.unclaimed > 0));
 
     body = (
       <>
@@ -599,9 +605,15 @@ export default function BillClient({ notificationId, token }: { notificationId: 
                     <li key={p.userId}>
                       {!p.paid && (p.share > 0 || r.unclaimed > 0) ? (
                         <input type="checkbox" checked={asking} aria-label={`Ask ${p.name}`}
-                          onChange={() => setSkip((s) => (asking ? [...s, p.userId] : s.filter((id) => id !== p.userId)))} />
+                          onChange={() => {
+                            // Unticked stays unticked: someone who didn't come isn't asked next time either.
+                            setSkip((s) => ({ ...s, [p.userId]: asking }));
+                            runBillFunction("setPlanBillAsk", { notificationId, ...(token ? { token } : {}), userId: p.userId, ask: !asking })
+                              .then((res) => { const b = (res as { bill?: Bill } | null)?.bill; if (b) setBill(b); })
+                              .catch(() => {});
+                          }} />
                       ) : <span className="bl-nobox" />}
-                      <span className="bl-who"><span>{p.name}</span><small className={p.paid?.confirmed ? "ok" : p.paid ? "warn" : ""}>{requestedLine(p)}</small></span>
+                      <span className="bl-who"><span>{p.name}</span><small className={p.paid?.confirmed ? "ok" : p.paid ? "warn" : ""}>{requestedLine(p, leftOut(p))}</small></span>
                       <span className="bl-price">{money(p.share)}</span>
                       {p.paid?.confirmed ? (
                         <button type="button" className="bl-link" disabled={busy !== null} onClick={() => void run(`c${p.userId}`, "confirmPlanBillPaid", { userId: p.userId, confirmed: false })}>Undo</button>
