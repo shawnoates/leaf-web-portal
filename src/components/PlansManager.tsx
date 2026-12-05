@@ -86,6 +86,9 @@ interface PlanIdea {
   // owner or co-host picks the day when hosting it or assigning a host. Only
   // a real show or game carries the day it happens, here.
   eventDate?: string | null;
+  // The night suggested for it (the one the owners' email names): a starting
+  // point for the host form and the assign picker, never shown as its date.
+  suggestedDate?: string | null;
   image: string | null;
   // Venue chosen when the suggestion was created — carries place id/photo so
   // the host modal can pre-select it as a real card.
@@ -133,6 +136,9 @@ interface RawPlanIdea {
   description: string;
   date: string | null;
   eventDate?: string | null;
+  // The night suggested for it (the one the owners' email names): a starting
+  // point for the host form and the assign picker, never shown as its date.
+  suggestedDate?: string | null;
   image: string | null;
   location: { name: string; address: string; placeId?: string | null; photoUrl?: string | null; rating?: number | null } | null;
   ideaSeriesId?: string | null;
@@ -180,6 +186,7 @@ function mapPlanIdea(idea: RawPlanIdea): PlanIdea {
     description: idea.description,
     date: idea.date,
     eventDate: idea.eventDate ?? null,
+    suggestedDate: idea.suggestedDate ?? null,
     image: idea.image || null,
     location: idea.location,
     ideaSeriesId: idea.ideaSeriesId || null,
@@ -947,6 +954,17 @@ export default function PlansManager({
         // Dateless, unless it is a real show or game.
         ?? (idea.eventDate ? new Date(idea.eventDate) : null);
 
+  // The day a form starts on: the idea's own, else the night suggested for it
+  // (if that is still ahead).
+  const startDateOf = (idea: PlanIdea): Date | null => {
+    const own = spreadDateOf(idea);
+    if (own) return own;
+    const suggested = idea.suggestedDate ? new Date(idea.suggestedDate) : null;
+    return suggested && suggested.getTime() > Date.now() ? suggested : null;
+  };
+  const ymdLocal = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
   // Upgrade gate
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
@@ -1256,6 +1274,7 @@ export default function PlansManager({
     }
     if (action === "assign" && !idea.isFeatured) openAssignPicker(idea);
     else openIdeaDetail(idea);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadingIdeas, planIdeas, calendarId]);
 
   // The phone header's + (it lives outside this component). Only a bump
@@ -1663,7 +1682,8 @@ export default function PlansManager({
   // instantly and candidates stream in).
   function openAssignPicker(idea: PlanIdea) {
     setAssignError(null);
-    setAssignDate("");
+    const start = spreadDateOf(idea) ? null : startDateOf(idea);
+    setAssignDate(start ? ymdLocal(start) : "");
     setHostSearch("");
     setAssigningIdea(idea);
     setHostCandidates(null);
@@ -2418,7 +2438,7 @@ export default function PlansManager({
       {detailIdea && (
         <HostIdeaModal
           idea={detailIdea}
-          prefillDate={spreadDateOf(detailIdea)}
+          prefillDate={startDateOf(detailIdea)}
           // Featured hosts through requestCustomPlanViaWeb, which is keyed by
           // shareId — hostPlanIdea has no row to look up.
           shareId={calendarShareId}
