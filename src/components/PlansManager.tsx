@@ -1231,6 +1231,33 @@ export default function PlansManager({
     }
   }
 
+  // The owners' weekly email links here with ?idea=<id> ("Host this": the host
+  // modal, filled in from the idea) or ?idea=<id>&ideaAction=assign ("Assign
+  // host": the picker). Fires once, when the ideas have loaded, then drops the
+  // params so a refresh doesn't reopen it.
+  const ideaLinkHandled = useRef(false);
+  useEffect(() => {
+    if (ideaLinkHandled.current || loadingIdeas) return;
+    const qs = new URLSearchParams(window.location.search);
+    const ideaId = qs.get("idea");
+    if (!ideaId) return;
+    const linkedCal = qs.get("cal");
+    if (linkedCal && linkedCal !== calendarId) return;
+    ideaLinkHandled.current = true;
+    const action = qs.get("ideaAction");
+    qs.delete("idea");
+    qs.delete("ideaAction");
+    const rest = qs.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    const idea = planIdeas.find((p) => p.objectId === ideaId);
+    if (!idea) {
+      alert("That idea is no longer waiting for a host. It may already be on the calendar.");
+      return;
+    }
+    if (action === "assign" && !idea.isFeatured) openAssignPicker(idea);
+    else openIdeaDetail(idea);
+  }, [loadingIdeas, planIdeas, calendarId]);
+
   // The phone header's + (it lives outside this component). Only a bump
   // after mount opens it, so coming back to the tab doesn't reopen New plan.
   const seenNewPlanNonce = useRef(newPlanNonce);
