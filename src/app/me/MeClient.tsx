@@ -1159,11 +1159,25 @@ function DashboardView({
     data.plans.find((p) => p.id === openPlanId) ||
     null;
 
-  const shown = showAll ? spine : spine.slice(0, PLAN_PAGE);
-  const moreCount = spine.length - shown.length;
   const seriesInvites = data.seriesInvites || [];
   const crewActions = data.crewActions || [];
   const crews = data.crews || [];
+  // A crew's set night is a plan too: it sits in Your plans by date, under the
+  // crew's name, as well as in Your crews. The server keeps crew nights out of
+  // `plans` (a calendar's followers must not see them), so they come from the
+  // crew rows, which only ever hold the viewer's own crews.
+  const spineItems: SpineItem[] = spine.map((plan) => ({ plan }));
+  for (const crew of crews.filter((c) => crewNightAt(c) != null).sort((a, b) => crewNightAt(a)! - crewNightAt(b)!)) {
+    const at = crewNightAt(crew)!;
+    const i = spineItems.findIndex((it) => {
+      const t = it.plan ? parse(it.plan.date)?.getTime() : crewNightAt(it.crew);
+      return t != null && t > at;
+    });
+    spineItems.splice(i === -1 ? spineItems.length : i, 0, { crew });
+  }
+  const crewNightCount = spineItems.length - spine.length;
+  const shown = showAll ? spineItems : spineItems.slice(0, PLAN_PAGE);
+  const moreCount = spineItems.length - shown.length;
   // Start a crew (header, Your crews): null = closed.
   const [startCrew, setStartCrew] = useState<{ people: CrewPerson[]; name: string } | null>(null);
   const hostInvites = data.hostInvites || [];
@@ -1299,27 +1313,29 @@ function DashboardView({
               finds one they're eligible for. */}
           <CalendarPromoBanner className="pb-5" stacked />
 
-          {spine.length > 0 && (
+          {spineItems.length > 0 && (
             <section className="sect">
               <div className="sect-head">
                 <div className="eyebrow">Your plans</div>
                 <div className="sect-meta">
-                  {data.plans.length} upcoming · {calCount} calendar{calCount === 1 ? "" : "s"}
+                  {data.plans.length + crewNightCount} upcoming · {calCount} calendar{calCount === 1 ? "" : "s"}
                   {data.unreadMessageCount > 0 && (
                     <> · <span className="new">{data.unreadMessageCount} new</span></>
                   )}
                 </div>
               </div>
               <div className="rows">
-                {shown.map((plan, i) => (
+                {shown.map((it, i) => it.plan ? (
                   <PlanRow
-                    key={plan.id}
-                    plan={plan}
+                    key={it.plan.id}
+                    plan={it.plan}
                     index={i + 1}
                     last={i === shown.length - 1}
                     onRsvp={onRsvp}
-                    onOpen={() => setOpenPlanId(plan.id)}
+                    onOpen={() => setOpenPlanId(it.plan.id)}
                   />
+                ) : (
+                  <CrewNightRow key={`crew-${it.crew.crewId}`} crew={it.crew} last={i === shown.length - 1} />
                 ))}
               </div>
               {moreCount > 0 && (
@@ -2112,6 +2128,60 @@ function TicketCancelledNote({ plan }: { plan: Plan }) {
 }
 
 // ---- "Your plans" row ------------------------------------------------------
+/** One line of Your plans: a plan, or a crew's set night. */
+type SpineItem = { plan: Plan; crew?: undefined } | { crew: CrewRow; plan?: undefined };
+
+/** When a live crew's next night starts (ms), if one is set and still ahead. */
+function crewNightAt(c: CrewRow): number | null {
+  if (c.status === "off" || c.status === "invited") return null;
+  if (c.next?.phase !== "set" || !c.next.at) return null;
+  const ms = new Date(c.next.at).getTime();
+  return Number.isNaN(ms) || ms <= Date.now() ? null : ms;
+}
+
+/**
+ * A crew's set night in Your plans. The answer (in or out) and the booking
+ * belong to the crew, so the row opens the crew instead of taking an RSVP.
+ */
+function CrewNightRow({ crew: c, last }: { crew: CrewRow; last: boolean }) {
+  const n = c.next;
+  if (n?.phase !== "set" || !n.at) return null;
+  const href = `/${c.party ? "birthday" : "crew"}/${c.crewId}`;
+  const photo = n.photo || c.image || c.iconUrl || null;
+  const meta = [weekday(n.at), fmtTime(null, n.at), n.going > 0 ? `${n.going} going` : null].filter(Boolean).join(" · ");
+  return (
+    <article className={`row plan-row ${last ? "last" : ""}`}>
+      <div className="row-date">
+        <div className="d">{dayNum(n.at)}</div>
+        <div className="m">{monthAbbr(n.at)}</div>
+      </div>
+      <Link href={href} className="tile-link t-row" aria-label={`Open ${c.name}`}>
+        {photo ? (
+          <div className="tile photo t-row">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo} alt="" />
+          </div>
+        ) : (
+          <div className="tile t-row">{initial(c.name)}</div>
+        )}
+      </Link>
+      <div className="row-text">
+        <div className="row-cal">
+          {c.name}
+          <span className="hostmark"><span className="hostdot" />{c.party ? "Party" : "Crew plan"}</span>
+        </div>
+        <h3 className="row-title">
+          <Link className="plan-link" href={href}>{n.venue || c.name}</Link>
+        </h3>
+        <div className="row-meta">{meta}</div>
+      </div>
+      <div className="row-act">
+        <Link className="row-btn ghost" href={href}>{n.myRsvp ? "Open" : "Answer"}</Link>
+      </div>
+    </article>
+  );
+}
+
 /** "Maya & Dev", or "Maya, Dev & Ana": a crew named after its people. */
 function crewNameFor(people: CrewPerson[]): string {
   const firsts = people.map((p) => p.name.trim().split(/\s+/)[0]).filter(Boolean);
@@ -2131,12 +2201,24 @@ function YourCrews({ crews, actions, people, onStart }: {
   onStart: (people: CrewPerson[], name: string) => void;
 }) {
   const [all, setAll] = useState(false);
-  const live = crews.filter((c) => c.status !== "off" && c.status !== "invited");
+  const votes = new Set(actions.filter((a) => a.kind === "poll").map((a) => a.crewId));
+  // Soonest night first, then a vote waiting on you, then the rest as they
+  // came: only three show before the expander, and a crew meeting tomorrow
+  // must not be one of the hidden ones.
+  const setAt = (c: CrewRow) => {
+    const ms = c.next?.phase === "set" && c.next.at ? new Date(c.next.at).getTime() : NaN;
+    return Number.isNaN(ms) ? null : ms;
+  };
+  const rank = (c: CrewRow) => (setAt(c) != null ? 0 : votes.has(c.crewId) ? 1 : 2);
+  const live = crews
+    .filter((c) => c.status !== "off" && c.status !== "invited")
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => rank(a.c) - rank(b.c) || (setAt(a.c) ?? 0) - (setAt(b.c) ?? 0) || a.i - b.i)
+    .map(({ c }) => c);
   const offCount = crews.filter((c) => c.status === "off").length;
   // An invite waiting is answered in the crew card above, not here.
   if (crews.length > 0 && live.length === 0 && offCount === 0) return null;
   const shown = all ? live : live.slice(0, 3);
-  const votes = new Set(actions.filter((a) => a.kind === "poll").map((a) => a.crewId));
   const firsts = people.map((p) => p.name.trim().split(/\s+/)[0]);
   const peopleLine = people.length === 1
     ? `You've been to a few plans with ${firsts[0]}`
