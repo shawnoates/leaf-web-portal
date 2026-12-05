@@ -21,6 +21,8 @@ interface Props {
   answer?: InterestAnswerProps;
   /** Interest groups: the night the ask / on / off cards are about. */
   night?: NightInfo;
+  /** This person's own Split the Bill page (/bill/<their seat>), for the "ready to split" card. */
+  billHref?: string | null;
 }
 
 export interface NightInfo {
@@ -48,6 +50,7 @@ export default function MessageRow({
   onClaimBooking,
   answer,
   night,
+  billHref,
 }: Props) {
   const type = message.type;
 
@@ -79,7 +82,7 @@ export default function MessageRow({
       />
     );
   }
-  if (type === "readyToSplit") return <ReadyToSplitRow />;
+  if (type === "readyToSplit") return <ReadyToSplitRow billHref={billHref} />;
   // Plan-change notices ("Shawn changed the date to …") are posted by the
   // server with type "system" and carry nothing but text — iOS renders them
   // inline as a system line, so the generic "open in the app" card here was
@@ -535,9 +538,11 @@ function LocationSuggestionRow({
   );
 }
 
-// --- readyToSplit: strongest fallback CTA — best app-install pitch ---
+// --- readyToSplit: the bill is in (posted by the app, or by the server when
+// it's started on the web). Opens this person's own bill page, which shows
+// what they owe and how to pay it back; without a seat to open, the app. ---
 
-function ReadyToSplitRow() {
+function ReadyToSplitRow({ billHref }: { billHref?: string | null }) {
   return (
     <div className="flex justify-center py-2">
       <div className="max-w-md w-full bg-gradient-to-br from-emerald-50 to-emerald-100/50 border border-emerald-200 rounded-2xl p-4 space-y-3">
@@ -550,16 +555,16 @@ function ReadyToSplitRow() {
               The bill is ready to split
             </p>
             <p className="text-xs text-zinc-600">
-              Settle up in the Leaf app
+              {billHref ? "See your share and settle up" : "Settle up in the Leaf app"}
             </p>
           </div>
         </div>
         <a
-          href={APP_STORE_URL}
+          href={billHref || APP_STORE_URL}
           className="flex items-center justify-center gap-2 w-full bg-zinc-900 text-white py-2.5 text-xs uppercase tracking-wider font-bold rounded-lg hover:opacity-90"
         >
-          <Smartphone className="w-4 h-4" />
-          Split the bill in the app
+          {!billHref && <Smartphone className="w-4 h-4" />}
+          {billHref ? "See the bill" : "Split the bill in the app"}
         </a>
       </div>
     </div>

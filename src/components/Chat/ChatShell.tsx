@@ -870,6 +870,7 @@ export default function ChatShell({
                   isFromCurrentUser={msg.from === currentUserIdRef.current}
                   hideAvatar={Boolean(sameUser)}
                   currentUserId={currentUserIdRef.current}
+                  billHref={notificationId ? `/bill/${notificationId}` : null}
                   onReact={
                     planCancelled || viewerCanAnswer || declinedView || leftGroup
                       ? undefined
