@@ -1716,6 +1716,9 @@ function HappeningAbout({ h, startOpen }: { h: NonNullable<CycleView["happening"
   const [open, setOpen] = useState(startOpen);
   const [noPhoto, setNoPhoto] = useState(false);
   const linkCls = "inline-flex h-9 items-center gap-1.5 rounded-full border border-fm-line px-3.5 text-[13px] font-semibold text-fm-ink hover:bg-fm-card";
+  // A reel or TikTok (or its own video link) plays from the photo.
+  const isVideo = Boolean(h.videoUrl) || /(^|\.)(instagram\.com|tiktok\.com|youtube\.com|youtu\.be)\//i.test(String(h.sourceUrl || "").replace(/^https?:\/\//, ""));
+  const photoLink = h.videoUrl || h.sourceUrl || null;
   return (
     <div className="flex flex-col gap-3 border-t border-fm-line-dim pt-3">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 items-center justify-between text-left">
@@ -1724,10 +1727,23 @@ function HappeningAbout({ h, startOpen }: { h: NonNullable<CycleView["happening"
       </button>
       {open && (
         <>
-          {h.imageUrl && !noPhoto && (
+          {h.imageUrl && !noPhoto && (photoLink ? (
+            // The photo opens what the buttons below open: the video, else the post or event page.
+            <a href={photoLink} target="_blank" rel="noreferrer" aria-label={isVideo ? "Play the video" : "Open the event page"} className="group relative block overflow-hidden rounded-2xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={h.imageUrl} alt="" onError={() => setNoPhoto(true)} className="max-h-56 w-full object-cover transition group-hover:brightness-90" />
+              {isVideo && (
+                <span aria-hidden className="absolute inset-0 flex items-center justify-center">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition group-hover:scale-105">
+                    <Play size={24} fill="currentColor" className="ml-1" />
+                  </span>
+                </span>
+              )}
+            </a>
+          ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={h.imageUrl} alt="" onError={() => setNoPhoto(true)} className="max-h-56 w-full rounded-2xl object-cover" />
-          )}
+          ))}
           {h.description && <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-fm-ink-2">{h.description}</p>}
           {(h.sourceUrl || h.videoUrl) && (
             <div className="flex flex-wrap gap-2">
