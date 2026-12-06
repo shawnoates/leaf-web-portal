@@ -1996,16 +1996,20 @@ function CycleCard({
           {(c.proposedPlaces?.length ?? 0) > 0 && (
             <>
               <Mono className="text-[10px] text-fm-muted">{(c.proposedPlaces?.length ?? 0) > 1 ? "The spots on the vote" : "The spot"}</Mono>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {c.proposedPlaces!.map((p) => {
                   const info = typeof p === "string" ? { name: p, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`, photo: null, category: null } : p;
                   return (
                     // Opens the place (Google Maps: photos, menu, reviews).
-                    <a key={info.name} href={info.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-fm-line bg-fm-canvas py-1.5 pl-1.5 pr-4 text-[14px] font-semibold text-fm-ink no-underline transition hover:border-fm-ink-2">
+                    // Every spot is the same size: photo (or a pin), name, then the kind of place or "Open in Maps".
+                    <a key={info.name} href={info.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-2xl border border-fm-line bg-fm-canvas py-2 pl-2 pr-3.5 text-fm-ink no-underline transition hover:border-fm-ink-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {info.photo ? <img src={info.photo} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="h-7 w-1" aria-hidden />}
-                      <span className="flex flex-col leading-tight">{info.name}{info.category && <span className="text-[11px] font-normal text-fm-muted">{info.category}</span>}</span>
-                      <ArrowUpRight size={13} className="text-fm-muted" aria-hidden />
+                      {info.photo ? <img src={info.photo} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fm-surface text-fm-muted" aria-hidden><MapPin size={16} /></span>}
+                      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                        <span className="truncate text-[15px] font-semibold">{info.name}</span>
+                        <span className="truncate text-[12px] text-fm-muted">{info.category || "Open in Maps"}</span>
+                      </span>
+                      <ArrowUpRight size={14} className="shrink-0 text-fm-muted" aria-hidden />
                     </a>
                   );
                 })}
@@ -3253,9 +3257,9 @@ function PartyCountdown({ party, cycle: first, cycles = [], title }: { party: No
         {party.partySize ? ` · about ${party.partySize} people` : ""}
       </span>
       {parts && (
-        <div className="flex max-w-[360px] gap-2" aria-label={`${parts[0][0]} days to go`}>
+        <div className="grid w-full grid-cols-3 gap-2" aria-label={`${parts[0][0]} days to go`}>
           {parts.map(([n, l]) => (
-            <span key={l} className="flex flex-1 flex-col items-center rounded-2xl bg-fm-surface py-2.5">
+            <span key={l} className="flex flex-col items-center rounded-2xl bg-fm-surface py-2.5">
               <span className="font-fm-serif text-[30px] leading-none">{l === "Days" ? n : String(n).padStart(2, "0")}</span>
               <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
             </span>
