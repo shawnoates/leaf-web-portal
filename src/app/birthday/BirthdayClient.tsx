@@ -1038,7 +1038,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               {step === FLOW[FLOW.length - 1] && !forOther && (
                 <label className="mb-3 flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-fm-ink-2">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-fm-accent" checked={textMe} onChange={(e) => setTextMe(e.target.checked)} />
-                  <span>Text me before my birthday so Leaf can help plan it. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
+                  <span>Text me a few weeks before next year&apos;s birthday so Leaf can plan that one too. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
                 </label>
               )}
               <button type="button" className={primary} disabled={busy} onClick={next}>
