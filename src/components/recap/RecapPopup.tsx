@@ -137,7 +137,13 @@ export default function RecapPopup({
   const when = whenLabel(info?.event.expiryDate || endedAt);
   const venue = info?.event.location?.name || null;
   const showSubmitBar =
-    !!info && !declined && (!!info.survey?.acceptingResponses || !info.uploadsClosed);
+    !!info &&
+    !declined &&
+    // Without a rating card the bar has nothing to save unless a photo is
+    // waiting on it (see MemoryClient): don't show a Submit that can't enable.
+    (!!info.survey?.acceptingResponses ||
+      (!info.uploadsClosed &&
+        (submission.pendingPhotos > 0 || submission.submitting || submission.status !== "idle")));
 
   return createPortal(
     <div

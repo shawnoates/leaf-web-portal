@@ -46,6 +46,10 @@ type AttendeeMemoryInfo = {
   // This link's seat is one /t/<id>/share will serve (Owned or StaffHost).
   // Absent from older server builds.
   hostSeat?: boolean;
+  /** The roster host's seat, once the plan has started: where "I hosted this"
+      (the step that releases their pay) lives, and whether it's done. Absent
+      from older server builds. */
+  hostConfirm?: { url: string; confirmed: boolean } | null;
   /** This seat's signed Split the Bill page. Absent from older server builds. */
   billUrl?: string;
   canMarkAttendance?: boolean;
@@ -209,7 +213,14 @@ export default function MemoryClient({
     );
   }
 
-  const showSubmitBar = !!info.survey?.acceptingResponses || !info.uploadsClosed;
+  // The bar's Submit saves a rating, or waits for / retries photos. Whoever
+  // ran the plan has no rating card, and photos save on their own, so for
+  // them the bar only appears while there is a photo for it to act on.
+  // Otherwise it sat there disabled, asking them to rate a plan they can't.
+  const showSubmitBar =
+    !!info.survey?.acceptingResponses ||
+    (!info.uploadsClosed &&
+      (submission.pendingPhotos > 0 || submission.submitting || submission.status !== "idle"));
   // Your own photos are already in the box at the top, with their delete
   // buttons. The gallery is everyone else's, so the same pictures don't show
   // twice — when every photo is yours, there is no gallery to draw.
@@ -248,6 +259,41 @@ export default function MemoryClient({
           )}
         </div>
       </div>
+
+      {/* The roster host's pay is released on their offer page, not here.
+          Say so first, before they add photos and mark attendance and look
+          for a button that finishes it. */}
+      {info.hostConfirm &&
+        (info.hostConfirm.confirmed ? (
+          <div className="border border-zinc-200 rounded-xl p-5 mb-6">
+            <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-1">
+              You confirmed you hosted
+            </p>
+            <p className="text-sm text-zinc-500">
+              Nothing else to submit here. Photos and attendance save as you go.{" "}
+              <a href={info.hostConfirm.url} className="underline text-zinc-700">
+                See your payout
+              </a>
+            </p>
+          </div>
+        ) : (
+          <div className="border border-zinc-900 rounded-xl p-5 mb-6">
+            <p className="text-xs font-bold uppercase tracking-widest text-zinc-900 mb-1">
+              One step left to get paid
+            </p>
+            <p className="text-sm text-zinc-600 mb-4">
+              Photos and attendance on this page save as you go, but they
+              don&apos;t confirm the plan. Add a photo on your host page and tap
+              &ldquo;I hosted this&rdquo;.
+            </p>
+            <a
+              href={info.hostConfirm.url}
+              className="inline-flex items-center gap-2 bg-zinc-900 text-white px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest hover:bg-zinc-800 transition-colors"
+            >
+              Confirm you hosted
+            </a>
+          </div>
+        ))}
 
       {/* Upload area — hidden once the 7-day upload window closes. Shared with
           the /me recap popup so both surfaces enforce the same limits. */}
