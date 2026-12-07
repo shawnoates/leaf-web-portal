@@ -2225,7 +2225,7 @@ function CycleCard({
 
           {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && c.leafBooking && (
             <div className="flex flex-col gap-3 rounded-[18px] bg-fm-card px-4 py-3.5">
-              <LeafBookingProgress requestedAt={c.leafBooking.requestedAt} booked={false} />
+              <LeafBookingProgress requestedAt={c.leafBooking.requestedAt} calling={Boolean(c.leafBooking.callingAt)} booked={false} />
               <p className="m-0 text-sm leading-snug text-fm-ink-2">Leaf is booking this one{partySize ? ` for ${partySize}` : ""}. You&rsquo;ll get a text as soon as the table&rsquo;s held, usually within a few hours.</p>
               <div className="flex flex-wrap gap-2">
                 <Button kind="ghost" small disabled={busy !== null} onClick={() => onAct("leafunbook", () => run("cancelLeafBooking", auth, { cycleId: c.cycleId }))}>
@@ -2283,7 +2283,7 @@ function CycleCard({
           {c.state === "booked" && c.isHost && c.leafBooking && (
             // Only the host asked Leaf, so only they see how it went.
             <div className="flex flex-col gap-2 rounded-[18px] bg-fm-card px-4 py-3.5">
-              <LeafBookingProgress requestedAt={c.leafBooking.requestedAt} booked />
+              <LeafBookingProgress requestedAt={c.leafBooking.requestedAt} calling booked />
               <p className="m-0 text-sm leading-snug text-fm-ink-2">Leaf booked it{partySize ? ` for ${partySize}` : ""}. Everyone going got a text.</p>
             </div>
           )}
@@ -3532,12 +3532,12 @@ function KeepGoingCard({ auth, crewName, ownerName, kinds, onDone }: { auth: Cre
   );
 }
 
-/** "Have Leaf book it", for the host: asked → Leaf's on it → booked. */
-function LeafBookingProgress({ requestedAt, booked }: { requestedAt: string | { iso: string }; booked: boolean }) {
+/** "Have Leaf book it", for the host: asked → Leaf's on it (then calling, from the admin page) → booked. */
+function LeafBookingProgress({ requestedAt, calling, booked }: { requestedAt: string | { iso: string }; calling: boolean; booked: boolean }) {
   const at = new Date(typeof requestedAt === "string" ? requestedAt : requestedAt.iso);
   const asked = Number.isNaN(at.getTime()) ? "Asked" : `Asked ${at.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}`;
-  const steps = [asked, "Leaf\u2019s on it", "Table held"];
-  const done = booked ? 3 : 1; // steps finished; the next one is in progress
+  const steps = [asked, calling ? "Calling now" : "Leaf\u2019s on it", "Table held"];
+  const done = booked ? 3 : calling ? 2 : 1; // steps finished; the next one is in progress
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="Leaf booking progress">
       <div className="flex gap-1.5">

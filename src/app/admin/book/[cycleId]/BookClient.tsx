@@ -14,6 +14,7 @@ type Booking = {
   time: string | null;
   host: { name: string | null; phone: string | null } | null;
   requestedAt: string | { iso: string } | null;
+  callingAt: string | { iso: string } | null;
   bookedAt: string | { iso: string } | null;
   bookedUnder: string | null;
   failed: { note: string | null; venue: string | null } | null;
@@ -25,6 +26,7 @@ function status(b: Booking): { text: string; tone: "todo" | "done" | "off" } {
   if (b.state === "cancelled") return { text: "Called off. Cancel the reservation if you made one.", tone: "off" };
   if (b.state === "booked") return { text: `Booked${b.bookedUnder ? ` under ${b.bookedUnder}` : ""}.`, tone: "done" };
   if (b.state === "done") return { text: "The night's over.", tone: "off" };
+  if (b.state === "locked" && b.requestedAt && b.callingAt) return { text: "You're calling. Mark it booked, or say you couldn't.", tone: "todo" };
   if (b.state === "locked" && b.requestedAt) return { text: "Waiting on you to book it.", tone: "todo" };
   if (b.failed) return { text: `You said you couldn't book it${b.failed.note ? `: ${b.failed.note}` : "."} The host has it now.`, tone: "off" };
   return { text: "The host took the booking back. Nothing to do.", tone: "off" };
@@ -103,6 +105,16 @@ export default function BookClient({ cycleId, s }: { cycleId: string; s: string 
             {done && <p className="text-emerald-400 mb-4">{done}</p>}
             {open && !failing && (
               <div className="flex flex-col gap-3">
+                {!b.callingAt && (
+                  // The host's progress bar moves to "Calling" (only they see it).
+                  <button
+                    onClick={() => act("adminLeafBookingCalling", {}, "The host's page now shows Leaf is calling.")}
+                    disabled={busy}
+                    className="w-full rounded-full border border-emerald-400 py-3 font-semibold text-emerald-300 disabled:opacity-50"
+                  >
+                    Calling now
+                  </button>
+                )}
                 <label className="text-sm text-white/60">
                   Booked under
                   <input
