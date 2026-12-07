@@ -2001,10 +2001,10 @@ function CycleCard({
                   const info = typeof p === "string" ? { name: p, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`, photo: null, category: null } : p;
                   return (
                     // Opens the place (Google Maps: photos, menu, reviews).
-                    // Every spot is the same size: photo (or a pin), name, then the kind of place or "Open in Maps".
+                    // Every spot is the same size: photo (or the clay storefront), name, then the kind of place or "Open in Maps".
                     <a key={info.name} href={info.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-2xl border border-fm-line bg-fm-canvas py-2 pl-2 pr-3.5 text-fm-ink no-underline transition hover:border-fm-ink-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {info.photo ? <img src={info.photo} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fm-surface text-fm-muted" aria-hidden><MapPin size={16} /></span>}
+                      <img src={info.photo || "/place-placeholder.jpg"} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
                       <span className="flex min-w-0 flex-1 flex-col leading-tight">
                         <span className="truncate text-[15px] font-semibold">{info.name}</span>
                         <span className="truncate text-[12px] text-fm-muted">{info.category || "Open in Maps"}</span>
