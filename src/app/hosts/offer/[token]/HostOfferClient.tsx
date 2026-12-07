@@ -22,6 +22,7 @@ import { SIGN_IN_EVENT, isSignInError, linkAuth, linkEmailHint, linkRun, saveLin
 import LinkSignInGate from "@/components/LinkSignInGate";
 import PayHandlesForm, { describeHandles, type PayHandles } from "@/components/p2p/PayHandlesForm";
 import { IMAGE_ACCEPT, processImageFile } from "@/lib/image-utils";
+import { readPhotoMeta, type PhotoMeta } from "@/lib/photo-meta";
 import HostIntroVideoCard, { type IntroVideoInfo } from "@/components/HostIntroVideoCard";
 import HostedNightReport from "./HostedNightReport";
 import HostShareCard, { type HostShareInfo } from "./HostShareCard";
@@ -62,8 +63,10 @@ type Completion = {
   note: string | null;
   photoCount: number;
   photoUrls: string[];
-  payoutStatus: "pending" | "paid" | "held" | null;
+  payoutStatus: "pending" | "paid" | "held" | "rejected" | null;
   paidAt: string | null;
+  /** Set while rejected: why Leaf isn't paying for this plan. Older servers: absent. */
+  rejectReason?: string | null;
 };
 
 type Offer = {
@@ -243,7 +246,7 @@ export default function HostOfferClient({ token }: { token: string }) {
   const [changingPhone, setChangingPhone] = useState(false);
   const [smsConsentTick, setSmsConsentTick] = useState(false);
 
-  const [photos, setPhotos] = useState<{ preview: string; base64: string }[]>([]);
+  const [photos, setPhotos] = useState<{ preview: string; base64: string; meta: PhotoMeta }[]>([]);
   const [photoNote, setPhotoNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
 
@@ -422,7 +425,15 @@ export default function HostOfferClient({ token }: { token: string }) {
     const room = 5 - photos.length;
     const picked = Array.from(files).slice(0, Math.max(0, room));
     try {
-      const processed = await Promise.all(picked.map((f) => processImageFile(f)));
+      // The original file's own data (camera, capture time) is read before
+      // processing strips it; it rides along so Leaf can see the photo is
+      // from the plan.
+      const processed = await Promise.all(
+        picked.map(async (f) => {
+          const [img, meta] = await Promise.all([processImageFile(f), readPhotoMeta(f)]);
+          return { ...img, meta };
+        })
+      );
       setPhotos((prev) => [...prev, ...processed].slice(0, 5));
     } catch {
       setError("Couldn't read one of those photos.");
@@ -431,7 +442,7 @@ export default function HostOfferClient({ token }: { token: string }) {
 
   const confirmAttendance = async () => {
     if (photos.length === 0) {
-      setError("Add at least one photo from the plan.");
+      setError("Add at least one photo you took at the plan.");
       return;
     }
     setBusy(true);
@@ -440,6 +451,7 @@ export default function HostOfferClient({ token }: { token: string }) {
       await linkRun("submitHostAttendance", {
         token,
         photosBase64: photos.map((p) => p.base64),
+        photoMeta: photos.map((p) => p.meta),
         note: photoNote.trim() || undefined,
       });
       setConfirmed(true);
@@ -700,7 +712,23 @@ export default function HostOfferClient({ token }: { token: string }) {
         {/* After the night: confirm you were there. This is what releases pay. */}
         {offer.planStarted && (
           <div className={`${card} mt-6`}>
-            {offer.completion?.completedAt || confirmed ? (
+            {offer.completion?.payoutStatus === "rejected" ? (
+              <>
+                <h2 className="text-[17px] font-semibold text-leaf-900">
+                  We couldn&apos;t confirm this plan.
+                </h2>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-700">
+                  {offer.rateLabel} won&apos;t be sent for it.
+                  {offer.completion.rejectReason ? ` ${offer.completion.rejectReason}` : ""}
+                </p>
+                <p className="mt-2 text-[14px] text-zinc-600">
+                  If we&apos;ve got this wrong, tell us what happened:{" "}
+                  <a href={`mailto:${offer.contactEmail}`} className="underline">
+                    {offer.contactEmail}
+                  </a>
+                </p>
+              </>
+            ) : offer.completion?.completedAt || confirmed ? (
               <>
                 <h2 className="text-[17px] font-semibold text-leaf-900">
                   Thanks for hosting.
@@ -734,6 +762,13 @@ export default function HostOfferClient({ token }: { token: string }) {
                 <p className="mt-1.5 text-[14px] leading-snug text-zinc-600">
                   Add a photo or two from the plan to confirm you hosted. That
                   is what releases your {offer.rateLabel.replace(/ for the (night|plan)$/, "")}.
+                </p>
+                <p className="mt-1.5 text-[14px] leading-snug text-zinc-600">
+                  <strong className="font-semibold text-zinc-800">
+                    It has to be a photo you took there, during the plan.
+                  </strong>{" "}
+                  A screenshot, or a photo from another day or from the
+                  internet, can&rsquo;t confirm it.
                 </p>
                 <div className="mt-4 space-y-3">
                   {photos.length > 0 && (
@@ -843,7 +878,11 @@ export default function HostOfferClient({ token }: { token: string }) {
             )}
             <p className="mt-3 text-[14px] text-zinc-500">
               A couple of hours after it ends we&rsquo;ll send you a link back
-              here to confirm you hosted and add a photo. That releases your pay.
+              here to confirm you hosted and add a photo. That releases your pay.{" "}
+              <strong className="font-semibold text-zinc-700">
+                Take the photo at the plan, while it&rsquo;s happening:
+              </strong>{" "}
+              a screenshot or a photo from another day doesn&rsquo;t count.
             </p>
           </div>
         )}
