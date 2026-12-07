@@ -11,7 +11,7 @@
  * for flows that run on texts (a crew invite).
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Mail, Phone } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
@@ -50,6 +50,8 @@ export default function LeafSignIn({
   askName = false,
   ignoreExistingSession = true,
   phoneNote,
+  knownName,
+  onEvent,
 }: {
   /** Fires once there's a session, with how they got in. */
   onSignedIn: (user: Parse.User, how: SignInMethod) => void | Promise<void>;
@@ -61,10 +63,15 @@ export default function LeafSignIn({
   ignoreExistingSession?: boolean;
   /** Small print under the phone form (what Leaf will text them about). */
   phoneNote?: string;
+  /** The name the flow already asked for: used instead of asking again. */
+  knownName?: string;
+  /** Where people get stuck: a code was sent, or something failed (with the message shown). */
+  onEvent?: (event: "code_sent" | "code_resent" | "error", message?: string) => void;
 }) {
   const st = STYLES[tone];
   const [method, setMethod] = useState<SignInMethod>(firstMethod);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(knownName?.trim() || "");
+  const askForName = askName && !knownName?.trim();
   const [phone, setPhone] = useState("");
   const [phoneCode, setPhoneCode] = useState("");
   const [phoneStep, setPhoneStep] = useState<"phone" | "code">("phone");
@@ -97,31 +104,52 @@ export default function LeafSignIn({
     await finishEmail();
   });
 
-  const sendPhoneCode = async () => {
+  const fail = (message: string) => { setError(message); onEvent?.("error", message); };
+
+  // "Text it again" opens after a short wait, in case the first text is slow.
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const sendPhoneCode = async (again = false) => {
     if (askName && !name.trim()) { setError("Your name, so people know who it is."); return; }
     if (digits.length < 10) { setError("Enter a 10-digit phone number."); return; }
     setBusy(true); setError("");
     try {
       await Parse.Cloud.run("requestOTP", { phone: e164 });
       setPhoneStep("code");
+      setResendIn(20);
+      onEvent?.(again ? "code_resent" : "code_sent");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't send the code.");
+      fail(e instanceof Error ? e.message : "Couldn't send the code.");
     } finally { setBusy(false); }
   };
 
-  const verifyPhone = async () => {
+  const verifying = useRef(false);
+  const verifyPhone = async (code = phoneCode) => {
+    if (verifying.current) return;
+    verifying.current = true;
     setBusy(true); setError("");
     try {
-      const r = (await Parse.Cloud.run("verifyOTP", { phone: e164, code: phoneCode, name: name.trim() })) as { sessionToken?: string } | string;
+      const r = (await Parse.Cloud.run("verifyOTP", { phone: e164, code, name: name.trim() })) as { sessionToken?: string } | string;
       const token = typeof r === "object" && r?.sessionToken ? r.sessionToken : null;
-      if (!token) { setError("That code didn't work. Try again."); return; }
+      if (!token) { fail("That code didn't work. Check the text, or have Leaf send a new one."); return; }
       await Parse.User.become(token);
       if (name.trim()) setVerifiedUserCookie(name.trim(), phone);
       const me = await nameIt();
       if (me) await onSignedIn(me, "phone");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't verify that code.");
-    } finally { setBusy(false); }
+      fail(e instanceof Error ? e.message : "Couldn't verify that code.");
+    } finally { setBusy(false); verifying.current = false; }
+  };
+  // The whole code typed or filled in from the text: check it, no extra tap.
+  const typeCode = (value: string) => {
+    const code = value.replace(/\D/g, "").slice(0, 6);
+    setPhoneCode(code);
+    if (code.length === 6) void verifyPhone(code);
   };
 
   const switchTo = (m: SignInMethod) => { setMethod(m); setError(""); email.restart(); setPhoneStep("phone"); setPhoneCode(""); };
@@ -131,7 +159,7 @@ export default function LeafSignIn({
     email: <><Mail size={15} aria-hidden /> Use email</>,
     phone: <><Phone size={15} aria-hidden /> Use phone</>,
   };
-  const nameField = askName && (
+  const nameField = askForName && (
     <div className="flex flex-col gap-2">
       <label htmlFor="signin-name" className={st.label}>Your name</label>
       <input id="signin-name" className={st.field} value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last" autoComplete="name" />
@@ -148,14 +176,19 @@ export default function LeafSignIn({
               <label htmlFor="signin-link-phone" className={st.label}>Your phone</label>
               <input id="signin-link-phone" className={st.field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
             </div>
-            <button type="button" className={st.primary} onClick={sendPhoneCode} disabled={busy}>{busy ? "Sending…" : "Text me a code"}</button>
+            <button type="button" className={st.primary} onClick={() => void sendPhoneCode()} disabled={busy}>{busy ? "Sending…" : "Text me a code"}</button>
           </>
         ) : (
           <>
             <p className={`m-0 ${st.label}`}>Enter the code we texted to ({digits.slice(-10, -7)}) {digits.slice(-7, -4)}-{digits.slice(-4)}.</p>
-            <input className={`${st.field} text-center font-mono tracking-[0.4em]`} value={phoneCode} onChange={(e) => setPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="••••••" inputMode="numeric" autoComplete="one-time-code" aria-label="Code" />
-            <button type="button" className={st.primary} onClick={verifyPhone} disabled={busy || phoneCode.length < 4}>{busy ? "Checking…" : "Continue"}</button>
-            <button type="button" className={`self-start ${st.link}`} onClick={() => { setPhoneStep("phone"); setPhoneCode(""); setError(""); }}><ArrowLeft size={15} aria-hidden /> Different number</button>
+            <input className={`${st.field} text-center font-mono tracking-[0.4em]`} value={phoneCode} onChange={(e) => typeCode(e.target.value)} autoFocus placeholder="••••••" inputMode="numeric" autoComplete="one-time-code" aria-label="Code" />
+            <button type="button" className={st.primary} onClick={() => void verifyPhone()} disabled={busy || phoneCode.length < 4}>{busy ? "Checking…" : "Continue"}</button>
+            <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <button type="button" className={st.link} onClick={() => { setPhoneStep("phone"); setPhoneCode(""); setError(""); }}><ArrowLeft size={15} aria-hidden /> Different number</button>
+              <button type="button" className={st.link} disabled={busy || resendIn > 0} onClick={() => { setPhoneCode(""); void sendPhoneCode(true); }}>
+                {resendIn > 0 ? `Text it again in ${resendIn}s` : "Text it again"}
+              </button>
+            </span>
           </>
         )}
         {error && <p role="alert" className={`m-0 ${st.error}`}>{error}</p>}
@@ -211,15 +244,20 @@ export default function LeafSignIn({
               <label htmlFor="signin-phone" className={st.label}>Your phone</label>
               <input id="signin-phone" className={st.field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
             </div>
-            <button type="button" className={st.primary} onClick={sendPhoneCode} disabled={busy}>{busy ? "Sending…" : "Text me a code"}</button>
+            <button type="button" className={st.primary} onClick={() => void sendPhoneCode()} disabled={busy}>{busy ? "Sending…" : "Text me a code"}</button>
             {phoneNote && <p className={`m-0 ${st.muted}`}>{phoneNote}</p>}
           </>
         ) : (
           <>
             <p className={`m-0 ${st.label}`}>Enter the code we texted to ({digits.slice(-10, -7)}) {digits.slice(-7, -4)}-{digits.slice(-4)}.</p>
-            <input className={`${st.field} text-center font-mono tracking-[0.4em]`} value={phoneCode} onChange={(e) => setPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="••••••" inputMode="numeric" autoComplete="one-time-code" aria-label="Code" />
-            <button type="button" className={st.primary} onClick={verifyPhone} disabled={busy || phoneCode.length < 4}>{busy ? "Checking…" : "Continue"}</button>
-            <button type="button" className={`self-start ${st.link}`} onClick={() => { setPhoneStep("phone"); setPhoneCode(""); setError(""); }}><ArrowLeft size={15} aria-hidden /> Different number</button>
+            <input className={`${st.field} text-center font-mono tracking-[0.4em]`} value={phoneCode} onChange={(e) => typeCode(e.target.value)} autoFocus placeholder="••••••" inputMode="numeric" autoComplete="one-time-code" aria-label="Code" />
+            <button type="button" className={st.primary} onClick={() => void verifyPhone()} disabled={busy || phoneCode.length < 4}>{busy ? "Checking…" : "Continue"}</button>
+            <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <button type="button" className={st.link} onClick={() => { setPhoneStep("phone"); setPhoneCode(""); setError(""); }}><ArrowLeft size={15} aria-hidden /> Different number</button>
+              <button type="button" className={st.link} disabled={busy || resendIn > 0} onClick={() => { setPhoneCode(""); void sendPhoneCode(true); }}>
+                {resendIn > 0 ? `Text it again in ${resendIn}s` : "Text it again"}
+              </button>
+            </span>
           </>
         )
       )}

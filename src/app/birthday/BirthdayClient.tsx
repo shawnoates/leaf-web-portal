@@ -1011,12 +1011,15 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
           {step === "signin" && (
             <>
-              <h1 className={question}>Last step: your number</h1>
-              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">So Leaf can send you updates as people answer, and you can get back to {forOther && first ? `${possessive(first)} birthday page` : "your birthday page"}.</p>
+              <h1 className={question}>Last step: save {forOther && first ? `${possessive(first)} party` : "your party"}</h1>
+              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Leaf texts you a code. Your number is how you get back to {forOther && first ? `${possessive(first)} birthday page` : "your birthday page"} and hear when friends answer.</p>
               <LeafSignIn
                 tone="dark"
                 firstMethod="phone"
                 askName
+                // They told us their first name already (not when it's someone else's birthday).
+                knownName={forOther ? undefined : first}
+                onEvent={(event, message) => funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined)}
                 phoneNote="Leaf texts you about your party's plans. Reply STOP any time."
                 onSignedIn={async () => { await create(); }}
               />
