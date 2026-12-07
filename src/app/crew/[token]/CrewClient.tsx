@@ -2225,6 +2225,7 @@ function CycleCard({
 
           {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && c.leafBooking && (
             <div className="flex flex-col gap-3 rounded-[18px] bg-fm-card px-4 py-3.5">
+              <LeafBookingProgress requestedAt={c.leafBooking.requestedAt} booked={false} />
               <p className="m-0 text-sm leading-snug text-fm-ink-2">Leaf is booking this one{partySize ? ` for ${partySize}` : ""}. You&rsquo;ll get a text as soon as the table&rsquo;s held, usually within a few hours.</p>
               <div className="flex flex-wrap gap-2">
                 <Button kind="ghost" small disabled={busy !== null} onClick={() => onAct("leafunbook", () => run("cancelLeafBooking", auth, { cycleId: c.cycleId }))}>
@@ -2241,6 +2242,15 @@ function CycleCard({
                 </p>
               )}
               <p className="m-0 text-sm leading-snug text-fm-ink-2">You&rsquo;re booking this one. Tap when it&rsquo;s done and Leaf tells everyone.</p>
+              {c.venue?.name && (
+                <a
+                  href={c.venue.website || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([c.venue.name, c.venue.address].filter(Boolean).join(" "))}${c.venue.placeId ? `&query_place_id=${encodeURIComponent(c.venue.placeId)}` : ""}`}
+                  target="_blank" rel="noreferrer"
+                  className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-fm-ink underline underline-offset-4"
+                >
+                  Book at {c.venue.name}<ArrowUpRight size={14} aria-hidden />
+                </a>
+              )}
               {partySize !== undefined && <p className="m-0 text-[13px] leading-snug text-fm-muted">{bookingTips(partySize)}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button kind="ghost" small disabled={busy !== null} onClick={() => onAct("booked", () => run("markCrewBooked", auth, { cycleId: c.cycleId }))}>
@@ -2270,7 +2280,14 @@ function CycleCard({
           {!started && c.isHost && c.state === "locked" && c.noBookingNeeded && (
             <p className="m-0 text-sm text-fm-muted">No booking needed. Leaf won&rsquo;t remind you about it.</p>
           )}
-          {c.state === "booked" && (
+          {c.state === "booked" && c.isHost && c.leafBooking && (
+            // Only the host asked Leaf, so only they see how it went.
+            <div className="flex flex-col gap-2 rounded-[18px] bg-fm-card px-4 py-3.5">
+              <LeafBookingProgress requestedAt={c.leafBooking.requestedAt} booked />
+              <p className="m-0 text-sm leading-snug text-fm-ink-2">Leaf booked it{partySize ? ` for ${partySize}` : ""}. Everyone going got a text.</p>
+            </div>
+          )}
+          {c.state === "booked" && !(c.isHost && c.leafBooking) && (
             <p className="m-0 flex items-center gap-1.5 text-sm text-fm-ink-2"><Check size={16} aria-hidden /> Booked</p>
           )}
           {c.myInviteId && (
@@ -3512,6 +3529,30 @@ function KeepGoingCard({ auth, crewName, ownerName, kinds, onDone }: { auth: Cre
         </>
       )}
     </section>
+  );
+}
+
+/** "Have Leaf book it", for the host: asked → Leaf's on it → booked. */
+function LeafBookingProgress({ requestedAt, booked }: { requestedAt: string | { iso: string }; booked: boolean }) {
+  const at = new Date(typeof requestedAt === "string" ? requestedAt : requestedAt.iso);
+  const asked = Number.isNaN(at.getTime()) ? "Asked" : `Asked ${at.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}`;
+  const steps = [asked, "Leaf\u2019s on it", "Table held"];
+  const done = booked ? 3 : 1; // steps finished; the next one is in progress
+  return (
+    <div className="flex flex-col gap-2" role="group" aria-label="Leaf booking progress">
+      <div className="flex gap-1.5">
+        {steps.map((_, i) => (
+          <span key={i} className={`h-1.5 flex-1 overflow-hidden rounded-full ${i < done ? "bg-fm-accent" : "bg-fm-line"}`}>
+            {i === done && <span className="block h-full w-1/2 animate-pulse rounded-full bg-fm-accent/60" />}
+          </span>
+        ))}
+      </div>
+      <div className="flex justify-between gap-2 text-[11px] font-semibold">
+        {steps.map((label, i) => (
+          <span key={label} className={`${i < done ? "text-fm-ink" : i === done ? "text-fm-accent" : "text-fm-muted"} ${i === 1 ? "text-center" : i === 2 ? "text-right" : ""} flex-1`}>{label}</span>
+        ))}
+      </div>
+    </div>
   );
 }
 
