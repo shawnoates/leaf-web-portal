@@ -477,6 +477,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         month={month} day={day}
         onMonth={(m) => { setMonth(m); if (day > daysInMonth(m)) setDay(0); }} onDay={setDay}
         onStart={() => { trackStartOnce(variant); go("about"); }}
+        onSeen={(what) => funnel(`landing_${what}`, variant)}
       />
     );
   }
@@ -1065,10 +1066,30 @@ function monthLabel(ymd: string) {
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
-function Landing({ hero, forOther, month, day, onMonth, onDay, onStart }: {
+function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen }: {
   hero: (typeof HEROES)[string]; forOther: boolean; month: number; day: number;
   onMonth: (m: number) => void; onDay: (d: number) => void; onStart: () => void;
+  /** Once each: still here after 10s, scrolled down, touched the birthday. Says why the landing loses people. */
+  onSeen: (what: "10s" | "scrolled" | "date") => void;
 }) {
+  // Phones: once the button scrolls away, the same button sits at the bottom of the screen.
+  const ctaRef = useRef<HTMLButtonElement>(null);
+  const [ctaGone, setCtaGone] = useState(false);
+  const seen = useRef(new Set<string>());
+  const once = (what: "10s" | "scrolled" | "date") => { if (!seen.current.has(what)) { seen.current.add(what); onSeen(what); } };
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setCtaGone(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    const timer = setTimeout(() => once("10s"), 10_000);
+    const onScroll = () => { if (window.scrollY > 200) once("scrolled"); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { io.disconnect(); clearTimeout(timer); window.removeEventListener("scroll", onScroll); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const bdayAt = month && day ? nextBirthdayDate(mmdd(month, day)) : null;
+  const away = bdayAt ? daysUntil(bdayAt) : null;
   const pick = "h-[58px] rounded-full border border-fm-line bg-fm-surface px-5 text-[17px] font-bold text-fm-ink focus:border-fm-accent focus:outline-none";
   return (
     <main className="relative min-h-dvh overflow-hidden bg-fm-canvas font-fm-sans text-fm-ink">
@@ -1080,29 +1101,34 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart }: {
           </Link>
           <a href="/sign-in" className="text-sm font-semibold text-fm-ink-2 no-underline hover:text-fm-ink">Sign in</a>
         </nav>
-        <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-          <div className="flex flex-col gap-6">
+        <div className="grid flex-1 items-center gap-10 py-4 sm:py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
+          <div className="flex flex-col gap-5 sm:gap-6">
             <span className={`font-fm-mono text-[12px] uppercase tracking-[0.14em] ${s.rise}`} style={{ color: GOLD }}>Birthdays, by Leaf</span>
-            <h1 className={`m-0 font-fm-serif text-[60px] font-normal leading-[0.93] sm:text-[80px] lg:text-[104px] ${s.rise}`} style={{ animationDelay: "80ms" }}>
+            <h1 className={`m-0 font-fm-serif text-[48px] font-normal leading-[0.95] sm:text-[80px] lg:text-[104px] ${s.rise}`} style={{ animationDelay: "80ms" }}>
               {hero.lead} <i className={s.cycle}>{hero.word}</i>{hero.tail}
             </h1>
-            <p className={`m-0 max-w-[520px] text-[17px] leading-relaxed text-fm-ink-2 lg:text-[20px] ${s.rise}`} style={{ animationDelay: "160ms" }}>{hero.sub}</p>
+            <p className={`m-0 max-w-[520px] text-[16px] leading-relaxed text-fm-ink-2 sm:text-[17px] lg:text-[20px] ${s.rise}`} style={{ animationDelay: "160ms" }}>{hero.sub}</p>
             {/* The first tap answers a question: the birthday carries into the next step. */}
             <fieldset className={`m-0 flex max-w-[520px] flex-col gap-2.5 border-0 p-0 ${s.rise}`} style={{ animationDelay: "220ms" }}>
               <legend className="mb-2.5 text-[15px] font-bold text-fm-ink">{forOther ? "When's their birthday?" : "When's your birthday?"}</legend>
               <div className="grid grid-cols-[1.4fr_1fr] gap-2">
-                <select aria-label="Birthday month" className={pick} value={month || ""} onChange={(e) => onMonth(Number(e.target.value))}>
+                <select aria-label="Birthday month" className={pick} value={month || ""} onFocus={() => once("date")} onChange={(e) => onMonth(Number(e.target.value))}>
                   <option value="" disabled>Month</option>
                   {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
                 </select>
-                <select aria-label="Birthday day" className={pick} value={day || ""} onChange={(e) => onDay(Number(e.target.value))}>
+                <select aria-label="Birthday day" className={pick} value={day || ""} onFocus={() => once("date")} onChange={(e) => onDay(Number(e.target.value))}>
                   <option value="" disabled>Day</option>
                   {Array.from({ length: month ? daysInMonth(month) : 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
                 </select>
               </div>
+              {away !== null && (
+                <p className="m-0 mt-1 text-[14px] font-bold" style={{ color: "#ff7ab6" }} aria-live="polite">
+                  {away === 0 ? "That's today! 🎉" : `That's in ${away} day${away === 1 ? "" : "s"} 🎉 Let's plan it.`}
+                </p>
+              )}
             </fieldset>
             <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5 ${s.rise}`} style={{ animationDelay: "240ms" }}>
-              <button type="button" onClick={onStart} className="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
+              <button ref={ctaRef} type="button" onClick={onStart} className="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
                 {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
               </button>
               <span className="text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app needed</span>
@@ -1126,7 +1152,16 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart }: {
           <div className="hidden lg:block"><SamplePartyStage /></div>
         </div>
       </div>
-      <div className="relative overflow-hidden pb-6" aria-hidden>
+      {/* Phones: the button follows once it scrolls off the top. */}
+      <div
+        className={`fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-fm-canvas from-60% to-transparent px-5 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-6 transition duration-300 lg:hidden ${ctaGone ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0"}`}
+        aria-hidden={!ctaGone}
+      >
+        <button type="button" tabIndex={ctaGone ? 0 : -1} onClick={onStart} className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[16px] font-extrabold text-fm-canvas">
+          {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
+        </button>
+      </div>
+      <div className="relative overflow-hidden pb-24 lg:pb-6" aria-hidden>
         <div className={s.strip}>
           {[...PHOTOS, ...PHOTOS].map((src, i) => (
             <img key={i} src={src} alt="" loading="lazy" className="h-[110px] w-[160px] rounded-2xl object-cover lg:h-[130px] lg:w-[190px]" style={{ transform: `rotate(${(i % 3) - 1}deg)` }} />
