@@ -380,18 +380,31 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     }
   };
 
+  // "That's the most": a short note right under the tiles that were tapped,
+  // gone on the next tap or after a few seconds (not the bottom error box).
+  const [limitNote, setLimitNote] = useState<"places" | "dates" | null>(null);
+  const limitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showLimit = (where: "places" | "dates") => {
+    setLimitNote(where);
+    if (limitTimer.current) clearTimeout(limitTimer.current);
+    limitTimer.current = setTimeout(() => setLimitNote(null), 4000);
+  };
+  useEffect(() => () => { if (limitTimer.current) clearTimeout(limitTimer.current); }, []);
+
   const togglePlace = (p: PartyPlace) => {
     setError("");
+    setLimitNote(null);
     setLeafPicked(0);
-    setPicked((list) => list.some((x) => x.placeId === p.placeId)
-      ? list.filter((x) => x.placeId !== p.placeId)
-      : list.length >= MAX_PLACES ? (setError(`Up to ${MAX_PLACES}. Tap one to swap it out.`), list) : [...list, p]);
+    const on = picked.some((x) => x.placeId === p.placeId);
+    if (!on && picked.length >= MAX_PLACES) return showLimit("places");
+    setPicked((list) => on ? list.filter((x) => x.placeId !== p.placeId) : [...list, p]);
   };
   const toggleDate = (d: { date: string; time: string }) => {
     setError("");
-    setDates((list) => list.some((x) => x.date === d.date)
-      ? list.filter((x) => x.date !== d.date)
-      : list.length >= MAX_DATES ? (setError(`Up to ${MAX_DATES} nights.`), list) : [...list, d].sort((a, b) => a.date.localeCompare(b.date)));
+    setLimitNote(null);
+    const on = dates.some((x) => x.date === d.date);
+    if (!on && dates.length >= MAX_DATES) return showLimit("dates");
+    setDates((list) => on ? list.filter((x) => x.date !== d.date) : [...list, d].sort((a, b) => a.date.localeCompare(b.date)));
   };
   const addOtherDay = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(otherDay)) return;
@@ -729,6 +742,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                     );
                   })}
               </div>
+              {limitNote === "places" && (
+                <p className="-mt-1 m-0 text-[13.5px] font-semibold text-fm-accent" role="status">That&apos;s {MAX_PLACES}, the most. Tap a picked spot to swap it out.</p>
+              )}
               {picked.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={label}>Picked</span>
@@ -853,6 +869,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   </button>
                 ))}
               </div>
+              {limitNote === "dates" && (
+                <p className="-mt-1 m-0 text-[13.5px] font-semibold text-fm-accent" role="status">That&apos;s {MAX_DATES}, the most. Tap a picked night to swap it out.</p>
+              )}
               {showOtherDay ? (
                 <div className="flex items-center gap-2">
                   <label className="sr-only" htmlFor="other-day">Another day</label>
