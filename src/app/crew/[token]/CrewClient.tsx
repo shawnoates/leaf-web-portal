@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Play, Plus, Search, Settings, Smartphone, UserPlus, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, Smartphone, UserPlus, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlaces";
 import Parse from "@/lib/parse-client";
@@ -2237,7 +2237,7 @@ function CycleCard({
             <div className="flex flex-col gap-3 rounded-[18px] bg-fm-card px-4 py-3.5">
               {c.leafBookingFailed && (
                 <p className="m-0 text-sm leading-snug text-fm-ink">
-                  Leaf couldn&rsquo;t book {c.leafBookingFailed.venue || "it"}{c.leafBookingFailed.note ? `: ${c.leafBookingFailed.note}` : "."} Move the night or change the place and ask Leaf again, or book it yourself.
+                  Leaf couldn&rsquo;t book {c.leafBookingFailed.venue || "it"}. Move the night or change the place and ask Leaf again, or book it yourself.
                 </p>
               )}
               <p className="m-0 text-sm leading-snug text-fm-ink-2">You&rsquo;re booking this one. Tap when it&rsquo;s done and Leaf tells everyone.</p>
@@ -2249,12 +2249,22 @@ function CycleCard({
                 <Button kind="ghost" small disabled={busy !== null} onClick={() => onAct("nobook", () => run("markCrewNoBooking", auth, { cycleId: c.cycleId }))}>
                   No booking needed
                 </Button>
-                {partySize !== undefined && (
-                  <Button small disabled={busy !== null} onClick={() => onAct("leafbook", () => run("requestLeafBooking", auth, { cycleId: c.cycleId }))}>
-                    Have Leaf book it
-                  </Button>
-                )}
               </div>
+              {partySize !== undefined && (
+                // Not another way to say it's done: Leaf's team does the booking. Its own row, in the accent.
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => onAct("leafbook", () => run("requestLeafBooking", auth, { cycleId: c.cycleId }))}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-fm-accent bg-fm-surface px-4 py-3 text-left transition hover:bg-fm-canvas disabled:opacity-50"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Phone size={16} /></span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-[15px] font-semibold text-fm-ink">Have Leaf book it</span>
+                    <span className="text-[12px] text-fm-muted">Leaf calls {c.venue?.name || "the place"} and holds the table{partySize ? ` for ${partySize}` : ""}</span>
+                  </span>
+                </button>
+              )}
             </div>
           )}
           {!started && c.isHost && c.state === "locked" && c.noBookingNeeded && (
