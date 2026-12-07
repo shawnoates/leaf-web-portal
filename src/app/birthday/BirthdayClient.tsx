@@ -85,7 +85,7 @@ const question = "m-0 font-fm-serif text-[34px] font-normal leading-[1.02] lg:te
  * One step of /birthday reached, in Leaf's own event log (Analytics › Ads
  * draws the drop-off from it), with the ad that brought them if any.
  */
-function funnel(step: string, variant: string, message?: string) {
+function funnel(step: string, variant: string, message?: string, extra?: Record<string, number>) {
   const ad = adAttribution();
   track("birthday_funnel", {
     step,
@@ -93,6 +93,7 @@ function funnel(step: string, variant: string, message?: string) {
     source: ad?.source || null,
     content: ad?.content || null,
     ...(message ? { message: message.slice(0, 160) } : {}),
+    ...extra,
   });
 }
 
@@ -150,6 +151,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   // The answers the places on screen were found for (a ref: setting it mustn't re-run the fetch).
   const placesKey = useRef("");
   const [picked, setPicked] = useState<PartyPlace[]>([]);
+  // How many of the picks Leaf made (they start picked); 0 once the person changes them.
+  const [leafPicked, setLeafPicked] = useState(0);
+  const pickedRef = useRef<PartyPlace[]>([]);
+  useEffect(() => { pickedRef.current = picked; }, [picked]);
   // The card in view or under the pointer (its pin lifts on the map).
   const [activePlace, setActivePlace] = useState<string | null>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
@@ -233,17 +238,29 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     placesKey.current = searchKey;
     let done = false;
     setPlaces(null);
+    const askedAt = Date.now();
     birthdaySuggestions({ kinds, text: vibeText.trim(), partySize: size, lat: center?.lat ?? null, lng: center?.lng ?? null, area: center ? null : areaText.trim() })
       .then((r) => {
         done = true;
         if (gone) return;
         setPlaces(r.places);
+        // Leaf's top two nearby start picked, so the step is a yes rather than a chore. Only when nothing's picked yet.
+        const top = r.places.filter((p) => p.nearby !== false).slice(0, 2);
+        if (!pickedRef.current.length && top.length) { setPicked(top); setLeafPicked(top.length); }
+        // How long Leaf took and what it found: slow or empty results show up in the event log.
+        // (Not a funnel step: Analytics › Ads only counts the steps it knows.)
+        funnel("picks_loaded", variant, undefined, { found: r.places.length, nearby: r.places.filter((p) => p.nearby !== false).length, ms: Date.now() - askedAt });
         // Where the typed area is (for the party), without changing the search.
         if (r.center && !center) setFoundCenter(r.center);
       })
-      .catch(() => { done = true; if (!gone) { setPlaces([]); setError("Couldn't find places just now. Try again."); } });
+      .catch((e) => {
+        done = true;
+        funnel("error", variant, `picks: ${e instanceof Error ? e.message : String(e)}`);
+        if (!gone) { setPlaces([]); setError("Couldn't find places just now. Try again."); }
+      });
     // Left before it came back: search again next time.
     return () => { gone = true; if (!done) placesKey.current = ""; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, searchKey, kinds, vibeText, size, center, areaText]);
 
   // The nights around the birthday.
@@ -365,6 +382,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
   const togglePlace = (p: PartyPlace) => {
     setError("");
+    setLeafPicked(0);
     setPicked((list) => list.some((x) => x.placeId === p.placeId)
       ? list.filter((x) => x.placeId !== p.placeId)
       : list.length >= MAX_PLACES ? (setError(`Up to ${MAX_PLACES}. Tap one to swap it out.`), list) : [...list, p]);
@@ -637,10 +655,12 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
             <>
               <h1 className={question}>
                 {places === null ? `Leaf is finding spots${nearArea}…`
+                  : places.length && leafPicked ? `Leaf's top picks${nearArea}`
                   : places.length ? `Leaf found ${places.filter((p) => p.nearby !== false).length || places.length} spots${places.some((p) => p.nearby !== false) ? nearArea : " around town"}` : "Nothing came up"}
               </h1>
               <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">
                 {places?.length === 0 ? "Try another vibe or a different neighborhood."
+                  : leafPicked ? `Leaf picked ${leafPicked === 1 ? "one" : "two"} to start. Tap to swap or add more (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`
                   : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
               {moving ? (
@@ -665,32 +685,6 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   {areaName || (center?.label === MAP_AREA ? "This part of the map" : locating ? "Finding you…" : "Near you")}
                   <span className="text-fm-muted">·</span> Search somewhere else
                 </button>
-              )}
-              <div className="relative">
-                <Search size={16} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-fm-muted" aria-hidden />
-                <VenueSearch
-                  value={ownQuery}
-                  onChange={setOwnQuery}
-                  placeholder="Know a spot? Search for it"
-                  className={`${field} pl-11`}
-                  onSelect={(v) => {
-                    setOwnQuery("");
-                    if (picked.some((x) => x.placeId === v.placeId)) return;
-                    togglePlace({ placeId: v.placeId, name: v.name, address: v.address || null, shortAddress: v.address ? v.address.split(",")[0] : null, category: null, rating: null, reviews: 0, lat: null, lng: null, photo: null, price: null, reservable: false, goodForGroups: false, kind: null, kindLabel: null });
-                    // A searched place has no photo yet: Google's first one (the search
-                    // just loaded Maps in this browser, so ask it here), then fill it in.
-                    const g = window.google?.maps?.places;
-                    if (g) {
-                      new g.PlacesService(document.createElement("div")).getDetails({ placeId: v.placeId, fields: ["photos"] }, (place, status) => {
-                        const url = status === g.PlacesServiceStatus.OK ? place?.photos?.[0]?.getUrl({ maxWidth: 600 }) : null;
-                        if (url) setPicked((list) => list.map((x) => (x.placeId === v.placeId ? { ...x, photo: url } : x)));
-                      });
-                    }
-                  }}
-                />
-              </div>
-              {places && shown.length > 0 && (
-                <PartyPicksMap places={shown} picked={picked.map((p) => p.placeId)} center={center || foundCenter} active={activePlace} onPin={showCard} onSearchArea={searchMapArea} />
               )}
               <div ref={cardsRef} onScroll={onCardsScroll} className="-mx-5 flex scroll-px-5 snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 pt-1 no-scrollbar lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
                 {places === null
@@ -744,6 +738,32 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   ))}
                 </div>
               )}
+              {places && shown.length > 0 && (
+                <PartyPicksMap places={shown} picked={picked.map((p) => p.placeId)} center={center || foundCenter} active={activePlace} onPin={showCard} onSearchArea={searchMapArea} />
+              )}
+              <div className="relative">
+                <Search size={16} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-fm-muted" aria-hidden />
+                <VenueSearch
+                  value={ownQuery}
+                  onChange={setOwnQuery}
+                  placeholder="Know a spot? Search for it"
+                  className={`${field} pl-11`}
+                  onSelect={(v) => {
+                    setOwnQuery("");
+                    if (picked.some((x) => x.placeId === v.placeId)) return;
+                    togglePlace({ placeId: v.placeId, name: v.name, address: v.address || null, shortAddress: v.address ? v.address.split(",")[0] : null, category: null, rating: null, reviews: 0, lat: null, lng: null, photo: null, price: null, reservable: false, goodForGroups: false, kind: null, kindLabel: null });
+                    // A searched place has no photo yet: Google's first one (the search
+                    // just loaded Maps in this browser, so ask it here), then fill it in.
+                    const g = window.google?.maps?.places;
+                    if (g) {
+                      new g.PlacesService(document.createElement("div")).getDetails({ placeId: v.placeId, fields: ["photos"] }, (place, status) => {
+                        const url = status === g.PlacesServiceStatus.OK ? place?.photos?.[0]?.getUrl({ maxWidth: 600 }) : null;
+                        if (url) setPicked((list) => list.map((x) => (x.placeId === v.placeId ? { ...x, photo: url } : x)));
+                      });
+                    }
+                  }}
+                />
+              </div>
             </>
           )}
 
