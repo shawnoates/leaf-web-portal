@@ -43,6 +43,8 @@ const MAX_PLACES = 4;
 const MAP_AREA = "Map area";
 const MAX_DATES = 3;
 const SIZES = [{ label: "4–6", value: 6 }, { label: "7–12", value: 12 }, { label: "13–20", value: 18 }, { label: "20+", value: 25 }];
+/** Every night starts at 8pm; "Change time" opens the rest. */
+const DEFAULT_TIME = "20:00";
 const TIMES = ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00"];
 // A weekend's plans run from brunch to late.
 const ALL_TIMES = ["10:00", "11:00", "11:30", "12:00", "12:30", "13:00", "14:00", "15:00", "16:00", "17:00", ...TIMES, "22:30", "23:00"];
@@ -126,7 +128,9 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [surprise, setSurprise] = useState(false);
   const [month, setMonth] = useState(0);
   const [day, setDay] = useState(0);
-  const [areaText, setAreaText] = useState("");
+  // The ads only run in NYC: start there, and let them change it.
+  const [areaText, setAreaText] = useState("New York");
+  const [editingArea, setEditingArea] = useState(false);
   const [center, setCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
   const [foundCenter, setFoundCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -173,6 +177,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [dates, setDates] = useState<{ date: string; time: string }[]>([]);
   const [otherDay, setOtherDay] = useState("");
   const [decider, setDecider] = useState<"host" | "vote">("host");
+  // The dates step starts simple: these open on a tap.
+  const [showTimes, setShowTimes] = useState(false);
+  const [showDecider, setShowDecider] = useState(false);
+  const [showOtherDay, setShowOtherDay] = useState(false);
   // A birthday weekend instead of one night.
   const [weekendMode, setWeekendMode] = useState(false);
   const [weekends, setWeekends] = useState<PartyWeekend[] | null>(null);
@@ -249,9 +257,12 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         setWeekends(r.weekends || []);
         setWeekendStart((r.weekends || []).find((w) => w.birthday)?.start || r.weekends?.[0]?.start || "");
         setPlans([]);
-        // The birthday itself starts picked when it's a weekend night.
+        // One night starts picked: the birthday when it's a Fri or Sat, else the Fri or Sat closest to it.
         const b = r.options.find((o) => o.birthday);
-        setDates(b && ["Fri", "Sat"].includes(b.weekday) ? [{ date: b.date, time: b.time }] : []);
+        const weekendNights = r.options.filter((o) => ["Fri", "Sat"].includes(o.weekday));
+        const near = (o: PartyDate) => Math.abs(new Date(`${o.date}T12:00:00`).getTime() - new Date(`${b?.date || r.options[0]?.date}T12:00:00`).getTime());
+        const start = b && ["Fri", "Sat"].includes(b.weekday) ? b : [...weekendNights].sort((x, y) => near(x) - near(y))[0] || b || r.options[0];
+        setDates(start ? [{ date: start.date, time: DEFAULT_TIME }] : []);
       })
       .catch(() => setIdeas([]));
   }, [bday, ideasFor]);
@@ -281,7 +292,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       if (!first) return setError(forOther ? "What's their first name?" : "What's your first name?");
       if (!bday) return setError("Pick the month and day.");
       if (forOther && !cleanPhone(theirPhone)) return setError("Add their phone number (10 digits).");
-      if (!center && !areaText.trim()) return setError("Where do you want to celebrate? A neighborhood works.");
+      if (!center && !areaText.trim()) { setEditingArea(true); return setError("Where do you want to celebrate? A neighborhood works."); }
       return go("vibe");
     }
     if (step === "vibe") return go("size");
@@ -368,7 +379,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     if (!/^\d{4}-\d{2}-\d{2}$/.test(otherDay)) return;
     const today = new Date().toISOString().slice(0, 10);
     if (otherDay <= today) { setError("Pick a day after today."); return; }
-    toggleDate({ date: otherDay, time: "19:30" });
+    toggleDate({ date: otherDay, time: DEFAULT_TIME });
     setOtherDay("");
   };
 
@@ -442,7 +453,14 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   );
 
   if (step === "landing") {
-    return <Landing hero={hero} onStart={() => { trackStartOnce(variant); go("about"); }} />;
+    return (
+      <Landing
+        hero={hero} forOther={forOther}
+        month={month} day={day}
+        onMonth={(m) => { setMonth(m); if (day > daysInMonth(m)) setDay(0); }} onDay={setDay}
+        onStart={() => { trackStartOnce(variant); go("about"); }}
+      />
+    );
   }
 
   const stepClass = dir === "forward" ? s.stepForward : s.stepBack;
@@ -475,7 +493,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
         <div key={step} className={`flex flex-1 flex-col gap-5 pt-6 lg:gap-6 lg:pt-10 ${stepClass}`}>
           {step === "about" && (
             <>
-              <h1 className={question}>{forOther ? "Whose birthday are you planning?" : "When's your birthday?"}</h1>
+              <h1 className={question}>{forOther ? "Whose birthday are you planning?" : bday ? "Who's celebrating?" : "When's your birthday?"}</h1>
               <div role="radiogroup" aria-label="Whose birthday" className="grid grid-cols-2 gap-1 rounded-full bg-[#16231e] p-1">
                 {[{ v: false, t: "It's my birthday" }, { v: true, t: "Someone else's" }].map((o) => (
                   <button key={o.t} type="button" role="radio" aria-checked={forOther === o.v} onClick={() => { if (o.v !== forOther) trackMarketingEvent("birthday_whose", { whose: o.v ? "someone_else" : "mine", variant }); setForOther(o.v); setError(""); }}
@@ -521,16 +539,27 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   </p>
                 </div>
               )}
-              <label className="flex flex-col gap-2">
-                <span className={label}>Where do you want to celebrate?</span>
-                <span className="relative block">
-                  <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
-                  <input className={`${field} pl-11`} value={areaText} onChange={(e) => { setAreaText(e.target.value); setCenter(null); setFoundCenter(null); }} placeholder="Neighborhood or city" autoComplete="address-level2" />
-                </span>
-              </label>
-              <button type="button" onClick={locate} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
-                <LocateFixed size={15} aria-hidden /> {locating ? "Finding you…" : "Use my location"}
-              </button>
+              {editingArea ? (
+                <>
+                  <label className="flex flex-col gap-2">
+                    <span className={label}>Where do you want to celebrate?</span>
+                    <span className="relative block">
+                      <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
+                      <input autoFocus className={`${field} pl-11`} value={areaText} onChange={(e) => { setAreaText(e.target.value); setCenter(null); setFoundCenter(null); }} placeholder="Neighborhood or city" autoComplete="address-level2" />
+                    </span>
+                  </label>
+                  <button type="button" onClick={locate} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
+                    <LocateFixed size={15} aria-hidden /> {locating ? "Finding you…" : "Use my location"}
+                  </button>
+                </>
+              ) : (
+                // Already filled in (New York): one line, open to change it.
+                <p className="m-0 flex items-center gap-2 text-[15px] text-fm-ink-2">
+                  <MapPin size={16} className="shrink-0 text-fm-accent" aria-hidden />
+                  <span>Celebrating in <span className="font-bold text-fm-ink">{areaText.trim() || "New York"}</span></span>
+                  <button type="button" onClick={() => setEditingArea(true)} className="font-semibold text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">Change</button>
+                </p>
+              )}
             </>
           )}
 
@@ -786,7 +815,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                       type="button"
                       aria-pressed={on}
                       aria-label={`${shortDay(o.date)}${o.birthday ? `, ${forOther ? `${possessive(first || "their")}` : "your"} birthday` : ""}`}
-                      onClick={() => toggleDate({ date: o.date, time: o.time })}
+                      onClick={() => toggleDate({ date: o.date, time: DEFAULT_TIME })}
                       className={`flex h-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold uppercase transition ${on ? "border-2 border-fm-accent bg-fm-surface text-fm-accent" : "border border-fm-line-dim bg-[#16231e] text-fm-muted hover:border-fm-line"}`}
                     >
                       {o.weekday}
@@ -803,14 +832,31 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-2">
-                <label className="sr-only" htmlFor="other-day">Another day</label>
-                <input id="other-day" type="date" value={otherDay} onChange={(e) => setOtherDay(e.target.value)} className={`${field} h-11 flex-1 font-normal`} />
-                <button type="button" onClick={addOtherDay} disabled={!otherDay} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-fm-line px-4 text-[13px] font-semibold text-fm-ink-2 disabled:opacity-50">
-                  <Plus size={15} aria-hidden /> Another day
-                </button>
+              {showOtherDay ? (
+                <div className="flex items-center gap-2">
+                  <label className="sr-only" htmlFor="other-day">Another day</label>
+                  <input id="other-day" type="date" value={otherDay} onChange={(e) => setOtherDay(e.target.value)} className={`${field} h-11 flex-1 font-normal`} />
+                  <button type="button" onClick={addOtherDay} disabled={!otherDay} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-fm-line px-4 text-[13px] font-semibold text-fm-ink-2 disabled:opacity-50">
+                    <Plus size={15} aria-hidden /> Add
+                  </button>
+                </div>
+              ) : null}
+              {/* The extras, one line: times, another day, and who decides each open on a tap. */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px] text-fm-ink-2">
+                {dates.length > 0 && !showTimes && (
+                  <span>
+                    {dates.every((d) => d.time === dates[0].time) ? `At ${clock(dates[0].time)}` : "Times set"}
+                    {" · "}
+                    <button type="button" onClick={() => setShowTimes(true)} className="font-semibold underline underline-offset-4 hover:text-fm-ink">Change time</button>
+                  </span>
+                )}
+                {!showOtherDay && (
+                  <button type="button" onClick={() => setShowOtherDay(true)} className="inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:text-fm-ink">
+                    <Plus size={14} aria-hidden /> Another day
+                  </button>
+                )}
               </div>
-              {dates.length > 0 && (
+              {showTimes && dates.length > 0 && (
                 <div className="flex flex-col gap-2">
                   <span className={label}>What time?</span>
                   {dates.map((d) => {
@@ -835,6 +881,14 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 // One night, one spot: nothing to decide. The invite reads "You're invited".
                 <p className="m-0 rounded-2xl border border-fm-line-dim bg-[#16231e] px-4 py-3 text-[14px] text-fm-ink-2">
                   <span className="font-bold text-fm-ink">It&apos;s set.</span>{" "}One night, one spot, so there&apos;s no vote: guests get the invitation and just say if they&apos;re in.
+                </p>
+              ) : !showDecider ? (
+                // "I'll decide" unless they ask for a vote.
+                <p className="m-0 text-[13.5px] text-fm-ink-2">
+                  {decider === "host" ? "Guests say what works. You make the final call." : "Most votes wins when the poll closes."}{" "}
+                  <button type="button" onClick={() => setShowDecider(true)} className="font-semibold underline underline-offset-4 hover:text-fm-ink">
+                    {decider === "host" ? "Let guests vote instead" : "Change"}
+                  </button>
                 </p>
               ) : (
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -967,7 +1021,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 {busy ? "Planning…" : step === "about" || step === "vibe" ? "Next"
                   : step === "size" ? "Find my spots"
                   : step === "picks" ? (picked.length ? `Next · ${picked.length} of ${MAX_PLACES} picked` : "Pick at least one")
-                  : step === "dates" ? (weekendMode ? "Next · build the weekend" : "Next · invite people")
+                  : step === "dates" ? (weekendMode ? "Next · build the weekend" : "Save my party")
                   : step === "weekend" ? `Next · ${plans.length} plans, invite people`
                   : "Next"}
                 {!busy && <ArrowRight size={17} aria-hidden />}
@@ -988,7 +1042,11 @@ function monthLabel(ymd: string) {
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
-function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: () => void }) {
+function Landing({ hero, forOther, month, day, onMonth, onDay, onStart }: {
+  hero: (typeof HEROES)[string]; forOther: boolean; month: number; day: number;
+  onMonth: (m: number) => void; onDay: (d: number) => void; onStart: () => void;
+}) {
+  const pick = "h-[58px] rounded-full border border-fm-line bg-fm-surface px-5 text-[17px] font-bold text-fm-ink focus:border-fm-accent focus:outline-none";
   return (
     <main className="relative min-h-dvh overflow-hidden bg-fm-canvas font-fm-sans text-fm-ink">
       <Confetti count={8} />
@@ -1006,6 +1064,20 @@ function Landing({ hero, onStart }: { hero: (typeof HEROES)[string]; onStart: ()
               {hero.lead} <i className={s.cycle}>{hero.word}</i>{hero.tail}
             </h1>
             <p className={`m-0 max-w-[520px] text-[17px] leading-relaxed text-fm-ink-2 lg:text-[20px] ${s.rise}`} style={{ animationDelay: "160ms" }}>{hero.sub}</p>
+            {/* The first tap answers a question: the birthday carries into the next step. */}
+            <fieldset className={`m-0 flex max-w-[520px] flex-col gap-2.5 border-0 p-0 ${s.rise}`} style={{ animationDelay: "220ms" }}>
+              <legend className="mb-2.5 text-[15px] font-bold text-fm-ink">{forOther ? "When's their birthday?" : "When's your birthday?"}</legend>
+              <div className="grid grid-cols-[1.4fr_1fr] gap-2">
+                <select aria-label="Birthday month" className={pick} value={month || ""} onChange={(e) => onMonth(Number(e.target.value))}>
+                  <option value="" disabled>Month</option>
+                  {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                </select>
+                <select aria-label="Birthday day" className={pick} value={day || ""} onChange={(e) => onDay(Number(e.target.value))}>
+                  <option value="" disabled>Day</option>
+                  {Array.from({ length: month ? daysInMonth(month) : 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+                </select>
+              </div>
+            </fieldset>
             <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5 ${s.rise}`} style={{ animationDelay: "240ms" }}>
               <button type="button" onClick={onStart} className="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
                 {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
