@@ -26,7 +26,7 @@ const first = (name?: string | null) => (name || "").split(/\s+/)[0] || "them";
  * same set as Split something), or its emoji until that picture exists.
  */
 const ART: Record<string, string> = {
-  cake: "cake", bottle: "champagne", balloons: "balloons", photo1: "photographer", photo2: "photographer",
+  custom: "custom", cake: "cake", bottle: "champagne", balloons: "balloons", photo1: "photographer", photo2: "photographer",
   giftFlowers: "gift-flowers", giftWine: "gift-wine", giftChocolates: "gift-chocolates", giftCandle: "gift-candle",
 };
 function MomentArt({ keyName, emoji, small = false }: { keyName: string; emoji: string; small?: boolean }) {
@@ -43,6 +43,32 @@ function MomentArt({ keyName, emoji, small = false }: { keyName: string; emoji: 
         />
       )}
     </span>
+  );
+}
+
+/** One card in the moments carousel. */
+function MomentTile({ artKey, emoji, label, price, note, on, blocked, teaser, action, extra = null, hostX }: {
+  artKey: string; emoji: string; label: string; price: React.ReactNode; note: string | null;
+  on: boolean; blocked: boolean; teaser?: boolean; action: React.ReactNode; extra?: React.ReactNode;
+  hostX: { hidden: boolean; label: string; onClick: () => void } | null;
+}) {
+  return (
+    <li className={`relative flex w-[78%] max-w-[300px] shrink-0 lg:w-[240px] snap-start flex-col overflow-hidden rounded-3xl border bg-fm-card transition ${on ? "border-fm-accent" : "border-transparent"} ${blocked ? "opacity-50" : ""}`}>
+      <MomentArt keyName={artKey} emoji={emoji} />
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <p className="m-0 text-[15px] font-semibold leading-snug text-fm-ink">{label}</p>
+        <p className="m-0 text-sm text-fm-ink-2">{price}</p>
+        {extra}
+        {note && <p className="m-0 text-xs leading-relaxed text-fm-muted">{note}</p>}
+        {!teaser && <div className="mt-auto pt-1">{action}</div>}
+      </div>
+      {hostX && (
+        <button type="button" aria-label={hostX.hidden ? `Put ${hostX.label} back` : `Take ${hostX.label} off`} onClick={hostX.onClick}
+          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-fm-canvas/90 text-fm-ink">
+          {hostX.hidden ? "+" : <X size={16} />}
+        </button>
+      )}
+    </li>
   );
 }
 
@@ -87,6 +113,14 @@ export default function CrewMomentsCard({
 
   // Something already ordered shows as its order above, not on the menu.
   const menu = m.menu.filter((i) => !i.taken && (!i.hidden || m.isHost));
+  // The carousel: one card each, one Photographer card (1 or 2 hours on it), and one Send a gift card.
+  const photos = menu.filter((i) => i.key.startsWith("photo"));
+  const giftItems = menu.filter((i) => i.gift);
+  const singles = menu.filter((i) => !i.key.startsWith("photo") && !i.gift);
+  const [photoKey, setPhotoKey] = useState("photo1");
+  const [giftOpen, setGiftOpen] = useState(false);
+  const hideKeys = (keys: string[], hide: boolean) =>
+    void call(`hide-${keys[0]}`, "setCrewMomentsSettings", { hidden: hide ? [...new Set([...m.hidden, ...keys])] : m.hidden.filter((k) => !keys.includes(k)) });
   const orderable = (key: string) => {
     const i = m.menu.find((x) => x.key === key);
     return Boolean(i && !i.tooLate && !i.taken && !i.hidden);
@@ -184,39 +218,84 @@ export default function CrewMomentsCard({
           )}
 
           <ul className="-mx-5 m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-1 [scrollbar-width:none] lg:-mx-7 lg:scroll-px-7 lg:px-7" aria-label="Moments to add">
-            {menu.map((i) => {
+            {singles.map((i) => {
               const on = picked.includes(i.key);
               const blocked = i.taken || i.tooLate || i.hidden;
               return (
-                <li key={i.key} className={`relative flex w-[78%] max-w-[300px] shrink-0 lg:w-[240px] snap-start flex-col overflow-hidden rounded-3xl border bg-fm-card transition ${on ? "border-fm-accent" : "border-transparent"} ${blocked ? "opacity-50" : ""}`}>
-                  <MomentArt keyName={i.key} emoji={i.emoji} />
-                  <div className="flex flex-1 flex-col gap-2 p-4">
-                    <p className="m-0 text-[15px] font-semibold leading-snug text-fm-ink">{i.label}</p>
-                    <p className="m-0 text-sm text-fm-ink-2">
-                      {i.hidden ? "Off the menu" : i.tooLate ? "Too close to the night" : (
-                        <><b className="font-semibold text-fm-ink">{money(i.cents)}</b>{i.atLabel && i.key === "cake" ? <span className="text-fm-muted"> · at {i.atLabel}</span> : null}</>
-                      )}
-                    </p>
-                    {i.note && !blocked && <p className="m-0 text-xs leading-relaxed text-fm-muted">{i.note}</p>}
-                    {!m.teaser && <div className="mt-auto pt-1">
-                      <Button small disabled={blocked} onClick={() => toggle(i.key)}>
-                        {on ? <span className="inline-flex items-center gap-1.5"><Check size={16} aria-hidden /> Added</span> : "Add"}
-                      </Button>
-                    </div>}
-                  </div>
-                  {m.isHost && settings && (
-                    <button
-                      type="button" aria-label={i.hidden ? `Put ${i.label} back` : `Take ${i.label} off`}
-                      className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-fm-canvas/90 text-fm-ink opacity-100"
-                      onClick={() => void call(`hide-${i.key}`, "setCrewMomentsSettings", { hidden: i.hidden ? m.hidden.filter((k) => k !== i.key) : [...m.hidden, i.key] })}
-                    >
-                      {i.hidden ? "+" : <X size={16} />}
-                    </button>
-                  )}
-                </li>
+                <MomentTile key={i.key} artKey={i.key} emoji={i.emoji} label={i.label} on={on} blocked={blocked}
+                  price={i.hidden ? "Off the menu" : i.tooLate ? "Too close to the night" : <><b className="font-semibold text-fm-ink">{money(i.cents)}</b>{i.atLabel && i.key === "cake" ? <span className="text-fm-muted"> · at {i.atLabel}</span> : null}</>}
+                  note={blocked ? null : i.note} teaser={m.teaser}
+                  action={<Button small disabled={blocked} onClick={() => toggle(i.key)}>{on ? <span className="inline-flex items-center gap-1.5"><Check size={16} aria-hidden /> Added</span> : "Add"}</Button>}
+                  hostX={m.isHost && settings ? { hidden: i.hidden, label: i.label, onClick: () => hideKeys([i.key], !i.hidden) } : null}
+                />
               );
             })}
+
+            {/* One photographer card; how long is a choice on it. */}
+            {photos.length > 0 && (() => {
+              const cur = photos.find((p) => p.key === photoKey) || photos[0];
+              const on = photos.some((p) => picked.includes(p.key));
+              const blocked = cur.taken || cur.tooLate || cur.hidden;
+              return (
+                <MomentTile key="photo" artKey="photo1" emoji="📸" label="Photographer" on={on} blocked={blocked}
+                  price={cur.hidden ? "Off the menu" : cur.tooLate ? "Too close to the night" : <b className="font-semibold text-fm-ink">{money(cur.cents)}</b>}
+                  note={blocked ? null : cur.note} teaser={m.teaser}
+                  extra={photos.length > 1 && !blocked ? (
+                    <div className="flex gap-1.5" role="radiogroup" aria-label="How long">
+                      {photos.map((p) => (
+                        <button key={p.key} type="button" role="radio" aria-checked={p.key === cur.key}
+                          onClick={() => { setPhotoKey(p.key); if (on) setPicked((ks) => [...ks.filter((k) => !k.startsWith("photo")), p.key]); }}
+                          className={`h-8 rounded-full border px-3 text-xs font-semibold ${p.key === cur.key ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink-2"}`}>
+                          {p.key === "photo2" ? "2 hours" : "1 hour"}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  action={<Button small disabled={blocked} onClick={() => toggle(cur.key)}>{on ? <span className="inline-flex items-center gap-1.5"><Check size={16} aria-hidden /> Added</span> : "Add"}</Button>}
+                  hostX={m.isHost && settings ? { hidden: photos.every((p) => p.hidden), label: "the photographer", onClick: () => hideKeys(photos.map((p) => p.key), !photos.every((p) => p.hidden)) } : null}
+                />
+              );
+            })()}
+
+            {/* One gift card: tap in to choose which gift. */}
+            {giftItems.length > 0 && (() => {
+              const chosen = giftItems.filter((g) => picked.includes(g.key));
+              const from = Math.min(...giftItems.map((g) => g.cents));
+              return (
+                <MomentTile key="gift" artKey="custom" emoji="🎁" label="Send a gift" on={chosen.length > 0 || giftOpen} blocked={false}
+                  price={<>From <b className="font-semibold text-fm-ink">{money(from)}</b></>}
+                  note={chosen.length ? `${chosen.map((g) => g.label.replace(/, wrapped$/, "")).join(", ")} picked` : "Wrapped with your note and waiting at the table. Just from you."}
+                  teaser={m.teaser}
+                  action={<Button small onClick={() => setGiftOpen((o) => !o)}>{giftOpen ? "Close" : chosen.length ? "Change gift" : "Choose a gift"}</Button>}
+                  hostX={null}
+                />
+              );
+            })()}
           </ul>
+
+          {giftOpen && giftItems.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-2xl bg-fm-canvas p-3">
+              <p className="m-0 px-1 text-sm font-semibold">Choose a gift{m.birthdayName ? ` for ${m.birthdayName}` : ""}</p>
+              {giftItems.map((g) => {
+                const on = picked.includes(g.key);
+                const blocked = g.tooLate || g.hidden;
+                return (
+                  <div key={g.key} className={`flex items-center gap-3 rounded-2xl border p-2 pr-3 ${on ? "border-fm-accent" : "border-fm-line-dim"} ${blocked ? "opacity-50" : ""}`}>
+                    <MomentArt keyName={g.key} emoji={g.emoji} small />
+                    <div className="min-w-0 flex-1">
+                      <p className="m-0 text-[15px] font-semibold text-fm-ink">{g.label}</p>
+                      <p className="m-0 text-xs text-fm-muted">{g.hidden ? "Off the menu" : g.tooLate ? "Too close to the night" : money(g.cents)}</p>
+                    </div>
+                    {m.isHost && settings ? (
+                      <button type="button" className="text-xs text-fm-muted underline" onClick={() => hideKeys([g.key], !g.hidden)}>{g.hidden ? "Put back" : "Take off"}</button>
+                    ) : !m.teaser && (
+                      <Button small disabled={blocked} onClick={() => toggle(g.key)}>{on ? <span className="inline-flex items-center gap-1.5"><Check size={16} aria-hidden /> Added</span> : "Add"}</Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {picked.length > 0 && (
             <div className="flex flex-col gap-3 rounded-2xl bg-fm-canvas p-4">
