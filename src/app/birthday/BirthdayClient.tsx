@@ -85,7 +85,7 @@ const question = "m-0 font-fm-serif text-[34px] font-normal leading-[1.02] lg:te
  * One step of /birthday reached, in Leaf's own event log (Analytics › Ads
  * draws the drop-off from it), with the ad that brought them if any.
  */
-function funnel(step: string, variant: string, message?: string, extra?: Record<string, number>) {
+function funnel(step: string, variant: string, message?: string, extra?: Record<string, number | string>) {
   const ad = adAttribution();
   track("birthday_funnel", {
     step,
@@ -456,9 +456,17 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   // Sent by the person themself (Messages or the share sheet), so it's in their voice.
   const whose = forOther ? `${possessive(first)} birthday` : "My birthday";
   const helping = forOther ? "I'm planning it with Leaf" : "Leaf is helping me plan it";
+  // The date in the text itself, so a guest can hold it before they even tap.
+  const bdayWords = bdayAt ? `${bdayAt.toLocaleDateString("en-US", { month: "long" })} ${bdayAt.getDate()}` : "";
   const inviteText = weekendMode && plans.length
     ? `${whose} weekend is coming up and ${helping}: ${weekendLine(sortedPlans)}. Help me pick which ones you're in for:`
-    : `${whose} is coming up and ${helping}. Help me pick where and when:`;
+    : `${whose} is ${bdayWords || "coming up"} and ${helping}. Help me pick where and when:`;
+  // The first night on offer, for the Sent screen's "send it by when".
+  const firstNight = weekendMode && weekend ? weekend.start : [...dates].sort((a, b) => a.date.localeCompare(b.date))[0]?.date || "";
+  // What the planner did with the invite, tied to the party (Analytics › Ads lists it per party).
+  const inviteEvent = (step: "invite_sms" | "invite_share" | "invite_share_closed" | "invite_copied" | "party_page") => {
+    if (created) funnel(step, variant, undefined, { crewId: created.crewId });
+  };
   // A new message in Messages with the invite typed in; they pick the group chat.
   // "sms:?&body=" opens on both iPhone and Android.
   const smsHref = created ? `sms:?&body=${encodeURIComponent(`${inviteText}\n${created.inviteLink}`)}` : "";
@@ -469,9 +477,10 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     try {
       // The link inside the text, on its own line: passed as a separate url,
       // some share targets glue the text onto the link and break it.
-      if (navigator.share) { await navigator.share({ title: created.crewName, text: `${text}\n${created.inviteLink}` }); return; }
-    } catch { /* closed the sheet */ }
+      if (navigator.share) { await navigator.share({ title: created.crewName, text: `${text}\n${created.inviteLink}` }); inviteEvent("invite_share"); return; }
+    } catch { inviteEvent("invite_share_closed"); /* closed the sheet */ }
     await navigator.clipboard.writeText(`${text}\n${created.inviteLink}`).catch(() => {});
+    inviteEvent("invite_copied");
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -1047,7 +1056,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} onShare={share} onOpen={() => router.push(`/birthday/${encodeURIComponent(created.token)}`)} />
+            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} firstNight={firstNight} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1335,7 +1344,7 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
 }
 
 /** Sent: a confetti burst, the share link, and the way to the party page. */
-function Sent({ first, forOther = false, created, copied, smsHref, onShare, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; onShare: () => void; onOpen: () => void }) {
+function Sent({ first, forOther = false, created, copied, smsHref, firstNight, onShare, onSms, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; firstNight: string; onShare: () => void; onSms: () => void; onOpen: () => void }) {
   // Only phones have Messages to open.
   const [phone, setPhone] = useState(false);
   useEffect(() => { queueMicrotask(() => setPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
@@ -1346,6 +1355,7 @@ function Sent({ first, forOther = false, created, copied, smsHref, onShare, onOp
       <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">
         {created.invited ? `Leaf texted ${created.invited} ${created.invited === 1 ? "person" : "people"}. You'll hear from Leaf as they answer.` : "Send the link to your group chat. You'll hear from Leaf as people answer."}
       </p>
+      {firstNight && <SendBy firstNight={firstNight} texted={created.invited > 0} />}
       <div className="w-full max-w-[300px] -rotate-2 rounded-[20px] border border-fm-line-dim bg-fm-surface p-4 text-left">
         <span className={label}>{forOther ? `${possessive(first)} birthday page` : "Your birthday page"}</span>
         <span className="mt-1 block font-fm-serif text-[28px] leading-tight">{possessive(first)} Birthday</span>
@@ -1370,7 +1380,7 @@ function Sent({ first, forOther = false, created, copied, smsHref, onShare, onOp
             </button>
           );
           const smsBtn = phone ? (
-            <a key="sms" href={smsHref} onClick={() => trackMarketingEvent("birthday_invite_sms")} className={shareFirst ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
+            <a key="sms" href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={shareFirst ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
               <MessageCircle size={16} aria-hidden /> Text it from Messages
             </a>
           ) : null;
@@ -1379,6 +1389,22 @@ function Sent({ first, forOther = false, created, copied, smsHref, onShare, onOp
       </div>
     </div>
   );
+}
+
+/**
+ * When to send the invite, from how far off the first night is: far out,
+ * before weekends fill up; close, today. People hold a date they hear early.
+ */
+function SendBy({ firstNight, texted }: { firstNight: string; texted: boolean }) {
+  const n = daysUntil(new Date(`${firstNight}T12:00:00`));
+  if (n < 0) return null;
+  const day = shortDay(firstNight);
+  const who = texted ? "the rest of your people" : "your people";
+  const line = n <= 1 ? `Your first night is ${n === 0 ? "tonight" : "tomorrow"}, ${day}. Send the link to ${who} right now.`
+    : n < 7 ? `Your first night is ${day}, only ${n} days away. Send the link to ${who} today.`
+    : n <= 21 ? `Your first night is ${day}, ${n} days away. Send the link to ${who} today so they can make it.`
+    : `Your first night is ${day}, ${n} days away. Send the link to ${who} now, before their weekends fill up.`;
+  return <p className="m-0 max-w-[340px] text-[14px] font-bold" style={{ color: GOLD }}>{line}</p>;
 }
 
 /** One burst of confetti from the middle (canvas, no library). Skipped for "reduce motion". */

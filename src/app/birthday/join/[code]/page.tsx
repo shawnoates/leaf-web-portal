@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/site";
 import JoinCrewClient from "../../../crew/join/[code]/JoinCrewClient";
+import InviteSeen from "./InviteSeen";
 import { cleanInviteCode, fetchCrewInvite, firstName } from "../../../crew/join/[code]/fetch-invite";
 
 type PageProps = { params: Promise<{ code: string }> };
@@ -29,5 +30,5 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function BirthdayJoinPage({ params }: PageProps) {
   const code = cleanInviteCode((await params).code);
-  return <JoinCrewClient code={code} />;
+  return <><InviteSeen code={code} /><JoinCrewClient code={code} /></>;
 }
