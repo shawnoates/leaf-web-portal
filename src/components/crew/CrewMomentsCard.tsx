@@ -185,7 +185,7 @@ export default function CrewMomentsCard({
             />
           </label>
           <p className="m-0 text-xs text-fm-muted">
-            {m.off ? "Only you see this card. Orders already paid still happen." : <>Tap <span aria-hidden className="mx-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-fm-canvas/90 align-middle text-fm-ink"><X size={11} /></span><span className="sr-only">×</span> on anything you don’t want offered.</>}
+            {m.off ? "Guests only see gifts now. Orders already paid still happen." : <>Tap <span aria-hidden className="mx-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-fm-canvas/90 align-middle text-fm-ink"><X size={11} /></span><span className="sr-only">×</span> on anything you don’t want offered. Gifts always stay.</>}
           </p>
         </div>
       )}
@@ -247,7 +247,7 @@ export default function CrewMomentsCard({
                       if (!on) { setSplit(true); if (m.birthdayOfId) setSplitIds((ids) => ids.filter((x) => x !== m.birthdayOfId)); }
                       toggle(i.key);
                     }}>{on ? <span className="inline-flex items-center gap-1.5"><Check size={16} aria-hidden /> Added</span> : "Chip in together"}</Button>}
-                    hostX={m.isHost && settings ? { hidden: i.hidden, label: i.label, onClick: () => hideKeys([i.key], !i.hidden) } : null}
+                    hostX={null}
                   />
                 );
               }
