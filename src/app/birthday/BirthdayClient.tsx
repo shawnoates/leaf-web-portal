@@ -20,7 +20,7 @@ import VenueSearch from "@/components/VenueSearch";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Cake, CalendarCheck, Check, Receipt, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
-  MessageCircle, Search,
+  MessageCircle, Search, Send,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
@@ -425,6 +425,26 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const shown = places === null ? [] : [...picked.filter((p) => !places.some((x) => x.placeId === p.placeId)), ...places];
 
   // ── The weekend's plans ──
+  // The sign-in step's checklist: what they've told Leaf so far, in their words.
+  const anyOf = (items: string[]) => items.length <= 1 ? items[0] || "" : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+  const allOf = (items: string[]) => items.length <= 1 ? items[0] || "" : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  const doneRows: { label: string; value: string }[] = (() => {
+    const rows: { label: string; value: string }[] = [];
+    if (bdayYmd) rows.push({ label: forOther ? "Their birthday" : "Birthday", value: `${first ? `${first} · ` : ""}${shortDay(bdayYmd)}` });
+    const vibe = allOf(kinds.map((k) => PARTY_KINDS.find((x) => x.key === k)?.label || k).map((l, i) => (i ? l.toLowerCase() : l)));
+    const people = `${SIZES.find((b) => b.value === size)?.label || size} people`;
+    const typed = vibeText.trim();
+    rows.push({ label: "The vibe", value: [vibe, typed, people].filter(Boolean).join(" · ") });
+    if (weekendMode) {
+      rows.push({ label: "The weekend", value: weekendLine(sortedPlansFor(plans)) });
+    } else {
+      const names = picked.map((p) => p.name);
+      if (names.length) rows.push({ label: names.length > 1 ? "Spots friends vote on" : "The spot", value: anyOf(names) });
+      const nights = dates.map((d) => shortDay(d.date));
+      if (nights.length) rows.push({ label: nights.length > 1 ? "Nights friends vote on" : "The night", value: anyOf(nights) });
+    }
+    return rows;
+  })();
   const sortedPlans = [...plans].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   // The spots a plan can go to: its kind's first (picked ones before the rest), then everything else Leaf found.
   const spotsFor = (kind: string) => {
@@ -533,10 +553,17 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
               ))}
             </div>
           )}
+          {/* Sign-in: every step filled and one left (saving), so it reads as the last step, not a wall. */}
+          {step === "signin" && (
+            <div className="flex flex-1 gap-1.5" role="progressbar" aria-label="Progress" aria-valuemin={1} aria-valuemax={FLOW.length + 1} aria-valuenow={FLOW.length + 1}>
+              {FLOW.map((f, i) => <span key={f} className="h-1.5 flex-1 rounded-full" style={{ background: CONFETTI[i % CONFETTI.length] }} />)}
+              <span className="h-1.5 flex-1 animate-pulse rounded-full bg-fm-ink motion-reduce:animate-none" />
+            </div>
+          )}
         </div>
 
         {/* Phones: a peek at the party page above each step. */}
-        {step !== "sent" && first && <div className="mt-4 lg:hidden"><PeekStrip first={first} daysAway={daysAway} picked={picked} dates={weekendMode ? sortedPlans : dates} /></div>}
+        {step !== "sent" && step !== "signin" && first && <div className="mt-4 lg:hidden"><PeekStrip first={first} daysAway={daysAway} picked={picked} dates={weekendMode ? sortedPlans : dates} /></div>}
 
         <div key={step} className={`flex flex-1 flex-col gap-5 pt-6 lg:gap-6 lg:pt-10 ${stepClass}`}>
           {step === "about" && (
@@ -1049,13 +1076,27 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
           {step === "signin" && (
             <>
-              <h1 className={question}>{forOther && first ? `${possessive(first)} party is ready` : "Your party is ready"}{signinBy === "phone" ? ". Where should Leaf text you?" : signinBy === "email" ? ". Where should Leaf send your code?" : signinBy === "google" ? ". Save it with Google." : ". One more thing."}</h1>
-              {/* Most people who reached this screen left at the phone box: say what the number is for, and what it isn't. */}
-              {signinBy !== "in" && <ul className="-mt-1 m-0 flex list-none flex-col gap-2 p-0 text-[14.5px] leading-snug text-fm-ink-2">
-                <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />A code to save {forOther && first ? `${possessive(first)} party` : "your party"} and get back to it any time. No app, no password.</li>
-                <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />A heads-up when friends pick their nights and spots.</li>
-                <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />Nothing goes to your friends. You send the invite yourself, next.</li>
-              </ul>}
+              <h1 className={question}>{signinBy === "in" ? `${forOther && first ? `${possessive(first)} party is` : "Your party is"} saved. One more thing.` : "Save it, then send it."}</h1>
+              {/* What they've done, ticked, with saving as the open step and sending the invite after it:
+                  most people who reached this screen left at the phone box when it read as a sign-up. */}
+              {signinBy !== "in" && (
+                <ol className="-mt-1 m-0 flex list-none flex-col gap-3 p-0">
+                  {doneRows.map((r) => (
+                    <li key={r.label} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas"><Check size={13} strokeWidth={3} aria-hidden /></span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-[12px] font-semibold text-fm-muted">{r.label}</span>
+                        <span className="text-[15px] font-semibold leading-snug text-fm-ink">{r.value}</span>
+                      </span>
+                    </li>
+                  ))}
+                  <li className="flex items-center gap-3">
+                    <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 border-fm-accent"><span className="h-2 w-2 animate-pulse rounded-full bg-fm-accent motion-reduce:animate-none" /></span>
+                    <span className="text-[16px] font-extrabold text-fm-ink">{forOther && first ? `Save ${possessive(first)} party` : "Save your party"}</span>
+                  </li>
+                </ol>
+              )}
+              <div className={signinBy !== "in" ? "-mt-2 ml-[10px] border-l-2 border-fm-accent pl-[21px]" : ""}>
               <LeafSignIn
                 tone="dark"
                 firstMethod="phone"
@@ -1068,7 +1109,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   if (event === "with_email" || event === "with_google") setSigninBy("in");
                   funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined);
                 }}
-                phoneNote="Only about this party. Reply STOP any time."
+                phoneNote="Leaf texts you a code, then when friends answer. Only about this party. Reply STOP any time."
                 phoneButton={forOther ? "Save the party" : "Save my party"}
                 emailButton
                 askPhone={{
@@ -1079,6 +1120,13 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 }}
                 onSignedIn={async () => { await create(); }}
               />
+              </div>
+              {signinBy !== "in" && (
+                <p className="m-0 flex items-center gap-3 text-[15px] font-bold text-fm-ink-2 opacity-60">
+                  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-fm-muted"><Send size={11} aria-hidden /></span>
+                  Send the invite to your friends
+                </p>
+              )}
             </>
           )}
 
@@ -1334,6 +1382,10 @@ function LivePreview({ first, forOther = false, bdayAt, areaLabel, size, picked,
 }
 
 /** Phones: a slim strip of the party so far, above each step. */
+function sortedPlansFor(plans: WeekendPlan[]) {
+  return [...plans].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+}
+
 function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway: number | null; picked: PartyPlace[]; dates: { date: string }[] }) {
   // The desktop live preview, folded into one card: name and countdown, then the spots' photos and the nights.
   return (
