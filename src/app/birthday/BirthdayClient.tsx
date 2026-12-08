@@ -19,7 +19,7 @@ import Link from "next/link";
 import VenueSearch from "@/components/VenueSearch";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, Check, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
+  ArrowLeft, ArrowRight, CalendarCheck, Check, Receipt, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
   MessageCircle, Search,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
@@ -1062,7 +1062,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} firstNight={firstNight} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
+            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1350,21 +1350,38 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
 }
 
 /** Sent: a confetti burst, the share link, and the way to the party page. */
-function Sent({ first, forOther = false, created, copied, smsHref, firstNight, onShare, onSms, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; firstNight: string; onShare: () => void; onSms: () => void; onOpen: () => void }) {
+function Sent({ first, forOther = false, created, copied, smsHref, inviteText, firstNight, onShare, onSms, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; onShare: () => void; onSms: () => void; onOpen: () => void }) {
   // Only phones have Messages to open.
   const [phone, setPhone] = useState(false);
   useEffect(() => { queueMicrotask(() => setPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
   return (
     <div className="relative flex flex-1 flex-col items-center justify-center gap-5 text-center">
       <Burst />
-      <h1 className={`m-0 font-fm-serif text-[64px] font-normal leading-[0.95] lg:text-[84px] ${s.cycle}`}>It&apos;s happening.</h1>
-      <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">
-        {created.invited ? `Leaf texted ${created.invited} ${created.invited === 1 ? "person" : "people"}. You'll hear from Leaf as they answer.` : "Send the link to your group chat. You'll hear from Leaf as people answer."}
-      </p>
+      <h1 className={`m-0 font-fm-serif text-[56px] font-normal leading-[0.95] lg:text-[84px] ${s.cycle}`}>It&apos;s happening.</h1>
+      {created.invited
+        ? <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">Leaf texted {created.invited} {created.invited === 1 ? "person" : "people"}. You&apos;ll hear from Leaf as they answer.</p>
+        : firstNight ? null : <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">Send the link to your group chat. You&apos;ll hear from Leaf as people answer.</p>}
       {firstNight && <SendBy firstNight={firstNight} texted={created.invited > 0} />}
-      <div className="w-full max-w-[300px] -rotate-2 rounded-[20px] border border-fm-line-dim bg-fm-surface p-4 text-left">
-        <span className={label}>{forOther ? `${possessive(first)} birthday page` : "Your birthday page"}</span>
-        <span className="mt-1 block font-fm-serif text-[28px] leading-tight">{possessive(first)} Birthday</span>
+      {/* Why send it: what the link does for the planner, so sharing isn't just a chore. */}
+      <div className="w-full max-w-[360px] rounded-[20px] border border-fm-line-dim bg-fm-surface p-4 text-left">
+        <span className={label}>Once your friends tap the link</span>
+        <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0 text-[14px] leading-snug text-fm-ink-2">
+          {[
+            [CalendarCheck, "They say which nights and spots work in a few taps. No app to download."],
+            [MessageCircle, "Leaf keeps track and texts you as answers come in. No chasing anyone in the group chat."],
+            [Receipt, `Friends can chip in on ${forOther ? "the" : "your"} cake, and Leaf splits the bill after. Nobody chases anyone on Venmo.`],
+          ].map(([Icon, text], i) => {
+            const I = Icon as typeof Check;
+            return <li key={i} className="flex gap-3"><I size={18} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden /><span>{text as string}</span></li>;
+          })}
+        </ul>
+      </div>
+      {/* What they're about to send, so it isn't a leap. */}
+      <div className="w-full max-w-[360px] text-left">
+        <span className={label}>What your friends get</span>
+        <div className="mt-2 rounded-[18px] rounded-bl-md bg-[#2a3a33] px-3.5 py-2.5 text-[14px] leading-snug text-fm-ink">
+          {inviteText} <span className="break-all text-[#8fd3ff] underline">{created.inviteLink.replace(/^https?:\/\//, "")}</span>
+        </div>
       </div>
       {created.textYourself.length > 0 && (
         <p className="m-0 max-w-[340px] text-[13px] text-fm-muted">
@@ -1409,7 +1426,8 @@ function SendBy({ firstNight, texted }: { firstNight: string; texted: boolean })
   const line = n <= 1 ? `Your first night is ${n === 0 ? "tonight" : "tomorrow"}, ${day}. Send the link to ${who} right now.`
     : n < 7 ? `Your first night is ${day}, only ${n} days away. Send the link to ${who} today.`
     : n <= 21 ? `Your first night is ${day}, ${n} days away. Send the link to ${who} today so they can make it.`
-    : `Your first night is ${day}, ${n} days away. Send the link to ${who} now, before their weekends fill up.`;
+    : n <= 60 ? `Your first night is ${day}, ${n} days away. Send the link to ${who} now, before their weekends fill up.`
+    : `Your first night is ${day}, a while off. Send the link now as a save-the-date: people hold a night they hear about early.`;
   return <p className="m-0 max-w-[340px] text-[14px] font-bold" style={{ color: GOLD }}>{line}</p>;
 }
 
