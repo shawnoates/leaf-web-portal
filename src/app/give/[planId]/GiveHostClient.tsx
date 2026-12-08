@@ -11,11 +11,12 @@ type Method = "venmo" | "cashapp" | "paypal" | "zelle" | "applecash";
 type HostGift = {
   giftId: string;
   name: string;
-  status: "claimed" | "paid";
+  status: "unpaid" | "claimed" | "paid";
   amountCents: number;
   ref: string;
   method: Method | null;
   claimedAt: string | null;
+  startedAt?: string | null;
 };
 
 type Config = { title: string; note: string; presetCents: number[] };
@@ -33,6 +34,8 @@ type Payload = {
     confirmedCents: number;
     claimedCents: number;
     gifts: HostGift[];
+    /** Picked an amount and got the pay links, but never said "I sent it". */
+    started?: HostGift[];
   } | null;
 };
 
@@ -105,12 +108,12 @@ export default function GiveHostClient({ planId, token, viewer }: {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const act = async (fn: "confirmPlanGift" | "markPlanGiftNotReceived", g: HostGift) => {
+  const act = async (fn: "confirmPlanGift" | "markPlanGiftNotReceived", g: HostGift, amountCents?: number) => {
     setBusyId(g.giftId);
     setError(null);
     try {
-      await Parse.Cloud.run(fn, params({ giftId: g.giftId }));
-      setToast(fn === "confirmPlanGift" ? `${g.name}'s ${money(g.amountCents)} is confirmed.` : `Taken out of the total. ${g.name} can send it again from the plan.`);
+      await Parse.Cloud.run(fn, params({ giftId: g.giftId, ...(amountCents ? { amountCents } : {}) }));
+      setToast(fn === "confirmPlanGift" ? `${g.name}'s ${money(amountCents ?? g.amountCents)} is confirmed.` : `Taken out of the total. ${g.name} can send it again from the plan.`);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "That didn't work. Try again.");
@@ -276,7 +279,21 @@ export default function GiveHostClient({ planId, token, viewer }: {
           </div>
         )}
 
-        {h.config && h.gifts.length === 0 && !editing && (
+        {(h.started?.length ?? 0) > 0 && !editing && (
+          <div className={card}>
+            <p className={label}>Started, not marked sent</p>
+            <p className="mt-1 text-sm text-zinc-500">
+              These people picked an amount and opened your pay details, but never tapped &quot;I sent it&quot;. If the money reached you, look for the code in its note and confirm it here.
+            </p>
+            <ul className="mt-2 divide-y divide-zinc-100">
+              {h.started!.map((g) => (
+                <StartedGift key={g.giftId} g={g} busy={busyId === g.giftId} onConfirm={(cents) => act("confirmPlanGift", g, cents)} />
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {h.config && h.gifts.length === 0 && (h.started?.length ?? 0) === 0 && !editing && (
           <div className={card}>
             <p className="text-sm text-zinc-900">No gifts yet.</p>
             <p className="mt-1 text-sm text-zinc-500">Share the plan: anyone with the link can chip in, whether or not they&apos;re coming.</p>
@@ -298,6 +315,37 @@ export default function GiveHostClient({ planId, token, viewer }: {
         {toast && <p className="text-sm text-emerald-800" role="status">{toast}</p>}
       </div>
     </main>
+  );
+}
+
+/** A gift its giver never marked sent: the host confirms what arrived. */
+function StartedGift({ g, busy, onConfirm }: { g: HostGift; busy: boolean; onConfirm: (amountCents: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(dollars(g.amountCents));
+  const cents = /^\d+(\.\d{1,2})?$/.test(amount.trim()) ? Math.round(parseFloat(amount) * 100) : 0;
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-zinc-900">{g.name} · {money(g.amountCents)}</p>
+        <p className="text-xs text-zinc-500">
+          {g.startedAt ? `Started ${when(g.startedAt)} · ` : ""}look for <b className="font-mono text-zinc-900">{g.ref}</b>
+        </p>
+      </div>
+      {open ? (
+        <div className="flex items-center gap-2">
+          <label className="flex w-24 items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-2 focus-within:border-zinc-900">
+            <span className="text-zinc-500">$</span>
+            <input inputMode="decimal" value={amount} aria-label={`Amount that arrived from ${g.name}`}
+              className="w-full min-w-0 bg-transparent text-[16px] sm:text-sm focus:outline-none"
+              onChange={(e) => setAmount(e.target.value)} />
+          </label>
+          <button type="button" className={btnPrimary} disabled={busy || cents < 100} onClick={() => onConfirm(cents)}>Confirm</button>
+          <button type="button" className={btnGhost} disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+        </div>
+      ) : (
+        <button type="button" className={btnGhost} disabled={busy} onClick={() => setOpen(true)}>It arrived</button>
+      )}
+    </li>
   );
 }
 
