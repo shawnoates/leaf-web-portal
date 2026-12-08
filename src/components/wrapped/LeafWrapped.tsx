@@ -114,7 +114,7 @@ function IntroCard({ d, tone }: { d: WrappedData; tone: Tone }) {
       <p className="lw-up text-[13px] font-semibold tracking-wide" style={{ color: tone.accent }}>Leaf wrapped</p>
       <p className="lw-serif lw-pop text-[136px] leading-[0.85]" style={{ color: tone.accent, ...delay(0.25), transformOrigin: "left bottom" }}>{d.year}</p>
       <p className="lw-serif lw-up mt-4 text-[40px] leading-[1.05]" style={delay(0.7)}>
-        Your year in plans{d.firstName ? `, ${d.firstName}` : ""}.
+        Your year of being social{d.firstName ? `, ${d.firstName}` : ""}.
       </p>
       <p className="lw-up mt-4 text-sm" style={{ color: tone.dim, ...delay(1.1) }}>Tap to see it</p>
     </div>
