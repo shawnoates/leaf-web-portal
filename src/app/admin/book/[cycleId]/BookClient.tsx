@@ -29,6 +29,8 @@ type Moment = {
   orderedBy: { name: string | null; phone: string | null } | null;
   setupNote: string | null; failedNote: string | null;
   gift?: boolean; giftNote?: string | null;
+  // How a gift was priced at checkout: the shop Leaf quoted from, and the parts (never shown to guests).
+  giftPricing?: { itemCents: number; courierCents: number; feeCents: number; live: boolean; shop: { name: string | null; address: string; phone: string | null; miles: number } | null } | null;
   giftCard?: { amountCents: number; link: string | null; sentAt: string | { iso: string } | null } | null;
 };
 
@@ -38,7 +40,7 @@ const usd = (c: number) => `$${(c / 100).toFixed(2).replace(/\.00$/, "")}`;
 function MomentRow({ m, busy, act, cycleId, s }: { m: Moment; busy: boolean; act: (fn: string, params: Record<string, unknown>, message: string) => Promise<void>; cycleId: string; s: string }) {
   const [note, setNote] = useState("");
   // A gift: DoorDash Drive's live price from the shop to the party.
-  const [shop, setShop] = useState("");
+  const [shop, setShop] = useState(m.giftPricing?.shop?.address || "");
   const [quote, setQuote] = useState<string | null>(null);
   const [cardLink, setCardLink] = useState("");
   const getQuote = async () => {
@@ -66,6 +68,12 @@ function MomentRow({ m, busy, act, cycleId, s }: { m: Moment; busy: boolean; act
           </p>
         </div>
       </div>
+      {m.giftPricing && (
+        <p className="mt-2 text-white/60">
+          Priced from {m.giftPricing.shop ? <><b className="text-white">{m.giftPricing.shop.name || "a shop"}</b>, {m.giftPricing.shop.address} ({m.giftPricing.shop.miles} mi){m.giftPricing.shop.phone && <> · <a className="underline" href={`tel:${m.giftPricing.shop.phone}`}>{m.giftPricing.shop.phone}</a></>}</> : "no shop nearby in Leaf's places"}
+          {" · "}gift {usd(m.giftPricing.itemCents)} + courier {usd(m.giftPricing.courierCents)}{m.giftPricing.live ? "" : " (estimate, no live quote)"} + Leaf {usd(m.giftPricing.feeCents)}
+        </p>
+      )}
       {m.giftCard && (
         <div className="mt-2 flex flex-col gap-1">
           {m.giftCard.sentAt ? (

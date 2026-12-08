@@ -315,7 +315,7 @@ export default function CrewMomentsCard({
                     <MomentArt keyName={g.key} emoji={g.emoji} small />
                     <div className="min-w-0 flex-1">
                       <p className="m-0 text-[15px] font-semibold text-fm-ink">{g.label}</p>
-                      <p className="m-0 text-xs text-fm-muted">{g.hidden ? "Off the menu" : g.tooLate ? "Too close to the night" : money(g.cents)}</p>
+                      <p className="m-0 text-xs text-fm-muted">{g.hidden ? "Off the menu" : g.tooLate ? "Too close to the night" : <>From {money(g.cents)}</>}</p>
                     </div>
                     {m.isHost && settings ? (
                       <button type="button" className="text-xs text-fm-muted underline" onClick={() => hideKeys([g.key], !g.hidden)}>{g.hidden ? "Put back" : "Take off"}</button>
@@ -376,9 +376,9 @@ export default function CrewMomentsCard({
               )}
               {needsHandles && <HandlesForm auth={auth} onSaved={() => { setNeedsHandles(false); setError(""); order(); }} />}
               <Button disabled={busy !== null || notesMissing} onClick={order}>
-                {busy === "order" ? "Opening checkout…" : `Pay ${money(total)}${splitting && splitters.length > 1 ? ` · ${money(each)} each for the shared part` : ""}`}
+                {busy === "order" ? "Opening checkout…" : `${gifts.length ? "Continue to checkout · from" : "Pay"} ${money(total)}${splitting && splitters.length > 1 ? ` · ${money(each)} each for the shared part` : ""}`}
               </Button>
-              <p className="m-0 text-xs text-fm-muted">You pay Leaf now. If the place can&rsquo;t do it, you get it all back.</p>
+              <p className="m-0 text-xs text-fm-muted">{gifts.length ? "Gifts include delivery to the table. The final price shows at checkout. " : ""}You pay Leaf now. If the place can&rsquo;t do it, you get it all back.</p>
             </div>
           )}
         </>
