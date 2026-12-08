@@ -162,6 +162,15 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   // The card in view or under the pointer (its pin lifts on the map).
   const [activePlace, setActivePlace] = useState<string | null>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
+  // What people do on Leaf's picks (where most drop off): each thing logged once per visit to the step,
+  // so Analytics › Ads can say whether leavers touched anything first.
+  const picksSeen = useRef<Set<string>>(new Set());
+  const picksAt = useRef(0);
+  const picksOnce = (what: string, extra?: Record<string, number>) => {
+    if (step !== "picks" || picksSeen.current.has(what)) return;
+    picksSeen.current.add(what);
+    funnel(`picks_${what}`, variant, undefined, extra);
+  };
   const showCard = (placeId: string) => {
     setActivePlace(placeId);
     const el = cardsRef.current?.querySelector<HTMLElement>(`[data-place="${CSS.escape(placeId)}"]`);
@@ -171,6 +180,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const onCardsScroll = () => {
     const row = cardsRef.current;
     if (!row || row.scrollWidth <= row.clientWidth) return;
+    picksOnce("swiped");
     const left = row.getBoundingClientRect().left + 20;
     let best: string | null = null;
     let dist = Infinity;
@@ -224,6 +234,17 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
       // "sent" is logged as "created" once the party exists (below).
       if (step !== "sent") funnel(step, variant);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  // On Leaf's picks: a fresh count each visit, and how long they'd been there when they left the tab or app.
+  useEffect(() => {
+    if (step !== "picks") return;
+    picksSeen.current = new Set();
+    picksAt.current = Date.now();
+    const away = () => { if (document.visibilityState === "hidden") picksOnce("away", { ms: Date.now() - picksAt.current }); };
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
@@ -295,13 +316,16 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const searchArea = (text: string) => {
     const t = text.trim();
     if (!t) return;
+    picksOnce("moved");
     setAreaText(t); setCenter(null); setFoundCenter(null); setMoving(false); setMoveText(""); setError("");
   };
   const searchMapArea = (at: { lat: number; lng: number }) => {
+    picksOnce("moved");
     setCenter({ ...at, label: MAP_AREA }); setAreaText(""); setFoundCenter(null); setMoving(false); setError("");
   };
   const locate = () => {
     if (!navigator.geolocation) { setError("Type a neighborhood instead."); return; }
+    picksOnce("moved");
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (p) => { setCenter({ lat: p.coords.latitude, lng: p.coords.longitude, label: "Near you" }); setAreaText("Near you"); setLocating(false); },
@@ -312,6 +336,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
   const next = () => {
     setError("");
+    if (step === "picks") picksOnce("next", { ms: Date.now() - picksAt.current });
     if (step === "about") {
       if (!first) return setError(forOther ? "What's their first name?" : "What's your first name?");
       if (!bday) return setError("Pick the month and day.");
@@ -403,6 +428,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     setLimitNote(null);
     setLeafPicked(0);
     const on = picked.some((x) => x.placeId === p.placeId);
+    picksOnce(on ? "unpicked" : "tapped");
     if (!on && picked.length >= MAX_PLACES) return showLimit("places");
     setPicked((list) => on ? list.filter((x) => x.placeId !== p.placeId) : [...list, p]);
   };
@@ -812,6 +838,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                   className={`${field} pl-11`}
                   onSelect={(v) => {
                     setOwnQuery("");
+                    picksOnce("searched");
                     if (picked.some((x) => x.placeId === v.placeId)) return;
                     togglePlace({ placeId: v.placeId, name: v.name, address: v.address || null, shortAddress: v.address ? v.address.split(",")[0] : null, category: null, rating: null, reviews: 0, lat: null, lng: null, photo: null, price: null, reservable: false, goodForGroups: false, kind: null, kindLabel: null });
                     // A searched place has no photo yet: Google's first one (the search
