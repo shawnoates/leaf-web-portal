@@ -87,6 +87,9 @@ export default function CrewMoneyCard({
   const [costOpen, setCostOpen] = useState(false);
   const [cost, setCost] = useState({ label: "", amount: "", mode: "total" as "total" | "each" });
   const [needsHandles, setNeedsHandles] = useState(false);
+  // "I paid the bill": asked once more, then it's a request to the payer.
+  const [claiming, setClaiming] = useState(false);
+  const [handing, setHanding] = useState(false);
 
   const call = async (key: string, name: string, params: Record<string, unknown> = {}) => {
     setBusy(key); setError("");
@@ -293,6 +296,17 @@ export default function CrewMoneyCard({
         </div>
       )}
 
+      {/* Someone says they paid instead: only the payer can OK it. */}
+      {r.isPayer && r.payerClaim && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-fm-accent bg-fm-canvas p-4">
+          <p className="m-0 text-sm text-fm-ink">{r.payerClaim.name} says they paid the {money(r.total)} bill, not you. If you say yes, everyone pays {r.payerClaim.name} back instead.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button small disabled={busy !== null} onClick={() => call("answer", "answerSplitPayer", { ok: true })}>Yes, {r.payerClaim.name} paid</Button>
+            <Button small kind="ghost" disabled={busy !== null} onClick={() => call("answer", "answerSplitPayer", { ok: false })}>No, I paid</Button>
+          </div>
+        </div>
+      )}
+
       {/* Whoever paid: who owes, who's paid */}
       {r.isPayer && (
         <div className="flex flex-col gap-2">
@@ -317,8 +331,41 @@ export default function CrewMoneyCard({
         </div>
       )}
 
-      {!r.isPayer && !isCost && (
-        <button type="button" className="self-start text-xs text-fm-muted underline" disabled={busy !== null} onClick={() => call("payer", "setSplitPayer")}>I paid the bill, not {payer}</button>
+      {/* Who paid: changing it is a request the payer OKs, never a silent switch. */}
+      {r.payerChange && <p className="m-0 text-xs text-fm-muted">{payer} paid · {r.payerChange.okByName && r.payerChange.okByName !== r.payerChange.byName ? `OK\u2019d by ${r.payerChange.okByName}` : `set by ${r.payerChange.byName}`}</p>}
+      {!isCost && r.payerClaim?.mine && (
+        <p className="m-0 flex flex-wrap items-center gap-2 text-xs text-fm-muted">
+          Waiting for {payer} to OK that you paid.
+          <button type="button" className="underline" disabled={busy !== null} onClick={() => call("payer", "withdrawSplitPayer")}>Take it back</button>
+        </p>
+      )}
+      {!isCost && !r.isPayer && r.canClaimPayer && !r.payerLocked && !r.payerClaim && (
+        claiming ? (
+          <div className="flex flex-col gap-2 rounded-2xl bg-fm-canvas p-4">
+            <p className="m-0 text-sm text-fm-ink">Did you pay the {money(r.total)} bill, not {payer}? {payer} gets a text to OK it. Nothing changes until they do.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button small disabled={busy !== null} onClick={async () => { if (await call("payer", "setSplitPayer")) setClaiming(false); }}>{busy === "payer" ? "Sending…" : `Yes, ask ${payer}`}</Button>
+              <Button small kind="ghost" disabled={busy !== null} onClick={() => setClaiming(false)}>Cancel</Button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="self-start text-xs text-fm-muted underline" disabled={busy !== null} onClick={() => setClaiming(true)}>I paid the bill, not {payer}</button>
+        )
+      )}
+      {!isCost && r.isPayer && !r.payerLocked && !r.payerClaim && owing.length > 0 && (
+        handing ? (
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-xs text-fm-muted">Who paid? Everyone pays them back instead, and they get a text.</p>
+            <div className="flex flex-wrap gap-2">
+              {owing.map((p) => (
+                <Button key={p.userId} small kind="ghost" disabled={busy !== null} onClick={async () => { if (await call("hand", "handSplitPayer", { userId: p.userId })) setHanding(false); }}>{p.name}</Button>
+              ))}
+              <button type="button" className="text-xs text-fm-muted underline" onClick={() => setHanding(false)}>Cancel</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="self-start text-xs text-fm-muted underline" onClick={() => setHanding(true)}>Someone else paid?</button>
+        )
       )}
       {error && <p role="alert" className="m-0 text-sm text-fm-danger">{error}</p>}
     </div>

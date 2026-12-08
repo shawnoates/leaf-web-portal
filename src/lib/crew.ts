@@ -479,6 +479,12 @@ export type CrewSplit = {
     tipRates: number[];
     payer: { userId: string; name: string } | null;
     isPayer: boolean;
+    /** Someone says they paid instead; the payer has to OK it. */
+    payerClaim?: { userId: string; name: string; mine: boolean } | null;
+    /** Once anyone has paid back, who paid can't change. */
+    payerLocked?: boolean;
+    payerChange?: { byName: string; okByName: string | null } | null;
+    canClaimPayer?: boolean;
     canEdit: boolean;
     myShare: number;
     myPaid: { at: string; method: string | null; confirmed: boolean } | null;
