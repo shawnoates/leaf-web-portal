@@ -264,7 +264,7 @@ export default function CrewMomentsCard({
               return (
                 <MomentTile key="gift" artKey="custom" emoji="🎁" label="Send a gift" on={chosen.length > 0 || giftOpen} blocked={false}
                   price={<>From <b className="font-semibold text-fm-ink">{money(from)}</b></>}
-                  note={chosen.length ? `${chosen.map((g) => g.label.replace(/, wrapped$/, "")).join(", ")} picked` : "Wrapped with your note and waiting at the table. Just from you."}
+                  note={chosen.length ? `${chosen.map((g) => g.label.replace(/, wrapped$/, "")).join(", ")} picked` : `Wrapped with your note and delivered to ${m.teaser ? "the place" : m.venue} ahead of time, so it’s waiting at the table. Just from you.`}
                   teaser={m.teaser}
                   action={<Button small onClick={() => setGiftOpen((o) => !o)}>{giftOpen ? "Close" : chosen.length ? "Change gift" : "Choose a gift"}</Button>}
                   hostX={null}
@@ -312,7 +312,7 @@ export default function CrewMomentsCard({
                   </label>
                 );
               })}
-              {gifts.length > 0 && <p className="m-0 text-xs text-fm-muted">Your gift is yours alone, wrapped and waiting at the table{shared.length ? ". The rest can be split." : "."}</p>}
+              {gifts.length > 0 && <p className="m-0 text-xs text-fm-muted">Your gift is just from you. Leaf has it wrapped and delivered to {m.venue} ahead of time, so it’s waiting at the table{shared.length ? ". The rest can be split." : "."}</p>}
               {shared.length > 0 && <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setSplit(false)} className={`h-11 rounded-full border text-sm font-semibold ${!split ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink"}`}>I&rsquo;ll cover it</button>
                 <button type="button" onClick={() => setSplit(true)} className={`h-11 rounded-full border text-sm font-semibold ${split ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink"}`}>Split it</button>
