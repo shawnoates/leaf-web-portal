@@ -138,6 +138,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   // On the picks step: searching somewhere else.
   const [moving, setMoving] = useState(false);
   const [moveText, setMoveText] = useState("");
+  // The typed area matched nowhere: say so, with the area box open (not "try another vibe").
+  const [areaMissing, setAreaMissing] = useState(false);
   // On the picks step: a spot of their own (Google search), added to the picks.
   const [ownQuery, setOwnQuery] = useState("");
   // The vibe
@@ -238,18 +240,21 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     placesKey.current = searchKey;
     let done = false;
     setPlaces(null);
+    setAreaMissing(false);
     const askedAt = Date.now();
     birthdaySuggestions({ kinds, text: vibeText.trim(), partySize: size, lat: center?.lat ?? null, lng: center?.lng ?? null, area: center ? null : areaText.trim() })
       .then((r) => {
         done = true;
         if (gone) return;
         setPlaces(r.places);
+        const missing = !center && !r.center;
+        if (missing) { setAreaMissing(true); setMoveText(areaText.trim()); setMoving(true); }
         // Leaf's top two nearby start picked, so the step is a yes rather than a chore. Only when nothing's picked yet.
         const top = r.places.filter((p) => p.nearby !== false).slice(0, 2);
         if (!pickedRef.current.length && top.length) { setPicked(top); setLeafPicked(top.length); }
         // How long Leaf took and what it found: slow or empty results show up in the event log.
         // (Not a funnel step: Analytics › Ads only counts the steps it knows.)
-        funnel("picks_loaded", variant, undefined, { found: r.places.length, nearby: r.places.filter((p) => p.nearby !== false).length, ms: Date.now() - askedAt });
+        funnel("picks_loaded", variant, undefined, { found: r.places.length, nearby: r.places.filter((p) => p.nearby !== false).length, ms: Date.now() - askedAt, ...(missing ? { areaMissing: areaText.trim().slice(0, 40) } : {}) });
         // Where the typed area is (for the party), without changing the search.
         if (r.center && !center) setFoundCenter(r.center);
       })
@@ -678,11 +683,13 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
             <>
               <h1 className={question}>
                 {places === null ? `Leaf is finding spots${nearArea}…`
+                  : areaMissing ? "Where's the party?"
                   : places.length && leafPicked ? `Leaf's top picks${nearArea}`
                   : places.length ? `Leaf found ${places.filter((p) => p.nearby !== false).length || places.length} spots${places.some((p) => p.nearby !== false) ? nearArea : " around town"}` : "Nothing came up"}
               </h1>
               <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">
-                {places?.length === 0 ? "Try another vibe or a different neighborhood."
+                {areaMissing ? `Leaf couldn't find "${areaText.trim()}" on the map. Try a city or neighborhood name, or use your location.`
+                  : places?.length === 0 ? "Try another vibe or a different neighborhood."
                   : leafPicked ? `Leaf picked ${leafPicked === 1 ? "one" : "two"} to start. Tap to swap or add more (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`
                   : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
