@@ -52,6 +52,7 @@ export default function LeafSignIn({
   phoneNote,
   knownName,
   onEvent,
+  phoneButton,
 }: {
   /** Fires once there's a session, with how they got in. */
   onSignedIn: (user: Parse.User, how: SignInMethod) => void | Promise<void>;
@@ -67,6 +68,8 @@ export default function LeafSignIn({
   knownName?: string;
   /** Where people get stuck: a code was sent, or something failed (with the message shown). */
   onEvent?: (event: "code_sent" | "code_resent" | "error", message?: string) => void;
+  /** The phone form's button, when "Text me a code" undersells the step (e.g. "Save my party"). */
+  phoneButton?: string;
 }) {
   const st = STYLES[tone];
   const [method, setMethod] = useState<SignInMethod>(firstMethod);
@@ -244,7 +247,7 @@ export default function LeafSignIn({
               <label htmlFor="signin-phone" className={st.label}>Your phone</label>
               <input id="signin-phone" className={st.field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
             </div>
-            <button type="button" className={st.primary} onClick={() => void sendPhoneCode()} disabled={busy}>{busy ? "Sending…" : "Text me a code"}</button>
+            <button type="button" className={st.primary} onClick={() => void sendPhoneCode()} disabled={busy}>{busy ? "Sending…" : phoneButton || "Text me a code"}</button>
             {phoneNote && <p className={`m-0 ${st.muted}`}>{phoneNote}</p>}
           </>
         ) : (

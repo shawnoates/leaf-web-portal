@@ -1040,8 +1040,13 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
           {step === "signin" && (
             <>
-              <h1 className={question}>Last step: save {forOther && first ? `${possessive(first)} party` : "your party"}</h1>
-              <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">Leaf texts you a code. Your number is how you get back to {forOther && first ? `${possessive(first)} birthday page` : "your birthday page"} and hear when friends answer.</p>
+              <h1 className={question}>{forOther && first ? `${possessive(first)} party is ready` : "Your party is ready"}. Where should Leaf text you?</h1>
+              {/* Most people who reached this screen left at the phone box: say what the number is for, and what it isn't. */}
+              <ul className="-mt-1 m-0 flex list-none flex-col gap-2 p-0 text-[14.5px] leading-snug text-fm-ink-2">
+                <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />A code to save {forOther && first ? `${possessive(first)} party` : "your party"} and get back to it any time. No app, no password.</li>
+                <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />A heads-up when friends pick their nights and spots.</li>
+                <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />Nothing goes to your friends. You send the invite yourself, next.</li>
+              </ul>
               <LeafSignIn
                 tone="dark"
                 firstMethod="phone"
@@ -1049,7 +1054,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
                 // They told us their first name already (not when it's someone else's birthday).
                 knownName={forOther ? undefined : first}
                 onEvent={(event, message) => funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined)}
-                phoneNote="Leaf texts you about your party's plans. Reply STOP any time."
+                phoneNote="Only about this party. Reply STOP any time."
+                phoneButton={forOther ? "Save the party" : "Save my party"}
                 onSignedIn={async () => { await create(); }}
               />
             </>
