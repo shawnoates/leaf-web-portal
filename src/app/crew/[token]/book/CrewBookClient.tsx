@@ -179,7 +179,8 @@ function BookView({ auth, crewName, canAdd, isOwner, hiddenTips }: { auth: CrewA
   if (!book) return <Spinner label="Opening the book…" />;
   // Rows when the server sends them: Places on their own, Happenings above.
   const rows = Boolean(book.places);
-  const allShared = [...(rows ? book.places! : book.shared)].sort((a, b) => (sort === "wanted" ? b.upvotes - a.upvotes : 0));
+  // Most wanted, the way Leaf picks: places the crew hasn't been yet first, then most 👍.
+  const allShared = [...(rows ? book.places! : book.shared)].sort((a, b) => (sort === "wanted" ? (a.triedAt ? 1 : 0) - (b.triedAt ? 1 : 0) || b.upvotes - a.upvotes : 0));
   const allHappenings = (book.happenings || []).filter((h) => h.kind !== "watch");
   // Pills: tags two or more entries share, most common first, six at most.
   const tagCounts = new Map<string, number>();
