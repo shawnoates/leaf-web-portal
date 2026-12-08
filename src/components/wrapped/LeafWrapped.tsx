@@ -6,7 +6,11 @@
  *
  * Tap the right side to go on, the left to go back, hold to pause. Cards move
  * on by themselves, except the opening guess (waits for an answer) and the
- * last card. Every card can be shared as an image.
+ * last card. The stat cards can be shared as an image.
+ *
+ * Photos from the year's nights get a card of their own and sit dimmed behind
+ * the first and last cards. They are other people's photos as much as the
+ * viewer's, so they never go into a shared image.
  *
  * With reduce-motion on, nothing animates: each card shows its final state
  * and waits for a tap.
@@ -22,7 +26,7 @@ import {
 import { shareWrappedCard } from "./wrappedShare";
 
 /** How long a card stays up before the next one, in seconds. */
-const SECONDS: Record<CardKey, number> = { intro: 4, guess: 0, nights: 8, people: 8, places: 7, type: 8, summary: 0 };
+const SECONDS: Record<CardKey, number> = { intro: 4, guess: 0, nights: 8, people: 8, places: 7, photos: 9, type: 8, summary: 0 };
 const HOLD_MS = 220;
 
 const TYPE_ICONS: Record<WrappedType, LucideIcon> = {
@@ -42,6 +46,9 @@ const CSS = `
 @keyframes lw-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @keyframes lw-bounce{0%{transform:scaleY(0)}60%{transform:scaleY(1.14)}80%{transform:scaleY(.95)}100%{transform:scaleY(1)}}
 @keyframes lw-pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@keyframes lw-land{0%{opacity:0;transform:scale(1.5) rotate(var(--lw-from))}70%{opacity:1;transform:scale(.97) rotate(var(--lw-tilt))}100%{opacity:1;transform:rotate(var(--lw-tilt))}}
+@keyframes lw-drift{from{transform:scale(1.08) translate3d(-2%,-1%,0)}to{transform:scale(1.2) translate3d(2%,2%,0)}}
+@keyframes lw-fade{from{opacity:0}to{opacity:1}}
 @keyframes lw-fall{0%{transform:translateY(-12vh) rotate(0deg);opacity:0}10%{opacity:1}100%{transform:translateY(112vh) rotate(540deg);opacity:.9}}
 .lw-card{animation:lw-wipe .5s cubic-bezier(.7,0,.2,1) both}
 .lw-up{animation:lw-up .5s ease-out both}
@@ -49,10 +56,13 @@ const CSS = `
 .lw-pop{animation:lw-pop .55s cubic-bezier(.2,.8,.2,1) both}
 .lw-bar{transform-origin:bottom;animation:lw-grow .45s ease-out both}
 .lw-bar.top{animation-name:lw-bounce;animation-duration:.7s}
+.lw-photo{transform:rotate(var(--lw-tilt));animation:lw-land .6s cubic-bezier(.2,.8,.2,1) both}
+.lw-backdrop{animation:lw-fade 1.2s ease-out both}
+.lw-backdrop img{animation:lw-drift 16s ease-in-out infinite alternate}
 .lw-leaf{position:absolute;top:0;width:14px;height:14px;border-radius:0 100% 0 100%;animation:lw-fall linear both;pointer-events:none}
 .lw-paused *{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){
-  .lw-card,.lw-up,.lw-slide,.lw-pop,.lw-bar{animation:none!important}
+  .lw-card,.lw-up,.lw-slide,.lw-pop,.lw-bar,.lw-photo,.lw-backdrop,.lw-backdrop img{animation:none!important}
   .lw-leaf{display:none}
 }
 `;
@@ -247,6 +257,59 @@ function PlacesCard({ d, tone }: { d: WrappedData; tone: Tone }) {
   );
 }
 
+/**
+ * One of their photos behind a card, slowly drifting. On the dark card it is
+ * dimmed under a fade to the card's color; on the lime card it is printed in
+ * the card's own green, so the text keeps its contrast either way.
+ */
+function Backdrop({ url, tone, light }: { url: string; tone: Tone; light?: boolean }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <div className={`pointer-events-none absolute inset-0 overflow-hidden ${ok ? "lw-backdrop" : "opacity-0"}`} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={url}
+        alt=""
+        className="h-full w-full object-cover"
+        style={light ? { filter: "grayscale(1) contrast(1.1)", mixBlendMode: "multiply", opacity: 0.18 } : { opacity: 0.42 }}
+        onLoad={() => setOk(true)}
+      />
+      {!light && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom, ${tone.bg}99 0%, ${tone.bg}40 35%, ${tone.bg}f2 78%)` }} />}
+    </div>
+  );
+}
+
+const TILTS = [-3, 2.5, 2, -2.5, -1.5, 3];
+
+/** Their photos, landing one at a time like prints dropped on a table. */
+function PhotosCard({ d, tone }: { d: WrappedData; tone: Tone }) {
+  const photos = (d.photos || []).slice(0, 6);
+  const nights = new Set(photos.map((p) => `${p.title}|${p.month}`)).size;
+  return (
+    <>
+      <Kicker tone={tone}>Your year in photos</Kicker>
+      <p className="lw-serif lw-up mt-2 text-[36px] leading-[1.05]">
+        {nights > 1 ? "A few nights worth keeping." : "A night worth keeping."}
+      </p>
+      <div className={`mt-6 grid grid-cols-2 gap-x-3 ${photos.length > 4 ? "gap-y-3" : "gap-y-5"}`}>
+        {photos.map((p, i) => (
+          <figure
+            key={p.url}
+            className="lw-photo rounded-[3px] bg-white p-1.5 pb-1 shadow-[0_6px_18px_rgba(26,41,36,0.18)]"
+            style={{ "--lw-tilt": `${TILTS[i % TILTS.length]}deg`, "--lw-from": `${TILTS[i % TILTS.length] * -3}deg`, animationDelay: `${0.6 + i * 0.55}s` } as CSSProperties}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={p.url} alt="" className={`w-full object-cover ${photos.length > 4 ? "aspect-[4/3]" : "aspect-square"}`} />
+            <figcaption className="mt-1 truncate text-[11px] font-semibold" style={{ color: tone.dim }}>
+              {[p.title, p.month != null ? MONTHS[p.month].slice(0, 3) : null].filter(Boolean).join(" · ") || "\u00a0"}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** Spins through the five types, slowing down, and lands on theirs. */
 function TypeCard({ d, tone, still }: { d: WrappedData; tone: Tone; still: boolean }) {
   const names = Object.values(TYPE_NAMES);
@@ -376,6 +439,11 @@ export default function LeafWrapped({
   const [paused, setPaused] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [note, setNote] = useState("");
+  // The newest photo opens the story; a different one closes it.
+  const backdrops = useMemo(() => {
+    const urls = (d.photos || []).map((p) => p.url);
+    return [urls[0], urls[urls.length > 1 ? urls.length - 1 : 0]];
+  }, [d.photos]);
   const card = cards[index];
   const tone = TONES[card];
   const last = index === cards.length - 1;
@@ -487,9 +555,12 @@ export default function LeafWrapped({
             {card === "nights" && <NightsCard d={d} tone={tone} guess={guess} still={still} />}
             {card === "people" && <PeopleCard d={d} tone={tone} />}
             {card === "places" && <PlacesCard d={d} tone={tone} />}
+            {card === "photos" && <PhotosCard d={d} tone={tone} />}
             {card === "type" && <TypeCard d={d} tone={tone} still={still} />}
             {card === "summary" && <SummaryCard d={d} tone={tone} sharing={sharing} onShare={share} onPlan={() => { onClose(); onPlan(); }} />}
           </div>
+          {card === "intro" && backdrops[0] && <Backdrop url={backdrops[0]} tone={tone} />}
+          {card === "summary" && backdrops[1] && <Backdrop url={backdrops[1]} tone={tone} light />}
           {card === "summary" && <Leaves />}
         </div>
 
@@ -515,7 +586,7 @@ export default function LeafWrapped({
             <button type="button" className="-ml-2 rounded-full p-2" onClick={onClose} aria-label="Close">
               <X size={24} aria-hidden="true" />
             </button>
-            {card !== "intro" && card !== "guess" && card !== "summary" && (
+            {card !== "intro" && card !== "guess" && card !== "photos" && card !== "summary" && (
               <button type="button" className="-mr-2 flex items-center gap-1.5 rounded-full p-2 text-sm font-semibold disabled:opacity-60" onClick={share} disabled={sharing}>
                 <Share size={18} aria-hidden="true" />
                 {sharing ? "Making image…" : "Share"}

@@ -18,6 +18,8 @@ export type WrappedData = {
   topMonthPlans: number;
   topPeople: { name: string; initials: string; plans: number }[];
   topPlaces: { name: string; plans: number }[];
+  /** Photos from the year's nights, spread across them; up to six. */
+  photos?: { url: string; title: string | null; month: number | null }[];
   type: WrappedType;
   /** Three choices for the opening guess, the real number among them. */
   guess: number[];
@@ -61,13 +63,17 @@ export function percentileLine(d: WrappedData): string | null {
   return `More than ${Math.floor(d.percentile / 10) * 10}% of people on Leaf.`;
 }
 
-export type CardKey = "intro" | "guess" | "nights" | "people" | "places" | "type" | "summary";
+export type CardKey = "intro" | "guess" | "nights" | "people" | "places" | "photos" | "type" | "summary";
+
+/** The photo card needs enough to fill it. */
+export const MIN_PHOTOS = 3;
 
 /** The cards this person gets: thin ones drop out. */
 export function cardsFor(d: WrappedData): CardKey[] {
   const cards: CardKey[] = ["intro", "guess", "nights"];
   if (d.topPeople.length > 0 && d.peopleCount >= 3) cards.push("people");
   if (d.topPlaces.length >= 2) cards.push("places");
+  if ((d.photos || []).length >= MIN_PHOTOS) cards.push("photos");
   cards.push("type", "summary");
   return cards;
 }
@@ -86,6 +92,7 @@ export const TONES: Record<CardKey, Tone> = {
   nights: LIME,
   people: CREAM,
   places: GREEN,
+  photos: CREAM,
   type: DARK,
   summary: LIME,
 };
@@ -148,6 +155,14 @@ export const SAMPLE_WRAPPED: WrappedData = {
     { name: "Sunny's Wine Bar", plans: 6 },
     { name: "Brooklyn Bowl", plans: 4 },
     { name: "Cafe Lore", plans: 3 },
+  ],
+  photos: [
+    { url: "/photo-row/restaurant-dinner.jpg", title: "Friendsgiving at Sunny's", month: 10 },
+    { url: "/photo-row/bar-night.jpg", title: "Trivia night", month: 9 },
+    { url: "/photo-row/trail-hike.jpg", title: "Hudson Valley hike", month: 8 },
+    { url: "/photo-row/backyard-lunch.jpg", title: "Backyard lunch", month: 6 },
+    { url: "/photo-row/pickup-soccer.jpg", title: "Pickup soccer", month: 4 },
+    { url: "/photo-row/kitchen-dinner.jpg", title: "Supper club", month: 2 },
   ],
   type: "connector",
   guess: [7, 15, 23],
