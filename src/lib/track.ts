@@ -52,7 +52,10 @@ export type WebEvent =
   | "plan_invite_created"
   | "plan_invite_sms_opened"
   | "plan_invite_arrival"
-  | "birthday_funnel";
+  | "birthday_funnel"
+  | "wrapped_shown"
+  | "wrapped_finished"
+  | "wrapped_share";
 
 const ANON_COOKIE = "leaf_anon_id";
 

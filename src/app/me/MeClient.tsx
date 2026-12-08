@@ -45,6 +45,8 @@ import CheckInPill from "@/components/CheckInPill";
 import { InterestPills, InterestPillsPrompt, type InterestPillDef } from "@/components/InterestPills";
 import { track } from "@/lib/track";
 import { awardDetail, type PointsSummary } from "@/lib/points";
+import LeafWrapped, { WrappedBanner } from "@/components/wrapped/LeafWrapped";
+import type { WrappedData } from "@/components/wrapped/wrappedData";
 
 // ============================================================================
 // Attendee dashboard (/me). The signed-in home: the next plan, everything
@@ -1120,6 +1122,47 @@ function DashboardView({
     () => (fmStart && !data.person.ownsCalendars ? { calendarId: null, name: newCrewName() } : null),
   );
   useEffect(() => { if (fmIntro) stampFriendModeIntro(); }, [fmIntro]);
+
+  // ---- Leaf Wrapped -------------------------------------------------------
+  // The year as a story, Dec 8 through Jan 15 (the server says when, and who
+  // has enough of a year: getLeafWrapped). It opens by itself once, then lives
+  // on as the banner under the greeting. `?wrapped=1` is the app's push: play
+  // it even if it has been watched. A visit that came for something specific
+  // (a plan, a recap, Friend Mode setup, the plan composer) is left alone.
+  const [wrappedLink] = useState(() => new URLSearchParams(window.location.search).get("wrapped") === "1");
+  const [wrappedQuiet] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return ["plan", "recap", "fm", "openNewPlan", "google_calendar"].some((k) => q.has(k));
+  });
+  const [wrapped, setWrapped] = useState<WrappedData | null>(null);
+  const [wrappedOpen, setWrappedOpen] = useState<"auto" | "push" | "banner" | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (wrappedLink) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("wrapped");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+    Parse.Cloud.run("getLeafWrapped")
+      .then((res: WrappedData | { available: false }) => {
+        if (cancelled || !res || !res.available) return;
+        setWrapped(res);
+        if (wrappedLink) setWrappedOpen("push");
+        else if (!res.seen && !wrappedQuiet) setWrappedOpen("auto");
+      })
+      .catch(() => { /* no story is fine: an older server doesn't have it */ });
+    return () => { cancelled = true; };
+  }, [wrappedLink, wrappedQuiet]);
+  // Opening it counts as watched, even if they close on the first card: the
+  // banner is still there.
+  useEffect(() => {
+    if (!wrappedOpen) return;
+    Parse.Cloud.run("markLeafWrappedSeen").catch(() => {});
+  }, [wrappedOpen]);
+  const closeWrapped = useCallback(() => {
+    setWrappedOpen(null);
+    setWrapped((w) => (w ? { ...w, seen: true } : w));
+  }, []);
   useEffect(() => {
     if (!fmStart) return;
     const url = new URL(window.location.href);
@@ -1272,6 +1315,10 @@ function DashboardView({
               {greetingWord()}{firstName ? `, ${firstName}` : ""}
             </h1>
           </div>
+
+          {wrapped && (
+            <WrappedBanner year={wrapped.year} seen={wrapped.seen} onOpen={() => setWrappedOpen("banner")} />
+          )}
 
           {justCreated && !qualifierActive && (
             <div className="created" role="status">
@@ -1473,6 +1520,10 @@ function DashboardView({
           onDone={(finished) => { if (finished) { setFmSetup(null); void onRefresh(); } }}
           onCancel={() => setFmSetup(null)}
         />
+      )}
+
+      {wrapped && wrappedOpen && (
+        <LeafWrapped data={wrapped} source={wrappedOpen} onClose={closeWrapped} onPlan={openCreate} />
       )}
 
       {popupRecap && (
