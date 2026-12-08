@@ -1506,7 +1506,7 @@ function MadeIt({ first, onDone }: { first: string; onDone: () => void }) {
  * before weekends fill up; close, today. People hold a date they hear early.
  */
 function SendBy({ firstNight, texted, small = false }: { firstNight: string; texted: boolean; small?: boolean }) {
-  const n = daysUntil(new Date(`${firstNight}T12:00:00`));
+  const n = daysUntil(new Date(`${firstNight}T00:00:00`));
   if (n < 0) return null;
   const day = shortDay(firstNight);
   const who = texted ? "the rest of your people" : "your people";
