@@ -1062,7 +1062,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} decider={decider} weekend={weekendMode} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
+            <Sent first={first} forOther={forOther} bdayAt={bdayAt} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} decider={decider} weekend={weekendMode} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1354,7 +1354,7 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
  * then the party's four steps with the planner's one left to do (send the
  * link) open in the middle, and a confetti burst.
  */
-function Sent({ first, forOther = false, created, copied, smsHref, firstNight, decider, weekend, onShare, onSms, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; onShare: () => void; onSms: () => void; onOpen: () => void }) {
+function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, firstNight, decider, weekend, onShare, onSms, onOpen }: { first: string; forOther?: boolean; bdayAt: Date | null; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; onShare: () => void; onSms: () => void; onOpen: () => void }) {
   // Only phones have Messages to open.
   const [phone, setPhone] = useState(false);
   useEffect(() => { queueMicrotask(() => setPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
@@ -1374,6 +1374,8 @@ function Sent({ first, forOther = false, created, copied, smsHref, firstNight, d
   return (
     <div className={`relative flex flex-1 flex-col gap-6 ${s.rise}`}>
       <Burst />
+      {/* Phones: the countdown desktop shows in the live preview. */}
+      {bdayAt && <PhoneCountdown first={first} bdayAt={bdayAt} />}
       <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">Party saved. One step left on your side.</h1>
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         <li className="flex gap-3">
@@ -1417,6 +1419,29 @@ function Sent({ first, forOther = false, created, copied, smsHref, firstNight, d
       <button type="button" onClick={onOpen} className="mx-auto mt-auto inline-flex h-11 items-center gap-1.5 text-[14px] font-bold text-fm-ink-2 hover:text-fm-ink">
         {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"} <ArrowRight size={16} aria-hidden />
       </button>
+    </div>
+  );
+}
+
+/** Phones only: the birthday's countdown (days, hours, minutes), as the desktop live preview counts it. */
+function PhoneCountdown({ first, bdayAt }: { first: string; bdayAt: Date }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
+  const ms = Math.max(0, bdayAt.getTime() - now.getTime());
+  const days = Math.floor(ms / 86_400_000);
+  const hrs = Math.floor(ms / 3_600_000) % 24;
+  const mins = Math.floor(ms / 60_000) % 60;
+  return (
+    <div className="flex flex-col gap-2 lg:hidden">
+      <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>{possessive(first)} birthday in</span>
+      <div className="flex gap-2">
+        {([[days, "Days"], [String(hrs).padStart(2, "0"), "Hrs"], [String(mins).padStart(2, "0"), "Min"]] as const).map(([n, l], i) => (
+          <span key={l} className="flex flex-1 flex-col items-center rounded-2xl bg-fm-surface py-2.5">
+            <span className={`font-fm-serif text-[32px] leading-none ${i === 2 ? s.blink : ""}`}>{n}</span>
+            <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
