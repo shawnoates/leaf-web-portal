@@ -19,7 +19,7 @@ import Link from "next/link";
 import VenueSearch from "@/components/VenueSearch";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, CalendarCheck, Check, Receipt, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
+  ArrowLeft, ArrowRight, Cake, CalendarCheck, Check, Receipt, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
   MessageCircle, Search,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
@@ -1375,8 +1375,11 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
     <div className={`relative flex flex-1 flex-col gap-6 ${s.rise}`}>
       <Burst />
       {/* Phones: the countdown desktop shows in the live preview. */}
-      {bdayAt && <PhoneCountdown first={first} bdayAt={bdayAt} />}
-      <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">Party saved. One step left on your side.</h1>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">Party saved. One step left on your side.</h1>
+        {/* Phones: the countdown desktop shows in the live preview. */}
+        {bdayAt && <PhoneCountdown bdayAt={bdayAt} />}
+      </div>
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         <li className="flex gap-3">
           {dot(1, "done")}
@@ -1423,26 +1426,33 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
   );
 }
 
-/** Phones only: the birthday's countdown (days, hours, minutes), as the desktop live preview counts it. */
-function PhoneCountdown({ first, bdayAt }: { first: string; bdayAt: Date }) {
+/**
+ * Phones only: the birthday's countdown as one line of text, seconds ticking.
+ * It gets louder as the day nears: gold, then pink (3 weeks), then bigger
+ * orange with a beat (this week), then red (tomorrow).
+ */
+function PhoneCountdown({ bdayAt }: { bdayAt: Date }) {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   const ms = Math.max(0, bdayAt.getTime() - now.getTime());
-  const days = Math.floor(ms / 86_400_000);
-  const hrs = Math.floor(ms / 3_600_000) % 24;
-  const mins = Math.floor(ms / 60_000) % 60;
+  const days = daysUntil(bdayAt, now);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const d = Math.floor(ms / 86_400_000);
+  const h = Math.floor(ms / 3_600_000) % 24;
+  const m = Math.floor(ms / 60_000) % 60;
+  const sec = Math.floor(ms / 1000) % 60;
+  const clock = `${two(h)}:${two(m)}:${two(sec)}`;
+  const [color, text, loud, beat] =
+    days <= 0 ? ["#ff5a4a", "IT'S TODAY", true, "0.9s"]
+    : days === 1 ? ["#ff5a4a", `TOMORROW · ${two(Math.floor(ms / 3_600_000))}:${two(m)}:${two(sec)}`, true, "0.9s"]
+    : days <= 7 ? ["#ff9f4a", `${days} DAYS · ${clock}`, true, "1.4s"]
+    : [days <= 21 ? "#ff7ab6" : GOLD, `${d}d ${two(h)}h ${two(m)}m ${two(sec)}s`, false, ""];
   return (
-    <div className="flex flex-col gap-2 lg:hidden">
-      <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>{possessive(first)} birthday in</span>
-      <div className="flex gap-2">
-        {([[days, "Days"], [String(hrs).padStart(2, "0"), "Hrs"], [String(mins).padStart(2, "0"), "Min"]] as const).map(([n, l], i) => (
-          <span key={l} className="flex flex-1 flex-col items-center rounded-2xl bg-fm-surface py-2.5">
-            <span className={`font-fm-serif text-[32px] leading-none ${i === 2 ? s.blink : ""}`}>{n}</span>
-            <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
-          </span>
-        ))}
-      </div>
-    </div>
+    <span className={`inline-flex items-center gap-2 font-bold lg:hidden ${beat ? s.thump : ""}`} style={{ color, animationDuration: beat || undefined }} role="timer" aria-label={`Birthday countdown: ${text}`}>
+      <Cake size={loud ? 20 : 17} aria-hidden />
+      <span className={`font-fm-mono tabular-nums ${loud ? "text-[20px]" : "text-[14px]"}`}>{text}</span>
+      {!loud && <span className="text-[14px] opacity-80">to go</span>}
+    </span>
   );
 }
 
@@ -1504,7 +1514,7 @@ function SendBy({ firstNight, texted, small = false }: { firstNight: string; tex
     : n < 7 ? `Your first night is ${day}, only ${n} days away. Send the link to ${who} today.`
     : n <= 21 ? `Your first night is ${day}, ${n} days away. Send the link to ${who} today so they can make it.`
     : n <= 60 ? `Your first night is ${day}, ${n} days away. Send the link to ${who} now, before their weekends fill up.`
-    : small ? `Your first night is ${day}, a while off. Send your people the link now: they hold a night they hear about early.`
+    : small ? `${day}. Send it now so they hold the night.`
     : `Your first night is ${day}, a while off. Send the link now as a save-the-date: people hold a night they hear about early.`;
   return <p className={small ? "m-0 text-[13.5px] font-semibold leading-snug" : "m-0 max-w-[340px] text-[14px] font-bold"} style={{ color: GOLD }}>{line}</p>;
 }

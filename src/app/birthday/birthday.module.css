@@ -146,8 +146,16 @@
 }
 .madeOut { animation: madeOut 0.3s 2.55s ease-in forwards; }
 
+/* The countdown's beat when the birthday is close. */
+@keyframes thump {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.06); }
+  24% { transform: scale(1); }
+}
+.thump { animation: thump 1.4s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .cycle, .confetti, .strip, .bob, .rise, .stepForward, .stepBack, .pop, .flip, .land, .shimmer, .blink {
+  .cycle, .confetti, .strip, .bob, .rise, .stepForward, .stepBack, .pop, .flip, .land, .shimmer, .blink, .thump {
     animation: none !important;
   }
   .confetti { display: none; }
