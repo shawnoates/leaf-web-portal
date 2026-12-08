@@ -1929,7 +1929,24 @@ function CycleCard({
           )}
           {c.withCrew && <Mono className="text-fm-accent">With {c.withCrew}</Mono>}
           {c.pickedBy && <Mono className="text-fm-accent">{c.pickedBy === "you" ? "Your pick" : `${c.pickedBy}\u2019s pick`}</Mono>}
-          {c.theme?.label && <Mono className="text-fm-accent">Theme · {c.theme.label}</Mono>}
+          {c.theme?.label && (
+            <span className="flex items-center gap-1">
+              <Mono className="text-fm-accent">Theme · {c.theme.label}</Mono>
+              {/* The host or organizer: not a theme night after all (the place changed, say). */}
+              {(c.isHost || isOwner) && (
+                <button
+                  type="button"
+                  aria-label={`Drop the theme ${c.theme.label}`}
+                  title="Not a theme night"
+                  disabled={busy !== null}
+                  onClick={() => onAct("dropTheme", () => run("dropCrewNightTheme", auth, { cycleId: c.cycleId }))}
+                  className="-my-2 flex h-8 w-8 items-center justify-center rounded-full text-fm-muted hover:text-fm-ink disabled:opacity-60"
+                >
+                  <X size={13} strokeWidth={2.4} aria-hidden />
+                </button>
+              )}
+            </span>
+          )}
           {/* A specials theme: the special that made this place fit ("Happy hour, Daily 9 PM–close"). */}
           {c.theme?.special && <p className="m-0 text-sm text-fm-ink-2">{c.theme.special}</p>}
           {settled && c.planId ? (
