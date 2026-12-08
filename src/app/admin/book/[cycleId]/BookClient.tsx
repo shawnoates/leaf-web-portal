@@ -29,6 +29,7 @@ type Moment = {
   orderedBy: { name: string | null; phone: string | null } | null;
   setupNote: string | null; failedNote: string | null;
   gift?: boolean; giftNote?: string | null;
+  giftCard?: { amountCents: number; link: string | null; sentAt: string | { iso: string } | null } | null;
 };
 
 const usd = (c: number) => `$${(c / 100).toFixed(2).replace(/\.00$/, "")}`;
@@ -39,6 +40,7 @@ function MomentRow({ m, busy, act, cycleId, s }: { m: Moment; busy: boolean; act
   // A gift: DoorDash Drive's live price from the shop to the party.
   const [shop, setShop] = useState("");
   const [quote, setQuote] = useState<string | null>(null);
+  const [cardLink, setCardLink] = useState("");
   const getQuote = async () => {
     setQuote("Asking DoorDash…");
     try {
@@ -64,6 +66,23 @@ function MomentRow({ m, busy, act, cycleId, s }: { m: Moment; busy: boolean; act
           </p>
         </div>
       </div>
+      {m.giftCard && (
+        <div className="mt-2 flex flex-col gap-1">
+          {m.giftCard.sentAt ? (
+            <p className="text-emerald-300">Texted to the birthday person: <a className="underline break-all" href={m.giftCard.link || "#"} target="_blank" rel="noreferrer">{m.giftCard.link}</a></p>
+          ) : (
+            <>
+              <p className="text-white/60">Make a {usd(m.giftCard.amountCents)} card in Giftbit, paste its claim link, and press send when the party starts.</p>
+              <div className="flex gap-2">
+                <input value={cardLink} onChange={(e) => setCardLink(e.target.value)} placeholder="https://… (the gift card link)"
+                  className="flex-1 rounded-xl bg-white/10 px-3 py-2 text-white outline-none focus:ring-2 focus:ring-emerald-400" />
+                <button disabled={busy || !/^https:\/\//.test(cardLink.trim())} onClick={() => act("adminMomentSendGiftCard", { id: m.id, link: cardLink.trim() }, "Texted the gift card to the birthday person.")}
+                  className="rounded-full bg-emerald-400 px-3 font-semibold text-black disabled:opacity-50">Text it to them</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {m.gift && m.giftNote && <p className="mt-2 rounded-lg bg-white/5 px-3 py-2 italic">Tag: &ldquo;{m.giftNote}&rdquo;</p>}
       {m.gift && !done && (
         <div className="mt-2 flex flex-col gap-1">

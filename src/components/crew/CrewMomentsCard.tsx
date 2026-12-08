@@ -119,6 +119,11 @@ export default function CrewMomentsCard({
   const singles = menu.filter((i) => !i.key.startsWith("photo") && !i.gift);
   const [photoKey, setPhotoKey] = useState("photo1");
   const [giftOpen, setGiftOpen] = useState(false);
+  // A gift card from everyone: the value picked.
+  const cardItem = m.menu.find((i) => i.giftCard);
+  const [cardAmount, setCardAmount] = useState(cardItem?.amounts?.[2]?.amountCents ?? cardItem?.amounts?.[0]?.amountCents ?? 0);
+  const cardPrice = cardItem?.amounts?.find((a) => a.amountCents === cardAmount)?.cents ?? cardItem?.cents ?? 0;
+  const priceOf = (k: string) => (k === cardItem?.key ? cardPrice : m.menu.find((i) => i.key === k)?.cents || 0);
   const hideKeys = (keys: string[], hide: boolean) =>
     void call(`hide-${keys[0]}`, "setCrewMomentsSettings", { hidden: hide ? [...new Set([...m.hidden, ...keys])] : m.hidden.filter((k) => !keys.includes(k)) });
   const orderable = (key: string) => {
@@ -131,12 +136,12 @@ export default function CrewMomentsCard({
     const slot = (k: string) => (k.startsWith("photo") ? "photo" : k);
     setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p.filter((k) => slot(k) !== slot(key)), key]));
   };
-  const total = picked.reduce((s, k) => s + (m.menu.find((i) => i.key === k)?.cents || 0), 0);
+  const total = picked.reduce((s, k) => s + priceOf(k), 0);
   const isGift = (k: string) => Boolean(m.menu.find((i) => i.key === k)?.gift);
   // Gifts are personal: only the rest can be split.
   const shared = picked.filter((k) => !isGift(k));
   const gifts = picked.filter(isGift);
-  const sharedTotal = shared.reduce((s, k) => s + (m.menu.find((i) => i.key === k)?.cents || 0), 0);
+  const sharedTotal = shared.reduce((s, k) => s + priceOf(k), 0);
   const splitting = split && shared.length > 0;
   const splitters = splitting ? [...new Set([...splitIds, meId])] : [];
   const each = splitters.length ? Math.ceil(sharedTotal / splitters.length) : sharedTotal;
@@ -146,7 +151,7 @@ export default function CrewMomentsCard({
   const order = () => {
     track("crew_moment_order", { keys: picked.join(","), split: split ? splitters.length : 0 });
     void call("order", "orderCrewMoments", {
-      items: picked.map((key) => (isGift(key) ? { key, note: (notes[key] || "").trim() } : { key })),
+      items: picked.map((key) => (isGift(key) ? { key, note: (notes[key] || "").trim() } : key === cardItem?.key ? { key, amountCents: cardAmount } : { key })),
       split: splitting ? splitters : null,
       surprise: iAmBirthday ? false : surprise,
       returnUrl: window.location.href,
@@ -220,6 +225,31 @@ export default function CrewMomentsCard({
           <ul className="-mx-5 m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-1 [scrollbar-width:none] lg:-mx-7 lg:scroll-px-7 lg:px-7" aria-label="Moments to add">
             {singles.map((i) => {
               const on = picked.includes(i.key);
+              if (i.giftCard) {
+                const blocked = i.taken || i.hidden;
+                return (
+                  <MomentTile key={i.key} artKey={i.key} emoji={i.emoji} label={i.label} on={on} blocked={blocked}
+                    price={i.hidden ? "Off the menu" : i.taken ? "Already started" : <><b className="font-semibold text-fm-ink">{money(cardAmount)}</b><span className="text-fm-muted"> card · {money(cardPrice)} with Leaf&rsquo;s fee</span></>}
+                    note={blocked ? null : i.note} teaser={m.teaser}
+                    extra={!blocked ? (
+                      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Card value">
+                        {(i.amounts || []).map((a) => (
+                          <button key={a.amountCents} type="button" role="radio" aria-checked={a.amountCents === cardAmount} onClick={() => setCardAmount(a.amountCents)}
+                            className={`h-8 rounded-full border px-3 text-xs font-semibold ${a.amountCents === cardAmount ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink-2"}`}>
+                            {money(a.amountCents)}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    action={<Button small disabled={blocked} onClick={() => {
+                      // Everyone chips in by default, the birthday person left out.
+                      if (!on) { setSplit(true); if (m.birthdayOfId) setSplitIds((ids) => ids.filter((x) => x !== m.birthdayOfId)); }
+                      toggle(i.key);
+                    }}>{on ? <span className="inline-flex items-center gap-1.5"><Check size={16} aria-hidden /> Added</span> : "Chip in together"}</Button>}
+                    hostX={m.isHost && settings ? { hidden: i.hidden, label: i.label, onClick: () => hideKeys([i.key], !i.hidden) } : null}
+                  />
+                );
+              }
               const blocked = i.taken || i.tooLate || i.hidden;
               return (
                 <MomentTile key={i.key} artKey={i.key} emoji={i.emoji} label={i.label} on={on} blocked={blocked}

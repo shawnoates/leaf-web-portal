@@ -412,6 +412,9 @@ export type CrewMomentItem = {
   hidden: boolean;
   /** A gift: one guest's own, with a note for the tag; never split. */
   gift?: boolean;
+  /** A gift card from everyone: its values, each with its price (value plus Leaf's fee). */
+  giftCard?: boolean;
+  amounts?: { amountCents: number; cents: number }[];
 };
 export type CrewMomentOrder = {
   gift?: boolean;
