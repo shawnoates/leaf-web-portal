@@ -226,7 +226,7 @@ export default function CrewMomentsCard({
                   <label key={k} className="flex flex-col gap-1 text-sm">
                     <span className="font-semibold">{g.emoji} Note for the tag{m.birthdayName ? ` to ${m.birthdayName}` : ""}</span>
                     <textarea
-                      rows={2} maxLength={200} value={notes[k] || ""} onChange={(e) => setNotes((n) => ({ ...n, [k]: e.target.value }))}
+                      rows={4} maxLength={200} value={notes[k] || ""} onChange={(e) => setNotes((n) => ({ ...n, [k]: e.target.value }))}
                       placeholder="Happy birthday! Love, Jo"
                       className="w-full rounded-xl border border-fm-line bg-fm-card px-3 py-2 text-[16px] text-fm-ink placeholder:text-fm-muted focus:border-fm-accent focus:outline-none"
                     />
