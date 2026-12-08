@@ -1062,7 +1062,7 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
+            <Sent first={first} forOther={forOther} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} decider={decider} weekend={weekendMode} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1349,68 +1349,120 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
   );
 }
 
-/** Sent: a confetti burst, the share link, and the way to the party page. */
-function Sent({ first, forOther = false, created, copied, smsHref, inviteText, firstNight, onShare, onSms, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; onShare: () => void; onSms: () => void; onOpen: () => void }) {
+/**
+ * Sent: first the made-it moment ("Happy Birthday, Shawn", candles, a wish),
+ * then the party's four steps with the planner's one left to do (send the
+ * link) open in the middle, and a confetti burst.
+ */
+function Sent({ first, forOther = false, created, copied, smsHref, firstNight, decider, weekend, onShare, onSms, onOpen }: { first: string; forOther?: boolean; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; onShare: () => void; onSms: () => void; onOpen: () => void }) {
   // Only phones have Messages to open.
   const [phone, setPhone] = useState(false);
   useEffect(() => { queueMicrotask(() => setPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
+  const [intro, setIntro] = useState(true);
+  if (intro && first) return <MadeIt first={first} onDone={() => setIntro(false)} />;
+  const ghost = "flex h-11 w-full items-center justify-center gap-2 rounded-full border border-fm-line text-[14px] font-bold text-fm-ink transition hover:bg-fm-surface";
+  const shareBtn = (
+    <button type="button" onClick={onShare} className={phone ? ghost : primary}>
+      {copied ? <><Check size={16} aria-hidden /> Link copied</> : <>{typeof navigator !== "undefined" && "share" in navigator ? <Share size={16} aria-hidden /> : <Copy size={16} aria-hidden />} Share the invite link</>}
+    </button>
+  );
+  const dot = (n: number, state: "done" | "now" | "next") => (
+    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold ${state === "done" ? "bg-fm-accent text-fm-canvas" : state === "now" ? "border-2" : "border-2 border-fm-line text-fm-muted"}`} style={state === "now" ? { borderColor: GOLD, color: GOLD } : undefined}>
+      {state === "done" ? <Check size={15} strokeWidth={3} aria-hidden /> : n}
+    </span>
+  );
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-center gap-5 text-center">
+    <div className={`relative flex flex-1 flex-col gap-6 ${s.rise}`}>
       <Burst />
-      <h1 className={`m-0 font-fm-serif text-[56px] font-normal leading-[0.95] lg:text-[84px] ${s.cycle}`}>It&apos;s happening.</h1>
-      {created.invited
-        ? <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">Leaf texted {created.invited} {created.invited === 1 ? "person" : "people"}. You&apos;ll hear from Leaf as they answer.</p>
-        : firstNight ? null : <p className="m-0 max-w-[340px] text-[16px] leading-relaxed text-fm-ink-2">Send the link to your group chat. You&apos;ll hear from Leaf as people answer.</p>}
-      {firstNight && <SendBy firstNight={firstNight} texted={created.invited > 0} />}
-      {/* Why send it: what the link does for the planner, so sharing isn't just a chore. */}
-      <div className="w-full max-w-[360px] rounded-[20px] border border-fm-line-dim bg-fm-surface p-4 text-left">
-        <span className={label}>Once your friends tap the link</span>
-        <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0 text-[14px] leading-snug text-fm-ink-2">
-          {[
-            [CalendarCheck, "They say which nights and spots work in a few taps. No app to download."],
-            [MessageCircle, "Leaf keeps track and texts you as answers come in. No chasing anyone in the group chat."],
-            [Receipt, `Friends can chip in on ${forOther ? "the" : "your"} cake, and Leaf splits the bill after. Nobody chases anyone on Venmo.`],
-          ].map(([Icon, text], i) => {
-            const I = Icon as typeof Check;
-            return <li key={i} className="flex gap-3"><I size={18} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden /><span>{text as string}</span></li>;
-          })}
-        </ul>
-      </div>
-      {/* What they're about to send, so it isn't a leap. */}
-      <div className="w-full max-w-[360px] text-left">
-        <span className={label}>What your friends get</span>
-        <div className="mt-2 rounded-[18px] rounded-bl-md bg-[#2a3a33] px-3.5 py-2.5 text-[14px] leading-snug text-fm-ink">
-          {inviteText} <span className="break-all text-[#8fd3ff] underline">{created.inviteLink.replace(/^https?:\/\//, "")}</span>
-        </div>
-      </div>
-      {created.textYourself.length > 0 && (
-        <p className="m-0 max-w-[340px] text-[13px] text-fm-muted">
-          Leaf couldn&apos;t text {created.textYourself.map((p) => prettyPhone(p.replace(/\D/g, "").slice(-10))).join(", ")}. Send them the link yourself.
-        </p>
-      )}
-      <div className="flex w-full max-w-[360px] flex-col gap-2.5">
-        {(() => {
-          // Nobody texted yet: sharing the link is the next thing to do.
-          const shareFirst = !created.invited;
-          const shareBtn = (
-            <button key="share" type="button" onClick={onShare} className={shareFirst && !phone ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
-              {copied ? <><Check size={16} aria-hidden /> Link copied</> : <>{typeof navigator !== "undefined" && "share" in navigator ? <Share size={16} aria-hidden /> : <Copy size={16} aria-hidden />} {shareFirst ? "Share the invite link" : "Share the invite link too"}</>}
-            </button>
-          );
-          const openBtn = (
-            <button key="open" type="button" onClick={onOpen} className={shareFirst ? "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface" : primary}>
-              {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"} <ArrowRight size={17} aria-hidden />
-            </button>
-          );
-          const smsBtn = phone ? (
-            <a key="sms" href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={shareFirst ? primary : "flex h-12 items-center justify-center gap-2 rounded-full border border-fm-line text-[15px] font-bold text-fm-ink transition hover:bg-fm-surface"}>
-              <MessageCircle size={16} aria-hidden /> Text it from Messages
-            </a>
-          ) : null;
-          return shareFirst ? [smsBtn, shareBtn, openBtn] : [openBtn, smsBtn, shareBtn];
-        })()}
-      </div>
+      <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">Party saved. One step left on your side.</h1>
+      <ol className="m-0 flex list-none flex-col gap-4 p-0">
+        <li className="flex gap-3">
+          {dot(1, "done")}
+          <span className="pt-1 text-[15px] text-fm-muted line-through">{weekend ? "Pick the weekend's plans" : "Pick spots and nights"}</span>
+        </li>
+        <li className="flex gap-3">
+          {dot(2, "now")}
+          <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-[20px] border bg-fm-surface p-4" style={{ borderColor: "#3a3115" }}>
+            <b className="font-fm-serif text-[28px] font-normal leading-none">Save the date</b>
+            {created.invited > 0 && <span className="text-[13.5px] text-fm-ink-2">Leaf texted {created.invited} already. Send the link to the rest of your people.</span>}
+            {firstNight && <SendBy firstNight={firstNight} texted={created.invited > 0} small />}
+            {created.textYourself.length > 0 && (
+              <p className="m-0 text-[13px] text-fm-muted">
+                Leaf couldn&apos;t text {created.textYourself.map((p) => prettyPhone(p.replace(/\D/g, "").slice(-10))).join(", ")}. Send them the link yourself.
+              </p>
+            )}
+            {phone && (
+              <a href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={primary}>
+                <MessageCircle size={16} aria-hidden /> Text it from Messages
+              </a>
+            )}
+            {shareBtn}
+          </div>
+        </li>
+        <li className="flex gap-3">
+          {dot(3, "next")}
+          <div className="flex flex-col gap-1 pt-1">
+            <b className="text-[15px]">{weekend ? "Friends pick their plans, in a few taps" : "Friends pick, in a few taps"}</b>
+            <span className="text-[13.5px] leading-snug text-fm-muted">No app for them. Leaf keeps count and texts you as they answer.</span>
+          </div>
+        </li>
+        <li className="flex gap-3">
+          {dot(4, "next")}
+          <div className="flex flex-col gap-1 pt-1">
+            <b className="text-[15px]">{weekend ? "The weekend comes together" : decider === "vote" ? "The most votes wins" : "You lock the night"}</b>
+            <span className="text-[13.5px] leading-snug text-fm-muted">Leaf texts everyone the plan, then splits the bill after. Nobody chases anyone on Venmo.</span>
+          </div>
+        </li>
+      </ol>
+      <button type="button" onClick={onOpen} className="mx-auto mt-auto inline-flex h-11 items-center gap-1.5 text-[14px] font-bold text-fm-ink-2 hover:text-fm-ink">
+        {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"} <ArrowRight size={16} aria-hidden />
+      </button>
     </div>
+  );
+}
+
+/**
+ * The made-it moment, once, right after the party is saved: "Happy Birthday,"
+ * then the name letter by letter, a cake whose candles light, "Make a wish",
+ * the candles go out, and it opens onto the steps. About 2.8s; a tap skips
+ * it, and "reduce motion" skips it entirely.
+ */
+function MadeIt({ first, onDone }: { first: string; onDone: () => void }) {
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(() => done.current(), reduce ? 0 : 2850);
+    return () => clearTimeout(t);
+  }, []);
+  const letters = [...first];
+  // Long names shrink so they stay on one line.
+  const size = Math.min(84, Math.floor(560 / Math.max(5, letters.length)));
+  return (
+    <button type="button" onClick={onDone} aria-label={`Happy birthday, ${first}. Tap to continue.`} className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-7 bg-fm-canvas text-fm-ink ${s.madeOut}`}>
+      <span className="flex flex-col items-center gap-1">
+        <span className={`font-fm-serif text-[40px] leading-none ${s.madeRise}`}>Happy Birthday,</span>
+        <span className="font-fm-serif leading-[0.95]" style={{ fontSize: size }}>
+          {letters.map((ch, i) => (
+            <span key={i} className={`inline-block ${s.madeLetter}`} style={{ color: CONFETTI[i % 5], animationDelay: `${0.35 + i * 0.08}s` }}>{ch === " " ? "\u00a0" : ch}</span>
+          ))}
+        </span>
+      </span>
+      <span className={`flex flex-col items-center ${s.madeCake}`} aria-hidden>
+        <span className="flex h-[58px] items-end gap-3.5">
+          {CONFETTI.slice(0, 5).map((c, i) => (
+            <span key={c} className="relative h-[34px] w-2 rounded-[3px]" style={{ background: `repeating-linear-gradient(180deg,#f2f1ec 0 5px,${c} 5px 10px)` }}>
+              <span className={s.madeFlame} style={{ animationDelay: `${1.25 + i * 0.12}s, ${1.5 + i * 0.12}s, 2.3s` }} />
+              <span className={s.madeSmoke} />
+            </span>
+          ))}
+        </span>
+        <span className="relative h-[22px] w-[190px] rounded-t-[10px] bg-[#ff7ab6]" />
+        <span className="h-[44px] w-[190px] bg-[#f2e6d3]" />
+        <span className="h-3 w-[236px] rounded-md bg-[#3b5449]" />
+      </span>
+      <span className={`font-fm-mono text-[12px] tracking-[0.24em] ${s.madeWish}`} style={{ color: GOLD }}>MAKE A WISH</span>
+    </button>
   );
 }
 
@@ -1418,7 +1470,7 @@ function Sent({ first, forOther = false, created, copied, smsHref, inviteText, f
  * When to send the invite, from how far off the first night is: far out,
  * before weekends fill up; close, today. People hold a date they hear early.
  */
-function SendBy({ firstNight, texted }: { firstNight: string; texted: boolean }) {
+function SendBy({ firstNight, texted, small = false }: { firstNight: string; texted: boolean; small?: boolean }) {
   const n = daysUntil(new Date(`${firstNight}T12:00:00`));
   if (n < 0) return null;
   const day = shortDay(firstNight);
@@ -1427,8 +1479,9 @@ function SendBy({ firstNight, texted }: { firstNight: string; texted: boolean })
     : n < 7 ? `Your first night is ${day}, only ${n} days away. Send the link to ${who} today.`
     : n <= 21 ? `Your first night is ${day}, ${n} days away. Send the link to ${who} today so they can make it.`
     : n <= 60 ? `Your first night is ${day}, ${n} days away. Send the link to ${who} now, before their weekends fill up.`
+    : small ? `Your first night is ${day}, a while off. Send your people the link now: they hold a night they hear about early.`
     : `Your first night is ${day}, a while off. Send the link now as a save-the-date: people hold a night they hear about early.`;
-  return <p className="m-0 max-w-[340px] text-[14px] font-bold" style={{ color: GOLD }}>{line}</p>;
+  return <p className={small ? "m-0 text-[13.5px] font-semibold leading-snug" : "m-0 max-w-[340px] text-[14px] font-bold"} style={{ color: GOLD }}>{line}</p>;
 }
 
 /** One burst of confetti from the middle (canvas, no library). Skipped for "reduce motion". */
