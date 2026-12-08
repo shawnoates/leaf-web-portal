@@ -121,8 +121,14 @@ export default function CrewMoneyCard({
     if (!split.canAddCost) return null;
     if (!costOpen) {
       return (
-        <button type="button" onClick={() => setCostOpen(true)} className="flex items-center gap-2 px-1 text-sm font-semibold text-fm-ink-2 hover:text-fm-ink">
-          <ReceiptIcon size={16} aria-hidden /> Splitting a cost for this {eveningAt(split.startsAt) ? "night" : "plan"}? Collect it here
+        // A button, not a line of text: between two plan cards, plain text
+        // read like the next card's header.
+        <button
+          type="button"
+          onClick={() => setCostOpen(true)}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-dashed border-fm-line text-[15px] font-semibold text-fm-ink transition hover:border-fm-ink-2 hover:bg-fm-card"
+        >
+          <ReceiptIcon size={17} aria-hidden /> Split a cost for this {eveningAt(split.startsAt) ? "night" : "plan"}
         </button>
       );
     }
