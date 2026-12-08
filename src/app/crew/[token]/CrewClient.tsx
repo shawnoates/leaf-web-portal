@@ -28,6 +28,7 @@ import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
 import CrewMoneyCard from "@/components/crew/CrewMoneyCard";
 import CrewAddOnCard from "@/components/crew/CrewAddOnCard";
+import CrewMomentsCard from "@/components/crew/CrewMomentsCard";
 import FixedPlacePicker from "@/components/crew/FixedPlacePicker";
 import ShareFromInstagramHint from "@/components/crew/ShareFromInstagramHint";
 import WatchingStrip from "@/components/crew/WatchingStrip";
@@ -115,6 +116,25 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     setAddOns((list) => (next ? list.map((x) => (x.cycleId === cycleId ? next : x)) : list.filter((x) => x.cycleId !== cycleId)));
   const addOnFor = (cycleId: string) => addOns.find((x) => x.cycleId === cycleId) || null;
   const pastAddOns = addOns.filter((x) => !open.some((c) => c.cycleId === x.cycleId));
+  // Make it a moment (a booked party night): one card per night.
+  const [moments, setMoments] = useState(data.moments ?? []);
+  useEffect(() => { setMoments(data.moments ?? []); }, [data]);
+  const setMomentsFor = (cycleId: string, next: import("@/lib/crew").CrewMoments | null) =>
+    setMoments((list) => (next ? list.map((x) => (x.cycleId === cycleId ? next : x)) : list.filter((x) => x.cycleId !== cycleId)));
+  const momentsFor = (cycleId: string) => moments.find((x) => x.cycleId === cycleId) || null;
+  const pastMoments = moments.filter((x) => !open.some((c) => c.cycleId === x.cycleId));
+  // Back from Stripe: the webhook may land a moment after the page does.
+  const [momentNote, setMomentNote] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("moment");
+    if (!q) return;
+    setMomentNote(q === "paid" ? "Paid. Leaf is setting it up with the place." : null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("moment");
+    window.history.replaceState(null, "", url.toString());
+    if (q === "paid") { const t = setTimeout(() => void reload(), 2500); return () => clearTimeout(t); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pills = data.prefPills || [];
   // What they told Leaf in their other crews: one tap each to say it here too.
   const carryPills = data.pillsFromOtherCrews || [];
@@ -677,8 +697,12 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                     {costs[c.cycleId] && (
                       <CrewMoneyCard kind="cost" split={costs[c.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [c.cycleId]: next }))} />
                     )}
-                    {addOnFor(c.cycleId) && (
+                    {/* A party night with Make it a moment doesn't also offer Split something; one already added stays until it's settled. */}
+                    {addOnFor(c.cycleId) && !(momentsFor(c.cycleId) && addOnFor(c.cycleId)!.state === "suggested") && (
                       <CrewAddOnCard addOn={addOnFor(c.cycleId)!} auth={auth} onChange={(next) => setAddOn(c.cycleId, next)} />
+                    )}
+                    {momentsFor(c.cycleId) && (
+                      <CrewMomentsCard moments={momentsFor(c.cycleId)!} auth={auth} meId={me.userId || ""} onChange={(next) => setMomentsFor(c.cycleId, next)} />
                     )}
                   </div>
                 ))}
@@ -698,6 +722,12 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           {pastAddOns.map((x) => (
             <CrewAddOnCard key={x.cycleId} addOn={x} auth={auth} onChange={(next) => setAddOn(x.cycleId, next)} />
           ))}
+          {pastMoments.map((x) => (
+            <CrewMomentsCard key={`m-${x.cycleId}`} moments={x} auth={auth} meId={me.userId || ""} onChange={(next) => setMomentsFor(x.cycleId, next)} />
+          ))}
+          {momentNote && (
+            <p role="status" className="m-0 rounded-2xl bg-fm-accent/15 px-4 py-3 text-sm text-fm-ink">{momentNote}</p>
+          )}
 
           {me.birthdayAsk && (
             <BirthdayPick ask={me.birthdayAsk} auth={auth} book={book} onDone={() => void reload()} />

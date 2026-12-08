@@ -19,7 +19,81 @@ type Booking = {
   bookedUnder: string | null;
   failed: { note: string | null; venue: string | null } | null;
   cancelReason: string | null;
+  moments?: Moment[];
 };
+
+/** Make it a moment: extras guests paid Leaf for (crew-moments.js). */
+type Moment = {
+  id: string; label: string; emoji: string; atLabel: string | null; cents: number; costCents: number;
+  status: "paid" | "setup" | "failed" | "cancelled"; surprise: boolean;
+  orderedBy: { name: string | null; phone: string | null } | null;
+  setupNote: string | null; failedNote: string | null;
+  gift?: boolean; giftNote?: string | null;
+};
+
+const usd = (c: number) => `$${(c / 100).toFixed(2).replace(/\.00$/, "")}`;
+
+/** One ordered extra: set it up with the place (or book the photographer), or refund it. */
+function MomentRow({ m, busy, act, cycleId, s }: { m: Moment; busy: boolean; act: (fn: string, params: Record<string, unknown>, message: string) => Promise<void>; cycleId: string; s: string }) {
+  const [note, setNote] = useState("");
+  // A gift: DoorDash Drive's live price from the shop to the party.
+  const [shop, setShop] = useState("");
+  const [quote, setQuote] = useState<string | null>(null);
+  const getQuote = async () => {
+    setQuote("Asking DoorDash…");
+    try {
+      const q = (await Parse.Cloud.run("adminCourierQuote", { cycleId, s, id: m.id, pickupAddress: shop.trim() })) as { feeCents: number; pickupAt: string | null; dropoffAt: string | null };
+      const t = (v: string | null) => (v ? new Date(v).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "?");
+      setQuote(`DoorDash: ${usd(q.feeCents)} · pickup ~${t(q.pickupAt)}, drop-off ~${t(q.dropoffAt)}. Good for about 5 minutes.`);
+    } catch (e) {
+      setQuote((e as Error).message);
+    }
+  };
+  const photo = m.label.startsWith("Photographer");
+  const giftLabel = m.gift ? "Bought, wrapped and sent" : null;
+  const done = m.status === "setup" ? `Set up${m.setupNote ? `: ${m.setupNote}` : ""}` : m.status === "failed" ? `Refunded${m.failedNote ? `: ${m.failedNote}` : ""}` : m.status === "cancelled" ? "Cancelled by the guest, refunded" : null;
+  return (
+    <div className="rounded-xl border border-white/10 p-3 text-sm">
+      <div className="flex items-start gap-3">
+        <span className="text-xl" aria-hidden>{m.emoji}</span>
+        <div className="flex-1">
+          <p className="font-semibold">{m.label}{m.atLabel ? ` · ${m.atLabel}` : ""}{m.surprise ? " · surprise" : ""}</p>
+          <p className="text-white/60">
+            {usd(m.cents)} paid · pay the place ~{usd(m.costCents)} · by {m.orderedBy?.name || "a guest"}
+            {m.orderedBy?.phone && <> · <a className="underline" href={`tel:${m.orderedBy.phone}`}>{m.orderedBy.phone}</a></>}
+          </p>
+        </div>
+      </div>
+      {m.gift && m.giftNote && <p className="mt-2 rounded-lg bg-white/5 px-3 py-2 italic">Tag: &ldquo;{m.giftNote}&rdquo;</p>}
+      {m.gift && !done && (
+        <div className="mt-2 flex flex-col gap-1">
+          <div className="flex gap-2">
+            <input value={shop} onChange={(e) => setShop(e.target.value)} maxLength={200} placeholder="Shop's address (for a courier price)"
+              className="flex-1 rounded-xl bg-white/10 px-3 py-2 text-white outline-none focus:ring-2 focus:ring-emerald-400" />
+            <button disabled={shop.trim().length < 6} onClick={getQuote} className="rounded-full border border-white/20 px-3 text-white/80 disabled:opacity-50">Get DoorDash price</button>
+          </div>
+          {quote && <p className="text-white/70">{quote}</p>}
+        </div>
+      )}
+      {done ? <p className={`mt-2 ${m.status === "setup" ? "text-emerald-300" : "text-white/60"}`}>{done}</p> : (
+        <div className="mt-3 flex flex-col gap-2">
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200}
+            className="w-full rounded-xl bg-white/10 px-3 py-2 text-white outline-none focus:ring-2 focus:ring-emerald-400"
+            placeholder={photo ? "Photographer's name and phone (or why it can't happen)" : "Note (optional; for a refund, the guest sees it)"} />
+          <div className="flex gap-2">
+            <button disabled={busy} onClick={() => act("adminMomentSetUp", { id: m.id, note: note.trim() }, `${m.label}: set up.`)} className="flex-1 rounded-full bg-emerald-400 py-2 font-semibold text-black disabled:opacity-50">
+              {giftLabel || (photo ? "Photographer booked" : "Set up with the place")}
+            </button>
+            <button disabled={busy} onClick={() => { if (window.confirm(`Refund ${usd(m.cents)} for ${m.label}?`)) void act("adminMomentFailed", { id: m.id, note: note.trim() }, `${m.label}: refunded, and they were told.`); }} className="flex-1 rounded-full border border-white/20 py-2 text-white/80 disabled:opacity-50">
+              Couldn&rsquo;t do it (refund)
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 /** Where this party's booking stands, for Leaf's team. */
 function status(b: Booking): { text: string; tone: "todo" | "done" | "off" } {
@@ -135,6 +209,13 @@ export default function BookClient({ cycleId, s }: { cycleId: string; s: string 
                 <button onClick={() => setFailing(true)} disabled={busy} className="w-full rounded-full border border-white/20 py-3 text-white/80 disabled:opacity-50">
                   Couldn&rsquo;t book it
                 </button>
+              </div>
+            )}
+            {(b.moments || []).length > 0 && (
+              <div className="mt-8 flex flex-col gap-2">
+                <h2 className="text-lg font-semibold">Moments</h2>
+                <p className="text-sm text-white/60">Paid extras for this night. Set each one up with the place, or refund it.</p>
+                {b.moments!.map((m) => <MomentRow key={m.id} m={m} busy={busy} act={act} cycleId={cycleId} s={s} />)}
               </div>
             )}
             {open && failing && (

@@ -41,6 +41,8 @@ export type WebEvent =
   | "fm_setup_completed"
   | "crew_pulse_share"
   | "crew_addon_add"
+  | "crew_moment_order"
+  | "crew_moment_suggested"
   | "crew_addon_dismiss"
   | "crew_addon_bought"
   | "plan_detail_full_alternative_tap"

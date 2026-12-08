@@ -332,6 +332,8 @@ export type CrewPage = {
   costs?: Record<string, CrewSplit | null>;
   /** Something to split for a night: each set night's, plus a past one this person still has to settle. */
   addOns?: CrewAddOn[];
+  /** Make it a moment: each booked party night's card (server: crewMomentsView). */
+  moments?: CrewMoments[];
   /** The night that just happened, for a day and a half: the crew page's Last night card. */
   lastNight?: LastNight | null;
   /** Events the crew watches for (BETA), above the places. */
@@ -396,6 +398,55 @@ export type CrewAddOn = {
   pickerHasHandles?: boolean;
   people?: { userId: string; name: string; shareCents: number; paid: Paid | null }[];
   settled?: boolean;
+};
+
+/** Make it a moment (server: crew-moments.js, crewMomentsView). Cents. */
+export type CrewMomentItem = {
+  key: string; label: string; emoji: string; cents: number; note: string | null;
+  at: string | null; atLabel: string | null; eachCents: number;
+  /** Too close to the night to set up (a photographer needs 5 days). */
+  tooLate: boolean;
+  /** Someone already ordered it. */
+  taken: boolean;
+  /** The host took it off the menu (only the host sees hidden ones). */
+  hidden: boolean;
+  /** A gift: one guest's own, with a note for the tag; never split. */
+  gift?: boolean;
+};
+export type CrewMomentOrder = {
+  gift?: boolean;
+  /** A gift's tag (only the sender sees it). */
+  giftNote?: string | null;
+  id: string; key: string; label: string; emoji: string; cents: number; at: string | null; atLabel: string | null;
+  status: "paid" | "setup"; surprise: boolean;
+  orderedBy: { userId: string; name: string }; mine: boolean;
+  /** How many split it (0 = the orderer covers it). */
+  splitting: number; eachCents: number;
+  inSplit: boolean; myShareCents: number; myPaid: Paid | null;
+  canChipIn: boolean; canCancel: boolean;
+  payOptions: PayOption[];
+  /** For the orderer: who owes them. */
+  people?: { userId: string; name: string; shareCents: number; paid: Paid | null }[];
+};
+export type CrewMoments = {
+  cycleId: string; venue: string; startsAt: string | { iso: string } | null;
+  /** Moments can be ordered now (the night's picked, before it happens). */
+  open: boolean;
+  /** The party's still voting: the menu shows, nothing to order yet. */
+  teaser?: boolean;
+  isHost: boolean;
+  /** The host turned guests' ordering off. */
+  off: boolean;
+  hidden: string[];
+  canOrder: boolean;
+  birthdayOfId: string | null;
+  birthdayName: string | null;
+  going: { userId: string; name: string }[];
+  menu: CrewMomentItem[];
+  suggested: { keys: string[]; cents: number; people: number } | null;
+  orders: CrewMomentOrder[];
+  /** Surprises hidden from the birthday person. */
+  secret: number;
 };
 
 export type PayOption = { method: string; label: string; handle: string; url: string | null; appUrl?: string | null; hint?: string; recipientName?: string | null };
