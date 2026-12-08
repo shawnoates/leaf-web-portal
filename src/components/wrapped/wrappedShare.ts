@@ -25,6 +25,27 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines;
 }
 
+/** The Leaf logo in `color`: the black logo, recolored on a canvas of its own. */
+async function logoIn(color: string): Promise<HTMLCanvasElement | null> {
+  try {
+    const img = new Image();
+    img.src = "/leaf-logo-black.png";
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const x = c.getContext("2d");
+    if (!x) return null;
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = color;
+    x.fillRect(0, 0, c.width, c.height);
+    return c;
+  } catch {
+    return null;
+  }
+}
+
 async function render(card: CardKey, d: WrappedData): Promise<Blob | null> {
   const serif = fontFamily("--font-instrument-serif", "Georgia, serif");
   const sans = fontFamily("--font-manrope", "system-ui, sans-serif");
@@ -48,6 +69,13 @@ async function render(card: CardKey, d: WrappedData): Promise<Blob | null> {
   ctx.fillStyle = tone.dim;
   ctx.font = `500 40px ${sans}`;
   ctx.fillText(t.kicker, PAD, 220);
+
+  const logo = await logoIn(tone.fg);
+  if (logo) {
+    const w = 210;
+    const h = (logo.height / logo.width) * w;
+    ctx.drawImage(logo, W - PAD - w, 220 - h * 0.78, w, h);
+  }
 
   let y = 520;
   if (t.big) {

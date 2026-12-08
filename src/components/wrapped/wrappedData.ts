@@ -150,6 +150,8 @@ export const SAMPLE_WRAPPED: WrappedData = {
     { name: "Jess R.", initials: "JR", plans: 9 },
     { name: "Dev K.", initials: "DK", plans: 7 },
     { name: "Ana L.", initials: "AL", plans: 6 },
+    { name: "Marcus W.", initials: "MW", plans: 4 },
+    { name: "Priya S.", initials: "PS", plans: 3 },
   ],
   topPlaces: [
     { name: "Sunny's Wine Bar", plans: 6 },

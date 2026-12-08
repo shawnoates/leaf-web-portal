@@ -26,8 +26,9 @@ import {
 import { shareWrappedCard } from "./wrappedShare";
 
 /** How long a card stays up before the next one, in seconds. */
-const SECONDS: Record<CardKey, number> = { intro: 4, guess: 0, nights: 8, people: 8, places: 7, photos: 9, type: 8, summary: 0 };
+const SECONDS: Record<CardKey, number> = { intro: 4, guess: 0, nights: 8, people: 10, places: 7, photos: 9, type: 8, summary: 0 };
 const HOLD_MS = 220;
+const LOGO_MASK = "url(/leaf-logo-black.png) center / contain no-repeat";
 
 const TYPE_ICONS: Record<WrappedType, LucideIcon> = {
   host: PartyPopper,
@@ -202,18 +203,23 @@ function PeopleCard({ d, tone }: { d: WrappedData; tone: Tone }) {
     { background: "#253a33", color: "#c8f25a" },
     { background: "#c8f25a", color: "#1a2924" },
     { background: "#c2d6cf", color: "#1a2924" },
+    { background: "#426c5e", color: "#f2f1ec" },
+    { background: "#e0ebe7", color: "#1a2924" },
   ];
+  const lead = ["", "One most of all:", "These two most of all:", "These three most of all:", "These four most of all:", "These five most of all:"][n];
+  // Five rows need to sit closer than three.
+  const tight = n > 3;
   return (
     <>
       <Kicker tone={tone}>Your people</Kicker>
       <p className="lw-serif lw-up mt-2 text-[40px] leading-[1.05]">You went out with {plural(d.peopleCount, "person", "people")}.</p>
       <p className="lw-up mt-3 text-[15px]" style={{ color: tone.dim, ...delay(0.5) }}>
-        {n === 1 ? "One most of all:" : n === 2 ? "These two most of all:" : "These three most of all:"}
+        {lead}
       </p>
-      <ol className="mt-6 flex flex-col gap-5">
+      <ol className={`mt-6 flex flex-col ${tight ? "gap-3.5" : "gap-5"}`}>
         {d.topPeople.map((p, i) => (
-          // Counted down: third place slides in first, first place last.
-          <li key={`${p.name}-${i}`} className="lw-slide flex items-center gap-4" style={delay(1 + (n - 1 - i) * 0.9)}>
+          // Counted down: last place slides in first, first place last.
+          <li key={`${p.name}-${i}`} className="lw-slide flex items-center gap-4" style={delay(1 + (n - 1 - i) * (tight ? 0.7 : 0.9))}>
             <span className="lw-serif w-5 text-3xl" style={{ color: tone.dim }}>{i + 1}</span>
             <span
               className={`flex shrink-0 items-center justify-center rounded-full font-bold ${i === 0 ? "h-16 w-16 text-xl" : "h-12 w-12 text-base"}`}
@@ -582,10 +588,17 @@ export default function LeafWrapped({
               </span>
             ))}
           </div>
-          <div className="pointer-events-auto mt-2 flex items-center justify-between" style={{ color: tone.fg }}>
+          <div className="pointer-events-auto relative mt-2 flex min-h-10 items-center justify-between" style={{ color: tone.fg }}>
             <button type="button" className="-ml-2 rounded-full p-2" onClick={onClose} aria-label="Close">
               <X size={24} aria-hidden="true" />
             </button>
+            {/* The Leaf logo, in the card's own ink: the black logo used as a mask. */}
+            <span
+              role="img"
+              aria-label="Leaf"
+              className="pointer-events-none absolute left-1/2 h-[22px] w-[52px] -translate-x-1/2"
+              style={{ background: tone.fg, mask: LOGO_MASK, WebkitMask: LOGO_MASK }}
+            />
             {card !== "intro" && card !== "guess" && card !== "photos" && card !== "summary" && (
               <button type="button" className="-mr-2 flex items-center gap-1.5 rounded-full p-2 text-sm font-semibold disabled:opacity-60" onClick={share} disabled={sharing}>
                 <Share size={18} aria-hidden="true" />
