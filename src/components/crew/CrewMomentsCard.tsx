@@ -188,7 +188,7 @@ export default function CrewMomentsCard({
               const on = picked.includes(i.key);
               const blocked = i.taken || i.tooLate || i.hidden;
               return (
-                <li key={i.key} className={`relative flex w-[78%] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border bg-fm-card transition ${on ? "border-fm-accent" : "border-transparent"} ${blocked ? "opacity-50" : ""}`}>
+                <li key={i.key} className={`relative flex w-[78%] max-w-[300px] shrink-0 lg:w-[240px] snap-start flex-col overflow-hidden rounded-3xl border bg-fm-card transition ${on ? "border-fm-accent" : "border-transparent"} ${blocked ? "opacity-50" : ""}`}>
                   <MomentArt keyName={i.key} emoji={i.emoji} />
                   <div className="flex flex-1 flex-col gap-2 p-4">
                     <p className="m-0 text-[15px] font-semibold leading-snug text-fm-ink">{i.label}</p>
