@@ -114,7 +114,7 @@ function IntroCard({ d, tone }: { d: WrappedData; tone: Tone }) {
       <p className="lw-up text-[13px] font-semibold tracking-wide" style={{ color: tone.accent }}>Leaf wrapped</p>
       <p className="lw-serif lw-pop text-[136px] leading-[0.85]" style={{ color: tone.accent, ...delay(0.25), transformOrigin: "left bottom" }}>{d.year}</p>
       <p className="lw-serif lw-up mt-4 text-[40px] leading-[1.05]" style={delay(0.7)}>
-        Your year of getting out{d.firstName ? `, ${d.firstName}` : ""}.
+        Your year in plans{d.firstName ? `, ${d.firstName}` : ""}.
       </p>
       <p className="lw-up mt-4 text-sm" style={{ color: tone.dim, ...delay(1.1) }}>Tap to see it</p>
     </div>
@@ -125,7 +125,7 @@ function GuessCard({ d, tone, guess, onGuess }: { d: WrappedData; tone: Tone; gu
   return (
     <div className="my-auto">
       <Kicker tone={tone}>Before we start</Kicker>
-      <p className="lw-serif lw-up mt-2 text-[40px] leading-[1.05]">How many nights out do you think you had this year?</p>
+      <p className="lw-serif lw-up mt-2 text-[40px] leading-[1.05]">How many plans do you think you were part of this year?</p>
       <div className="pointer-events-auto mt-8 flex flex-col gap-3">
         {d.guess.map((n, i) => {
           const picked = guess === n;
@@ -156,14 +156,14 @@ function NightsCard({ d, tone, guess, still }: { d: WrappedData; tone: Tone; gue
   const max = Math.max(1, ...d.months);
   const verdict = guess == null ? null
     : guess === d.nightsOut ? "You called it."
-      : guess < d.nightsOut ? `You guessed ${guess}. You went out more than you thought.`
+      : guess < d.nightsOut ? `You guessed ${guess}. More than you thought.`
         : `You guessed ${guess}. Close.`;
   const rank = percentileLine(d);
   return (
     <>
       <Kicker tone={tone}>You showed up</Kicker>
-      <p className="lw-serif text-[150px] leading-[0.9] tabular-nums" aria-label={`${d.nightsOut} nights out`}>{n}</p>
-      <p className="lw-serif text-[44px] leading-none">nights out</p>
+      <p className="lw-serif text-[150px] leading-[0.9] tabular-nums" aria-label={`${d.nightsOut} plans`}>{n}</p>
+      <p className="lw-serif text-[44px] leading-none">plans</p>
       {verdict && <p className="lw-up mt-4 text-[15px] font-semibold" style={delay(1.8)}>{verdict}</p>}
       {rank && <p className="lw-up mt-1 text-[15px]" style={{ color: tone.dim, ...delay(2.1) }}>{rank}</p>}
       <div className="mt-auto">
@@ -212,7 +212,7 @@ function PeopleCard({ d, tone }: { d: WrappedData; tone: Tone }) {
   return (
     <>
       <Kicker tone={tone}>Your people</Kicker>
-      <p className="lw-serif lw-up mt-2 text-[40px] leading-[1.05]">You went out with {plural(d.peopleCount, "person", "people")}.</p>
+      <p className="lw-serif lw-up mt-2 text-[40px] leading-[1.05]">You made plans with {plural(d.peopleCount, "person", "people")}.</p>
       <p className="lw-up mt-3 text-[15px]" style={{ color: tone.dim, ...delay(0.5) }}>
         {lead}
       </p>
@@ -250,7 +250,7 @@ function PlacesCard({ d, tone }: { d: WrappedData; tone: Tone }) {
           <li key={`${p.name}-${i}`} className="lw-slide flex items-baseline gap-4" style={delay(0.7 + i * 0.35)}>
             <span className="lw-serif w-5 text-4xl" style={{ color: tone.accent }}>{i + 1}</span>
             <span className="min-w-0 flex-1 truncate text-xl font-semibold">{p.name}</span>
-            <span className="shrink-0 text-sm" style={{ color: tone.dim }}>{plural(p.plans, "night")}</span>
+            <span className="shrink-0 text-sm" style={{ color: tone.dim }}>{plural(p.plans, "plan")}</span>
           </li>
         ))}
       </ol>
@@ -295,7 +295,7 @@ function PhotosCard({ d, tone }: { d: WrappedData; tone: Tone }) {
     <>
       <Kicker tone={tone}>Your year in photos</Kicker>
       <p className="lw-serif lw-up mt-2 text-[36px] leading-[1.05]">
-        {nights > 1 ? "A few nights worth keeping." : "A night worth keeping."}
+        {nights > 1 ? "A few moments worth keeping." : "A moment worth keeping."}
       </p>
       <div className={`mt-6 grid grid-cols-2 gap-x-3 ${photos.length > 4 ? "gap-y-3" : "gap-y-5"}`}>
         {photos.map((p, i) => (
@@ -355,7 +355,7 @@ function TypeCard({ d, tone, still }: { d: WrappedData; tone: Tone; still: boole
 
 function SummaryCard({ d, tone, onShare, onPlan, sharing }: { d: WrappedData; tone: Tone; onShare: () => void; onPlan: () => void; sharing: boolean }) {
   const stats: [number, string][] = [
-    [d.nightsOut, "nights out"],
+    [d.nightsOut, d.nightsOut === 1 ? "plan" : "plans"],
     [d.peopleCount, "people"],
     [d.placesCount, d.placesCount === 1 ? "place" : "places"],
   ];
@@ -391,7 +391,7 @@ function SummaryCard({ d, tone, onShare, onPlan, sharing }: { d: WrappedData; to
           style={{ borderColor: tone.fg, ...delay(1.1) }}
           onClick={onPlan}
         >
-          Plan the first night of {d.year + 1}
+          Make your first plan of {d.year + 1}
         </button>
       </div>
     </>
@@ -432,7 +432,7 @@ export default function LeafWrapped({
 }: {
   data: WrappedData;
   onClose: () => void;
-  /** "Plan the first night of next year": the story closes first. */
+  /** "Make your first plan of next year": the story closes first. */
   onPlan: () => void;
   /** How it opened, for the shown event. */
   source: "auto" | "push" | "banner" | "preview";

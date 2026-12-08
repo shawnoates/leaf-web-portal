@@ -8,6 +8,7 @@ export type WrappedData = {
   year: number;
   seen: boolean;
   firstName: string | null;
+  /** Plans they were on this year (the server's name predates calling them plans). */
   nightsOut: number;
   hosted: number;
   peopleCount: number;
@@ -42,17 +43,17 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 export function typeLine(d: WrappedData): string {
   switch (d.type) {
     case "host":
-      return `You hosted ${d.hosted} of your ${d.nightsOut} nights. People came because you asked.`;
+      return `You hosted ${d.hosted} of your ${d.nightsOut} plans. People came because you asked.`;
     case "regular":
       return d.topPlaces[0]
-        ? `${plural(d.topPlaces[0].plans, "night")} at ${d.topPlaces[0].name}. You know what you like.`
-        : `${d.nightsOut} nights out, and you kept going back to your favorites.`;
+        ? `${plural(d.topPlaces[0].plans, "plan")} at ${d.topPlaces[0].name}. You know what you like.`
+        : `${d.nightsOut} plans, and you kept going back to your favorites.`;
     case "explorer":
-      return `${d.placesCount} different places in ${d.nightsOut} nights. Rarely the same spot twice.`;
+      return `${d.placesCount} different places in ${d.nightsOut} plans. Rarely the same spot twice.`;
     case "connector":
-      return `You went out with ${d.peopleCount} different people this year.`;
+      return `You made plans with ${d.peopleCount} different people this year.`;
     case "newFace":
-      return `Your first year on Leaf, and ${d.nightsOut} nights out already.`;
+      return `Your first year on Leaf, and ${d.nightsOut} plans already.`;
   }
 }
 
@@ -105,7 +106,7 @@ export function shareText(card: CardKey, d: WrappedData): { kicker: string; big:
       return {
         kicker,
         big: String(d.peopleCount),
-        headline: "people I went out with",
+        headline: "people I made plans with",
         lines: d.topPeople.map((p, i) => `${i + 1}  ${p.name} · ${plural(p.plans, "plan")}`),
       };
     case "places":
@@ -121,13 +122,13 @@ export function shareText(card: CardKey, d: WrappedData): { kicker: string; big:
       const lines = [plural(d.peopleCount, "person", "people"), plural(d.placesCount, "place")];
       if (d.hosted > 0) lines.push(`${d.hosted} hosted`);
       lines.push(TYPE_NAMES[d.type]);
-      return { kicker, big: String(d.nightsOut), headline: "nights out", lines };
+      return { kicker, big: String(d.nightsOut), headline: "plans", lines };
     }
     default:
       return {
         kicker,
         big: String(d.nightsOut),
-        headline: "nights out",
+        headline: "plans",
         lines: d.topMonth != null ? [`${MONTHS[d.topMonth]} was my month: ${plural(d.topMonthPlans, "plan")}.`] : [],
       };
   }
