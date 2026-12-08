@@ -117,6 +117,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const router = useRouter();
   const hero = HEROES[variant] || HEROES.default;
   const [step, setStep] = useState<Step>("landing");
+  // Which way they're signing in: the sign-in headline asks for a number only on the phone form.
+  const [signinBy, setSigninBy] = useState<"phone" | "email" | "google" | "in">("phone");
   const [dir, setDir] = useState<"forward" | "back">("forward");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1047,22 +1049,34 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
 
           {step === "signin" && (
             <>
-              <h1 className={question}>{forOther && first ? `${possessive(first)} party is ready` : "Your party is ready"}. Where should Leaf text you?</h1>
+              <h1 className={question}>{forOther && first ? `${possessive(first)} party is ready` : "Your party is ready"}{signinBy === "phone" ? ". Where should Leaf text you?" : signinBy === "email" ? ". Where should Leaf send your code?" : signinBy === "google" ? ". Save it with Google." : ". One more thing."}</h1>
               {/* Most people who reached this screen left at the phone box: say what the number is for, and what it isn't. */}
-              <ul className="-mt-1 m-0 flex list-none flex-col gap-2 p-0 text-[14.5px] leading-snug text-fm-ink-2">
+              {signinBy !== "in" && <ul className="-mt-1 m-0 flex list-none flex-col gap-2 p-0 text-[14.5px] leading-snug text-fm-ink-2">
                 <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />A code to save {forOther && first ? `${possessive(first)} party` : "your party"} and get back to it any time. No app, no password.</li>
                 <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />A heads-up when friends pick their nights and spots.</li>
                 <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0" style={{ color: GOLD }} aria-hidden />Nothing goes to your friends. You send the invite yourself, next.</li>
-              </ul>
+              </ul>}
               <LeafSignIn
                 tone="dark"
                 firstMethod="phone"
                 askName
                 // They told us their first name already (not when it's someone else's birthday).
                 knownName={forOther ? undefined : first}
-                onEvent={(event, message) => funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined)}
+                onEvent={(event, message) => {
+                  if (event === "switch_phone" || event === "switch_email" || event === "switch_google") setSigninBy(event === "switch_phone" ? "phone" : event === "switch_email" ? "email" : "google");
+                  // Signed in by email or Google: next may be "Want a text when friends answer?".
+                  if (event === "with_email" || event === "with_google") setSigninBy("in");
+                  funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined);
+                }}
                 phoneNote="Only about this party. Reply STOP any time."
                 phoneButton={forOther ? "Save the party" : "Save my party"}
+                emailButton
+                askPhone={{
+                  title: "Want a text when friends answer?",
+                  note: "Leaf texts you as people pick nights and spots. Only about this party.",
+                  button: "Text me a code",
+                  skip: "Skip, I'll check the party page",
+                }}
                 onSignedIn={async () => { await create(); }}
               />
             </>
