@@ -1449,7 +1449,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
       <Burst />
       {/* Phones: the countdown desktop shows in the live preview. */}
       <div className="flex flex-col items-center gap-3 text-center">
-        <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">Party saved. One step left on your side.</h1>
+        <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">Party saved. Now invite your people.</h1>
         {/* Phones: the countdown desktop shows in the live preview. */}
         {bdayAt && <PhoneCountdown bdayAt={bdayAt} />}
       </div>
@@ -1461,8 +1461,13 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
         <li className="flex gap-3">
           {dot(2, "now")}
           <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-[20px] border bg-fm-surface p-4" style={{ borderColor: "#3a3115" }}>
-            <b className="font-fm-serif text-[28px] font-normal leading-none">Save the date</b>
-            {created.invited > 0 && <span className="text-[13.5px] text-fm-ink-2">Leaf texted {created.invited} already. Send the link to the rest of your people.</span>}
+            <span className="-mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>Send the save-the-date</span>
+            <b className="font-fm-serif text-[30px] font-normal leading-none">Who&apos;s invited?</b>
+            <span className="text-[14px] leading-snug text-fm-ink-2">
+              {created.invited > 0
+                ? `Leaf texted ${created.invited} already. Send the link to the rest of your people; they pick nights and spots from it.`
+                : "Text the link to your friends or the group chat. They pick nights and spots from it, no app."}
+            </span>
             {firstNight && <SendBy firstNight={firstNight} texted={created.invited > 0} small />}
             {created.textYourself.length > 0 && (
               <p className="m-0 text-[13px] text-fm-muted">
@@ -1471,7 +1476,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
             )}
             {phone && (
               <a href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={primary}>
-                <MessageCircle size={16} aria-hidden /> Text it from Messages
+                <MessageCircle size={16} aria-hidden /> Invite via Messages
               </a>
             )}
             {shareBtn}
