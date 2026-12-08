@@ -112,7 +112,8 @@ export default function CrewMomentsCard({
   };
 
   // Something already ordered shows as its order above, not on the menu.
-  const menu = m.menu.filter((i) => !i.taken && (!i.hidden || m.isHost));
+  // Gifts are for the birthday person, so they don't see them (the host might not be them).
+  const menu = m.menu.filter((i) => !i.taken && (!i.hidden || m.isHost) && !(iAmBirthday && (i.gift || i.giftCard)));
   // The carousel: one card each, one Photographer card (1 or 2 hours on it), and one Send a gift card.
   const photos = menu.filter((i) => i.key.startsWith("photo"));
   const giftItems = menu.filter((i) => i.gift);
@@ -184,7 +185,7 @@ export default function CrewMomentsCard({
             />
           </label>
           <p className="m-0 text-xs text-fm-muted">
-            {m.off ? "Only you see this card. Orders already paid still happen." : "Tap × on anything you don’t want offered."}
+            {m.off ? "Only you see this card. Orders already paid still happen." : <>Tap <span aria-hidden className="mx-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-fm-canvas/90 align-middle text-fm-ink"><X size={11} /></span><span className="sr-only">×</span> on anything you don’t want offered.</>}
           </p>
         </div>
       )}
