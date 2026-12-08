@@ -2194,6 +2194,35 @@ function CycleCard({
         </>
       )}
 
+      {/* Save time: before the night's picked, the host can have Leaf book whichever wins (a party only). */}
+      {c.isHost && partySize !== undefined && (c.state === "polling" || c.state === "picking") && !c.venue?.fixed && (
+        c.leafBookAhead ? (
+          <div className="flex items-center gap-3 fm-book-in rounded-2xl bg-fm-canvas px-4 py-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center fm-check-pop rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Check size={16} /></span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[15px] font-semibold text-fm-ink">Leaf will book it, free</span>
+              <span className="text-[12px] text-fm-muted">As soon as the vote picks the place and time, Leaf calls and holds the table{partySize ? ` for ${partySize}` : ""}.</span>
+            </span>
+            <button type="button" disabled={busy !== null} onClick={() => onAct("leafunbook", () => run("cancelLeafBooking", auth, { cycleId: c.cycleId }))}
+              className="shrink-0 text-xs text-fm-muted underline disabled:opacity-50">Undo</button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => onAct("leafbook", () => run("requestLeafBooking", auth, { cycleId: c.cycleId }))}
+            className="flex w-full items-center gap-3 rounded-2xl border border-fm-accent bg-fm-surface px-4 py-3 text-left transition hover:bg-fm-canvas disabled:opacity-50"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Phone size={16} /></span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-mono text-[11px] uppercase tracking-[0.15em] text-fm-accent">Save time</span>
+              <span className="text-[15px] font-semibold text-fm-ink">Have Leaf book the winner, free</span>
+              <span className="text-[12px] text-fm-muted">Whichever place and time win the vote, Leaf calls and holds the table{partySize ? ` for ${partySize}` : ""}. Nothing to do on your end.</span>
+            </span>
+          </button>
+        )
+      )}
+
       {canSkip && (c.state === "polling" || c.state === "picking") && (
         confirmSkip ? (
           <div className="flex flex-col gap-2.5 rounded-[18px] border border-fm-line px-4 py-3.5">

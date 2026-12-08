@@ -87,6 +87,8 @@ export type CycleView = {
   /** When the vote closed and the birthday person was asked to pick. */
   hostAskedAt?: string | { iso: string } | null;
   /** "Have Leaf book it": Leaf's team is booking a party's table. */
+  /** The host asked Leaf to book the winner while the vote's going. */
+  leafBookAhead?: boolean;
   leafBooking?: { requestedAt: string | { iso: string }; callingAt?: string | { iso: string } | null } | null;
   /** Leaf's team couldn't book it: why, and the place it was for. */
   leafBookingFailed?: { note: string | null; venue: string | null } | null;

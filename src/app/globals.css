@@ -168,3 +168,11 @@
 .leafme .fm-dark .cal-ava.ph { background: #1B2B25; color: #F2F1EC; }
 .leafme .fm-dark .cal-cta { color: #F2F1EC; }
 .leafme .fm-dark .sinv-icon { stroke: #8A928C; }
+
+/* "Save time" → "Leaf will book it": the row settles in, the check pops, a ring ripples out. */
+@keyframes fmBookIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fmCheckPop { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.25) rotate(8deg); } 100% { transform: none; } }
+@keyframes fmRipple { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-fm-accent) 60%, transparent); } to { box-shadow: 0 0 0 18px transparent; } }
+.fm-book-in { animation: fmBookIn 320ms ease-out both; }
+.fm-check-pop { animation: fmCheckPop 520ms cubic-bezier(.2,.9,.3,1.3) both, fmRipple 900ms ease-out 200ms 2; }
+@media (prefers-reduced-motion: reduce) { .fm-book-in, .fm-check-pop { animation: none; } }
