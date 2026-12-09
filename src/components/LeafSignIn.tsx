@@ -25,7 +25,10 @@ export type SignInEvent =
   | "code_sent" | "code_resent" | "error"
   | `switch_${SignInMethod}` // tapped another way in
   | `with_${SignInMethod}` // got in this way
-  | "phone_added" | "phone_skipped"; // after email or Google, when `askPhone` asked
+  | "phone_added" | "phone_skipped" // after email or Google, when `askPhone` asked
+  | "typed_phone" // started typing a number (once)
+  | "tapped_phone" // tapped the button under the number (once), sent or not
+  | "bad_phone"; // tapped it with a number too short to send
 
 /** After an email or Google sign-in with no phone on the account: ask for one, skippable. */
 export type AskPhone = { title: string; note?: string; button?: string; skip: string };
@@ -135,6 +138,9 @@ export default function LeafSignIn({
   };
 
   const fail = (message: string) => { setError(message); onEvent?.("error", message); };
+  // Once each: started typing a number, tapped the button under it.
+  const told = useRef<Set<SignInEvent>>(new Set());
+  const once = (e: SignInEvent) => { if (told.current.has(e)) return; told.current.add(e); onEvent?.(e); };
 
   // "Text it again" opens after a short wait, in case the first text is slow.
   const [resendIn, setResendIn] = useState(0);
@@ -146,8 +152,9 @@ export default function LeafSignIn({
 
   const sendPhoneCode = async (again = false) => {
     // (Not on the phone step after email or Google: they're signed in already.)
+    if (!again && !linking) once("tapped_phone");
     if (askName && !linking && !name.trim()) { setError("Your name, so people know who it is."); return; }
-    if (digits.length < 10) { setError("Enter a 10-digit phone number."); return; }
+    if (digits.length < 10) { setError("Enter a 10-digit phone number."); if (!linking) once("bad_phone"); return; }
     setBusy(true); setError("");
     try {
       await Parse.Cloud.run("requestOTP", { phone: e164 });
@@ -283,7 +290,7 @@ export default function LeafSignIn({
             {nameField}
             <div className="flex flex-col gap-2">
               <label htmlFor="signin-phone" className={st.label}>Your phone</label>
-              <input id="signin-phone" className={st.field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
+              <input id="signin-phone" className={st.field} value={phone} onChange={(e) => { setPhone(e.target.value); if (e.target.value.trim()) once("typed_phone"); }} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
             </div>
             <button type="button" className={st.primary} onClick={() => void sendPhoneCode()} disabled={busy}>{busy ? "Sending…" : phoneButton || "Text me a code"}</button>
             {phoneNote && <p className={`m-0 ${st.muted}`}>{phoneNote}</p>}

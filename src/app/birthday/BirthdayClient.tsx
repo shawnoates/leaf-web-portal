@@ -248,9 +248,30 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
+  // On sign-in (the next biggest drop): how long they'd been there when they left the tab or app, or went back.
+  // What they did there (typed a number, tapped the button) comes from LeafSignIn's events.
+  const signinAt = useRef(0);
+  const signinLeft = useRef(false);
+  useEffect(() => {
+    if (step !== "signin") return;
+    signinAt.current = Date.now();
+    signinLeft.current = false;
+    const away = () => {
+      if (document.visibilityState !== "hidden" || signinLeft.current) return;
+      signinLeft.current = true;
+      funnel("signin_away", variant, undefined, { ms: Date.now() - signinAt.current });
+    };
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
   const go = (next: Step, back = false) => { setError(""); setDir(back ? "back" : "forward"); setStep(next); };
   const back = () => {
-    if (step === "signin") return go(FLOW[FLOW.length - 1], true);
+    if (step === "signin") {
+      funnel("signin_back", variant, undefined, { ms: Date.now() - signinAt.current });
+      return go(FLOW[FLOW.length - 1], true);
+    }
     const i = FLOW.indexOf(step);
     go(i > 0 ? FLOW[i - 1] : "landing", true);
   };
