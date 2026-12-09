@@ -20,7 +20,7 @@ import VenueSearch from "@/components/VenueSearch";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Cake, CalendarCheck, Check, Receipt, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
-  MessageCircle, Search, Send,
+  MessageCircle, Search, Send, Gift,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
@@ -28,7 +28,7 @@ import { trackMarketingEvent } from "@/components/marketing/analytics";
 import { track } from "@/lib/track";
 import {
   PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, adAttribution, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
-  possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
+  possessive, prettyPhone, shortDay, PARTY_PERK, type PartyCreated, type PartyPerk, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
 import PartyPicksMap from "./PartyPicksMap";
@@ -1125,6 +1125,16 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
           {step === "signin" && (
             <>
               <h1 className={question}>{signinBy === "in" ? `${forOther && first ? `${possessive(first)} party is` : "Your party is"} saved. One more thing.` : "Save it, then send it."}</h1>
+              {/* The perk, as the reason to save: earned later by getting friends in (the Sent screen counts them). */}
+              {signinBy !== "in" && (
+                <div className="-mt-1 flex items-center gap-3 rounded-2xl border border-dashed px-3.5 py-3" style={{ borderColor: GOLD, background: "#1e1a0e" }}>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fm-canvas" style={{ background: GOLD }}><Gift size={16} aria-hidden /></span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>Birthday perk</span>
+                    <span className="text-[14px] font-bold leading-snug text-fm-ink">Get {PARTY_PERK.goal} friends in and the first round is on Leaf, up to ${PARTY_PERK.amount}.</span>
+                  </span>
+                </div>
+              )}
               {/* What they've done, ticked, with saving as the open step and sending the invite after it:
                   most people who reached this screen left at the phone box when it read as a sign-up. */}
               {signinBy !== "in" && (
@@ -1475,6 +1485,28 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
  * then the party's four steps with the planner's one left to do (send the
  * link) open in the middle, and a confetti burst.
  */
+/** The perk on the Sent screen: a seat per friend needed, filled as they join and add their birthday. */
+function PerkMeter({ perk }: { perk: PartyPerk }) {
+  const left = Math.max(0, perk.goal - perk.count);
+  return (
+    <div className="flex flex-col gap-2.5 rounded-2xl border border-dashed p-3" style={{ borderColor: GOLD, background: "#1e1a0e" }}>
+      <span className="flex items-center gap-2 text-[14px] font-extrabold leading-snug text-fm-ink">
+        <Gift size={16} aria-hidden style={{ color: GOLD }} className="shrink-0" />
+        {left === 0 ? "Unlocked: the first round is on Leaf" : left === perk.goal ? `Get ${perk.goal} friends in: first round on Leaf` : `${left} more and the first round is on Leaf`}
+      </span>
+      <span className="flex gap-1.5" aria-label={`${perk.count} of ${perk.goal} friends in`}>
+        {Array.from({ length: perk.goal }, (_, i) => (
+          <span key={i} className={`h-8 w-8 rounded-full ${i < perk.count ? "" : "border-[1.5px] border-dashed border-fm-muted"}`} style={i < perk.count ? { background: GOLD } : undefined} />
+        ))}
+      </span>
+      <span className="block h-1.5 overflow-hidden rounded-full bg-fm-line">
+        <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (perk.count / perk.goal) * 100)}%`, background: GOLD }} />
+      </span>
+      <span className="text-[12px] leading-snug text-fm-muted">Counts friends who join from your link and add their birthday. Up to ${perk.amount}, sent as a gift card after the party.</span>
+    </div>
+  );
+}
+
 function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, firstNight, decider, weekend, onShare, onSms, onOpen }: { first: string; forOther?: boolean; bdayAt: Date | null; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; onShare: () => void; onSms: () => void; onOpen: () => void }) {
   // Only phones have Messages to open.
   const [phone, setPhone] = useState(false);
@@ -1516,6 +1548,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
                 ? `Leaf texted ${created.invited} already. Send the link to the rest of your people; they pick nights and spots from it.`
                 : "Text the link to your friends or the group chat. They pick nights and spots from it, no app."}
             </span>
+            {created.perk && <PerkMeter perk={created.perk} />}
             {firstNight && <SendBy firstNight={firstNight} texted={created.invited > 0} small />}
             {created.textYourself.length > 0 && (
               <p className="m-0 text-[13px] text-fm-muted">

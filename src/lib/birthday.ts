@@ -108,7 +108,13 @@ export type PartyCreated = {
   invited: number;
   textYourself: string[];
   crewName: string;
+  // The perk for getting friends in (the server sets it on new parties).
+  perk?: PartyPerk | null;
 };
+
+/** The perk for getting friends in: unlocked when `goal` friends join and add their birthday. Mirrors the server's PARTY_PERK. */
+export type PartyPerk = { goal: number; amount: number; count: number };
+export const PARTY_PERK = { goal: 5, amount: 20 };
 
 /** The vibe tiles, in the order the flow shows them. */
 export const PARTY_KINDS: PartyKind[] = [
