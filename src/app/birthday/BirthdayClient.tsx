@@ -73,6 +73,7 @@ const HEROES: Record<string, { lead: string; word: string; tail: string; sub: st
   "group-chat": { lead: "Skip the group chat. Keep the", word: "birthday", tail: ".", sub: "No more 47 messages and still no plan. Leaf gets everyone to pick a night and a place, and books it." },
   "two-minutes": { lead: "Your", word: "birthday", tail: " plans, in 2 minutes.", sub: "Pick 3 spots you love. Pick a few nights. Invite your people. Leaf handles the rest, from the vote to the table for 12." },
   friend: { lead: "Your friend's", word: "birthday", tail: ", planned.", sub: "Pick a few spots, invite everyone, and Leaf gets them to vote and books it. Keep it a surprise if you want.", cta: "Plan their birthday" },
+  "reel-weekend": { lead: "Your", word: "birthday", tail: " weekend, planned.", sub: "Pick a few plans across the weekend, from brunch to karaoke. Your friends say which ones they're in for, and Leaf handles the rest." },
   after: { lead: "Your", word: "birthday", tail: " first. Then every month.", sub: "The best birthday parties don't end. Leaf plans yours, then turns the group into a monthly night out with the same people." },
 };
 
@@ -113,7 +114,7 @@ function trackStartOnce(variant: string) {
   trackMarketingEvent("birthday_cta_click", { variant });
 }
 
-export default function BirthdayClient({ variant = "default" }: { variant?: string }) {
+export default function BirthdayClient({ variant = "default", weekend: startWeekend = false }: { variant?: string; weekend?: boolean }) {
   const router = useRouter();
   const hero = HEROES[variant] || HEROES.default;
   const [step, setStep] = useState<Step>("landing");
@@ -201,7 +202,8 @@ export default function BirthdayClient({ variant = "default" }: { variant?: stri
   const [showDecider, setShowDecider] = useState(false);
   const [showOtherDay, setShowOtherDay] = useState(false);
   // A birthday weekend instead of one night.
-  const [weekendMode, setWeekendMode] = useState(false);
+  // `?plan=weekend` (the weekend ads) starts on "A whole weekend"; the toggle still switches.
+  const [weekendMode, setWeekendMode] = useState(startWeekend);
   const [weekends, setWeekends] = useState<PartyWeekend[] | null>(null);
   const [weekendStart, setWeekendStart] = useState("");
   const [plans, setPlans] = useState<WeekendPlan[]>([]);

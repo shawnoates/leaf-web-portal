@@ -17,14 +17,16 @@ export const metadata: Metadata = {
 /**
  * /birthday: where the birthday ads land. `utm_content` (the ad someone
  * clicked) picks the headline, so the page says what the ad said.
+ * `plan=weekend` starts it on "A whole weekend" (for the weekend ads).
  */
 export default async function BirthdayPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { utm_content: raw } = await searchParams;
+  const { utm_content: raw, plan } = await searchParams;
   const variant = typeof raw === "string" ? raw : "default";
+  const weekend = plan === "weekend";
   return (
     <>
       <MetaPixel />
-      <BirthdayClient variant={variant} />
+      <BirthdayClient variant={variant} weekend={weekend} />
     </>
   );
 }
