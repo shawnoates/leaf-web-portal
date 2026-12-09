@@ -1331,7 +1331,27 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                   </button>
                 )}
                 {/* Confirm in-page: window.confirm() is silently false inside the app's web view. */}
-                {confirmLeave ? (
+                {/* A birthday party nobody's joined yet: one tap says why and deletes it (Analytics › Ads counts the reasons). */}
+                {confirmLeave && canDelete && party && joined.filter((m) => m.userId !== crew.ownerId).length === 0 ? (
+                  <div className="flex w-full flex-col gap-2">
+                    <p className="m-0 text-sm font-semibold text-fm-ink">Before it goes: why delete it?</p>
+                    <div className="flex flex-wrap gap-2">
+                      {([["starting_over", "Starting over"], ["just_looking", "Just looking"], ["something_off", "Something's off"]] as const).map(([key, label]) => (
+                        <button
+                          key={key}
+                          className="h-11 rounded-full border border-fm-danger px-4 text-sm font-semibold text-fm-danger hover:bg-fm-card disabled:opacity-50"
+                          disabled={busy !== null}
+                          onClick={() => act("delete", async () => { await run("deleteFriendCrew", auth, { crewId: crew.id, reason: key }); setSettingsOpen(false); setDeleted(true); })}
+                        >
+                          {busy === "delete" ? "Deleting…" : label}
+                        </button>
+                      ))}
+                      <button className="h-11 rounded-full px-3 text-sm font-medium text-fm-ink-2 hover:bg-fm-card" onClick={() => setConfirmLeave(false)}>
+                        Keep it
+                      </button>
+                    </div>
+                  </div>
+                ) : confirmLeave ? (
                   <>
                     <button
                       className="h-11 rounded-full bg-fm-danger px-4 text-sm font-semibold text-fm-canvas"
@@ -1348,7 +1368,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                   </>
                 ) : (
                   <button className="h-11 rounded-full px-3 text-sm font-medium text-fm-danger hover:bg-fm-card" onClick={() => setConfirmLeave(true)}>
-                    {canDelete ? "Delete crew" : "Leave"}
+                    {canDelete ? (party ? "Delete party" : "Delete crew") : "Leave"}
                   </button>
                 )}
               </div>
