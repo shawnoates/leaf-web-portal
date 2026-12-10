@@ -139,8 +139,8 @@ export default function CrewMomentsCard({
   };
   const total = picked.reduce((s, k) => s + priceOf(k), 0);
   const isGift = (k: string) => Boolean(m.menu.find((i) => i.key === k)?.gift);
-  // Gifts are personal: only the rest can be split.
-  const shared = picked.filter((k) => !isGift(k));
+  // Everything can be split, gifts too (a split gift is from all of you).
+  const shared = picked;
   const gifts = picked.filter(isGift);
   const sharedTotal = shared.reduce((s, k) => s + priceOf(k), 0);
   const splitting = split && shared.length > 0;
@@ -337,13 +337,13 @@ export default function CrewMomentsCard({
                     <span className="font-semibold">{g.emoji} Note for the tag{m.birthdayName ? ` to ${m.birthdayName}` : ""}</span>
                     <textarea
                       rows={4} maxLength={200} value={notes[k] || ""} onChange={(e) => setNotes((n) => ({ ...n, [k]: e.target.value }))}
-                      placeholder="Happy birthday! Love, Jo"
+                      placeholder={splitting ? "Happy birthday! Love, Jo, Sam and Priya" : "Happy birthday! Love, Jo"}
                       className="w-full rounded-xl border border-fm-line bg-fm-card px-3 py-2 text-[16px] text-fm-ink placeholder:text-fm-muted focus:border-fm-accent focus:outline-none"
                     />
                   </label>
                 );
               })}
-              {gifts.length > 0 && <p className="m-0 text-xs text-fm-muted">Your gift is just from you. Leaf has it wrapped and delivered to {m.venue} ahead of time, so it’s waiting at the table{shared.length ? ". The rest can be split." : "."}</p>}
+              {gifts.length > 0 && <p className="m-0 text-xs text-fm-muted">{splitting ? "Split it and the gift is from all of you." : "Cover it yourself, or split it and it’s from all of you."} Leaf has it wrapped and delivered to {m.venue} ahead of time, so it’s waiting at the table.</p>}
               {shared.length > 0 && <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setSplit(false)} className={`h-11 rounded-full border text-sm font-semibold ${!split ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink"}`}>I&rsquo;ll cover it</button>
                 <button type="button" onClick={() => setSplit(true)} className={`h-11 rounded-full border text-sm font-semibold ${split ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink"}`}>Split it</button>
@@ -376,7 +376,7 @@ export default function CrewMomentsCard({
               )}
               {needsHandles && <HandlesForm auth={auth} onSaved={() => { setNeedsHandles(false); setError(""); order(); }} />}
               <Button disabled={busy !== null || notesMissing} onClick={order}>
-                {busy === "order" ? "Opening checkout…" : `${gifts.length ? "Continue to checkout · from" : "Pay"} ${money(total)}${splitting && splitters.length > 1 ? ` · ${money(each)} each for the shared part` : ""}`}
+                {busy === "order" ? "Opening checkout…" : `${gifts.length ? "Continue to checkout · from" : "Pay"} ${money(total)}${splitting && splitters.length > 1 ? ` · ${gifts.length ? "about " : ""}${money(each)} each` : ""}`}
               </Button>
               <p className="m-0 text-xs text-fm-muted">{gifts.length ? "Gifts include delivery to the table. The final price shows at checkout. " : ""}You pay Leaf now. If the place can&rsquo;t do it, you get it all back.</p>
             </div>
