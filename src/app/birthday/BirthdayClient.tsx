@@ -73,6 +73,8 @@ const HEROES: Record<string, { lead: string; word: string; tail: string; sub: st
   "group-chat": { lead: "Skip the group chat. Keep the", word: "birthday", tail: ".", sub: "No more 47 messages and still no plan. Leaf gets everyone to pick a night and a place, and books it." },
   "two-minutes": { lead: "Your", word: "birthday", tail: " plans, in 2 minutes.", sub: "Pick 3 spots you love. Pick a few nights. Invite your people. Leaf handles the rest, from the vote to the table for 12." },
   friend: { lead: "Your friend's", word: "birthday", tail: ", planned.", sub: "Pick a few spots, invite everyone, and Leaf gets them to vote and books it. Keep it a surprise if you want.", cta: "Plan their birthday" },
+  december: { lead: "Your December", word: "birthday", tail: ", not an afterthought.", sub: "No more \u201clet's celebrate after the holidays.\u201d Pick a few spots and a few nights, your friends vote by text, and Leaf books the table." },
+  january: { lead: "Your January", word: "birthday", tail: ", easy to say yes to.", sub: "Everyone's broke and cold. Give them a few options and a vote, and Leaf books the table and sends the reminders." },
   "reel-weekend": { lead: "Your", word: "birthday", tail: " weekend, planned.", sub: "Pick a few plans across the weekend, from brunch to karaoke. Your friends say which ones they're in for, and Leaf handles the rest." },
   after: { lead: "Your", word: "birthday", tail: " first. Then every month.", sub: "The best birthday parties don't end. Leaf plans yours, then turns the group into a monthly night out with the same people." },
 };
