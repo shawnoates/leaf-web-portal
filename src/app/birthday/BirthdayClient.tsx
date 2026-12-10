@@ -1162,8 +1162,10 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
               <LeafSignIn
                 tone="dark"
                 firstMethod="phone"
-                askName
-                // They told us their first name already (not when it's someone else's birthday).
+                // Their own birthday: the first name they gave is theirs, saved
+                // without asking. Someone else's: no name here (it's optional,
+                // asked on the Sent screen once the party is made).
+                askName={!forOther}
                 knownName={forOther ? undefined : first}
                 onEvent={(event, message) => {
                   if (event === "switch_phone" || event === "switch_email" || event === "switch_google") setSigninBy(event === "switch_phone" ? "phone" : event === "switch_email" ? "email" : "google");
@@ -1560,6 +1562,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
                 Leaf couldn&apos;t text {created.textYourself.map((p) => prettyPhone(p.replace(/\D/g, "").slice(-10))).join(", ")}. Send them the link yourself.
               </p>
             )}
+            {forOther && <PlannerName honoree={first} />}
             {phone && (
               <a href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={primary}>
                 <MessageCircle size={16} aria-hidden /> Invite via Messages
@@ -1587,6 +1590,42 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
         {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"} <ArrowRight size={16} aria-hidden />
       </button>
     </div>
+  );
+}
+
+/**
+ * Planning a friend's birthday, sign-in doesn't ask the planner's name. Here,
+ * after the party is made, it's offered (optional) so guests and the party
+ * page say "Shawn is planning it" rather than "a friend". Hidden when the
+ * account already has a name.
+ */
+function PlannerName({ honoree }: { honoree: string }) {
+  const named = () => String(Parse.User.current()?.get("full_name") || Parse.User.current()?.get("name") || "").trim();
+  const [has, setHas] = useState<string | null>(null);
+  useEffect(() => { queueMicrotask(() => setHas(named())); }, []);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState("");
+  if (has === null || (has && !/^\+?\d[\d\s()-]*$/.test(has) && !saved)) return null;
+  if (saved) return <p className="m-0 text-[13px] text-fm-muted"><Check size={13} className="mr-1 inline" aria-hidden />Friends will see {saved} is planning {possessive(honoree)} birthday.</p>;
+  const save = async () => {
+    const me = Parse.User.current();
+    const v = name.trim();
+    if (!me || !v) return;
+    setBusy(true);
+    me.set("full_name", v);
+    me.set("name", v);
+    await me.save().then(() => setSaved(v.split(/\s+/)[0])).catch(() => {});
+    setBusy(false);
+  };
+  return (
+    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <label htmlFor="planner-name" className="text-[13px] font-semibold text-fm-ink-2">Add your first name so friends know it&apos;s from you <span className="font-normal text-fm-muted">(optional)</span></label>
+      <div className="flex gap-2">
+        <input id="planner-name" className="h-11 min-w-0 flex-1 rounded-full border border-fm-line bg-fm-canvas px-4 text-[15px] text-fm-ink outline-none placeholder:text-fm-muted focus:border-fm-accent" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" />
+        <button type="submit" disabled={busy || !name.trim()} className="h-11 shrink-0 rounded-full border border-fm-line px-4 text-[14px] font-bold text-fm-ink transition hover:bg-fm-surface disabled:opacity-50">{busy ? "Saving…" : "Add"}</button>
+      </div>
+    </form>
   );
 }
 
