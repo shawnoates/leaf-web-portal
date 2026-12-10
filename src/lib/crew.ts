@@ -35,6 +35,8 @@ export type PartyDeal = {
   night: string;
   offer: string;
   expiresAt: string;
+  /** The fine print (a minimum, a deposit), shown under the offer. */
+  terms?: string | null;
   goal: number;
   count: number;
   claim: "code" | "mention" | "leaf_books";

@@ -60,6 +60,9 @@ export default function PartyDealCard({ deal, auth, onDone }: { deal: PartyDeal;
         </span>
       </div>
       <b className="font-fm-serif text-[26px] font-normal leading-[1.08] text-fm-ink">{deal.offer} at {deal.place}</b>
+      {deal.terms && (
+        <p className="m-0 rounded-xl border border-fm-line-dim px-3 py-2 text-[13px] leading-snug text-fm-ink-2"><span className="font-bold" style={{ color: GOLD }}>Fine print · </span>{deal.terms}</p>
+      )}
       {unlocked ? (
         <>
           <span className="text-[14px] leading-snug text-fm-ink-2">On {nightLabel(deal.night)}. {leafBooks ? (deal.taken ? `Leaf is booking it for ${deal.arrival ? timeLabel(deal.arrival) : "your time"} and texts you the details.` : "Take it and pick a time, and Leaf books it.") : deal.claim === "code" && deal.code ? "Give them this code when you book:" : "Mention Leaf when you book."}</span>
