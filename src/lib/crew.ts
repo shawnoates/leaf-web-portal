@@ -25,6 +25,22 @@ export type PartyInfo = {
   kinds?: string[];
   /** A birthday weekend: its span and plans (each plan is a round in `open`, with `weekendPlan`). */
   weekend?: { start: string; end: string; plans: { kind: string | null; label: string; date: string; time: string }[] } | null;
+  /** A stalled party's deal (the planner only; admin sets it). */
+  deal?: PartyDeal | null;
+};
+
+/** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
+export type PartyDeal = {
+  place: string;
+  night: string;
+  offer: string;
+  expiresAt: string;
+  goal: number;
+  count: number;
+  claim: "code" | "mention" | "leaf_books";
+  /** Only once it's unlocked. */
+  code: string | null;
+  state: "open" | "unlocked" | "expired";
 };
 
 export type DateOption = { date: string; time: string | null };
