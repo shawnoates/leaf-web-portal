@@ -65,6 +65,7 @@ export default function LeafSignIn({
   askName = false,
   ignoreExistingSession = true,
   phoneNote,
+  phoneLead,
   knownName,
   onEvent,
   phoneButton,
@@ -81,6 +82,8 @@ export default function LeafSignIn({
   ignoreExistingSession?: boolean;
   /** Small print under the phone form (what Leaf will text them about). */
   phoneNote?: string;
+  /** A line between "Your phone" and the box (e.g. why a number, not an account). */
+  phoneLead?: string;
   /** The name the flow already asked for: used instead of asking again. */
   knownName?: string;
   /** Where people get stuck: a code was sent, or something failed (with the message shown). */
@@ -290,7 +293,8 @@ export default function LeafSignIn({
             {nameField}
             <div className="flex flex-col gap-2">
               <label htmlFor="signin-phone" className={st.label}>Your phone</label>
-              <input id="signin-phone" className={st.field} value={phone} onChange={(e) => { setPhone(e.target.value); if (e.target.value.trim()) once("typed_phone"); }} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
+              {phoneLead && <p id="signin-phone-lead" className={`m-0 ${st.muted}`}>{phoneLead}</p>}
+              <input id="signin-phone" aria-describedby={phoneLead ? "signin-phone-lead" : undefined} className={st.field} value={phone} onChange={(e) => { setPhone(e.target.value); if (e.target.value.trim()) once("typed_phone"); }} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
             </div>
             <button type="button" className={st.primary} onClick={() => void sendPhoneCode()} disabled={busy}>{busy ? "Sending…" : phoneButton || "Text me a code"}</button>
             {phoneNote && <p className={`m-0 ${st.muted}`}>{phoneNote}</p>}

@@ -1172,7 +1172,8 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined);
                 }}
                 phoneNote="Leaf texts you a code, then when friends answer. Only about this party. Reply STOP any time."
-                phoneButton={forOther ? "Save the party" : "Save my party"}
+                phoneButton={forOther ? (first ? `Save ${possessive(first)} party` : "Save their party") : "Save my party"}
+                phoneLead="No app, no password. Just a code so you can come back to your party."
                 emailButton
                 askPhone={{
                   title: "Want a text when friends answer?",
@@ -1210,7 +1211,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                 {busy ? "Planning…" : step === "about" || step === "vibe" ? "Next"
                   : step === "size" ? "Find my spots"
                   : step === "picks" ? (picked.length ? `Next · ${picked.length} of ${MAX_PLACES} picked` : "Pick at least one")
-                  : step === "dates" ? (weekendMode ? "Next · build the weekend" : "Save my party")
+                  : step === "dates" ? (weekendMode ? "Next · build the weekend" : forOther ? (first ? `Save ${possessive(first)} party` : "Save their party") : "Save my party")
                   : step === "weekend" ? `Next · ${plans.length} plans, invite people`
                   : "Next"}
                 {!busy && <ArrowRight size={17} aria-hidden />}
