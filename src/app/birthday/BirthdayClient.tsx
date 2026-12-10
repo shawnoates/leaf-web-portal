@@ -20,7 +20,7 @@ import VenueSearch from "@/components/VenueSearch";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Cake, CalendarCheck, Check, Receipt, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
-  MessageCircle, Search, Send,
+  MessageCircle, Search, Send, Gift, Tag,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
@@ -69,10 +69,10 @@ const SUGGEST = ["rooftop", "private room", "live music", "tacos", "a big table"
 /** The ad someone clicked (utm_content) picks the headline they land on. */
 const HEROES: Record<string, { lead: string; word: string; tail: string; sub: string; cta?: string }> = {
   default: { lead: "Your", word: "birthday", tail: ", planned.", sub: "Pick a few spots you love and a few nights that work. Leaf gets your friends to vote, books the table, and keeps everyone posted. You just show up." },
-  "plan-own": { lead: "You shouldn't plan your own", word: "birthday", tail: ".", sub: "Tell Leaf what you're into, pick a few spots, and Leaf handles the group chat, the date, and the reservation.", cta: "Let Leaf plan it" },
+  "plan-own": { lead: "You shouldn't plan your own", word: "birthday", tail: ".", sub: "Pick a few spots. Friends vote by text. Leaf books the table, finds group deals, and makes splitting the bill easy.", cta: "Let Leaf plan it" },
   "group-chat": { lead: "Skip the group chat. Keep the", word: "birthday", tail: ".", sub: "No more 47 messages and still no plan. Leaf gets everyone to pick a night and a place, and books it.", cta: "Get it planned" },
   "two-minutes": { lead: "Your", word: "birthday", tail: " plans, in 2 minutes.", sub: "Pick 3 spots you love. Pick a few nights. Invite your people. Leaf handles the rest, from the vote to the table for 12.", cta: "Start · 2 minutes" },
-  friend: { lead: "Your friend's", word: "birthday", tail: ", planned.", sub: "Pick a few spots, invite everyone, and Leaf gets them to vote and books it. Keep it a surprise if you want.", cta: "Plan their birthday" },
+  friend: { lead: "Your friend's", word: "birthday", tail: ", planned.", sub: "Pick a few spots and invite everyone. Friends vote by text, Leaf books the table, and gifts can be waiting when they sit down. Keep it a surprise if you want.", cta: "Let Leaf plan it" },
   december: { lead: "Your December", word: "birthday", tail: ", not an afterthought.", sub: "No more \u201clet's celebrate after the holidays.\u201d Pick a few spots and a few nights, your friends vote by text, and Leaf books the table." },
   january: { lead: "Your January", word: "birthday", tail: ", easy to say yes to.", sub: "Everyone's broke and cold. Give them a few options and a vote, and Leaf books the table and sends the reminders." },
   "reel-weekend": { lead: "Your", word: "birthday", tail: " weekend, planned.", sub: "Pick a few plans across the weekend, from brunch to karaoke. Your friends say which ones they're in for, and Leaf handles the rest.", cta: "Plan my weekend" },
@@ -1291,6 +1291,17 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen }
               </button>
               <span className="text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app needed</span>
             </div>
+            {/* What Leaf does past the vote, as one strip: two rows of two on phones, one row on wider screens. */}
+            <ul className={`m-0 grid max-w-[560px] list-none grid-cols-2 gap-x-3 gap-y-2.5 border-y border-fm-line-dim px-1.5 py-2.5 sm:grid-cols-4 ${s.rise}`} style={{ animationDelay: "280ms" }} aria-label="What Leaf handles">
+              {[
+                { icon: <Check size={13} strokeWidth={2.5} aria-hidden />, color: "#c8f25a", t: "Votes by text" },
+                { icon: <Tag size={13} strokeWidth={2.5} aria-hidden />, color: GOLD, t: "Group deals" },
+                { icon: <Gift size={13} strokeWidth={2.5} aria-hidden />, color: "#b69cff", t: "Group gifting" },
+                { icon: <Receipt size={13} strokeWidth={2.5} aria-hidden />, color: "#ff7ab6", t: "Easy bill splitting" },
+              ].map((x) => (
+                <li key={x.t} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-bold"><span style={{ color: x.color }}>{x.icon}</span>{x.t}</li>
+              ))}
+            </ul>
             {/* Phones: the sample party right under the button (desktop has it beside the headline). */}
             <div className={`-my-2 lg:hidden ${s.rise}`} style={{ animationDelay: "300ms" }}><SamplePartyStage /></div>
             <ol className={`m-0 mt-2 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3 ${s.rise}`} style={{ animationDelay: "360ms" }}>
@@ -1351,15 +1362,28 @@ function SamplePartyStage() {
           {CONFETTI.slice(0, 5).map((c) => <span key={c} className="-ml-1.5 h-[30px] w-[30px] rounded-full border-[3px] border-fm-canvas" style={{ background: c }} />)}
         </div>
       </div>
-      <div className={`absolute right-5 top-[60px] flex w-[210px] flex-col gap-2 rounded-[20px] border border-fm-line-dim bg-fm-surface p-3 shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "6deg", animationDelay: "-1.5s" }}>
-        <img src="/photo-row/bar-night.jpg" alt="" className="h-[100px] w-full rounded-xl object-cover" />
-        <span className="text-[13px] font-bold">Private karaoke room</span>
-        <span className="-mt-1 text-[11px] text-fm-muted">3 votes</span>
+      {/* What Leaf does past the vote: a deal, a group gift, the split. */}
+      <div className={`absolute right-3 top-[50px] flex w-[220px] flex-col gap-1 rounded-[20px] border border-dashed p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ borderColor: GOLD, background: "#1e1a0e", ["--r" as string]: "5deg", animationDelay: "-1.5s" }}>
+        <span className="font-fm-mono text-[10px] font-bold tracking-[0.12em]" style={{ color: GOLD }}>BIRTHDAY DEAL</span>
+        <span className="font-fm-serif text-[24px] leading-[1.05]">15% off at Essex</span>
+        <span className="text-[12px] text-fm-ink-2">Leaf asked. Essex said yes.</span>
       </div>
-      <div className={`absolute right-[50px] top-[330px] max-w-[230px] rounded-[18px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[13px] leading-snug text-[#e4e7e5] shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "-3deg", animationDelay: "-3s" }}>
+      <div className={`absolute right-0 top-[190px] flex w-[240px] items-center gap-3 rounded-[20px] border border-[#4a3f6b] bg-[#1d1a2b] p-3 shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "-3deg", animationDelay: "-2.6s" }}>
+        <img src="/friend-mode/addons/gift-flowers.jpg" alt="" className="h-[72px] w-[72px] shrink-0 rounded-xl object-cover" />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-fm-mono text-[10px] font-bold tracking-[0.12em]" style={{ color: "#b69cff" }}>GROUP GIFT</span>
+          <span className="text-[14px] font-bold leading-tight">Flowers from all 8 of you</span>
+          <span className="text-[12px] text-fm-ink-2">$10 each · at the table</span>
+        </span>
+      </div>
+      <div className={`absolute right-[40px] top-[320px] max-w-[230px] rounded-[18px] rounded-bl-md bg-[#2a2f2c] px-4 py-3 text-[13px] leading-snug text-[#e4e7e5] shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ ["--r" as string]: "-3deg", animationDelay: "-3s" }}>
         Maya&apos;s birthday is coming up and Leaf is planning it. Pick where and when: leaf.link/…
       </div>
-      <img src="/birthday-cake-og.jpg" alt="" className={`absolute left-0 top-[400px] h-[170px] w-[170px] rounded-[32px] object-cover shadow-[0_30px_70px_rgba(0,0,0,0.5)] ${s.bob}`} style={{ ["--r" as string]: "-8deg", animationDelay: "-0.8s" }} />
+      <div className={`absolute left-0 top-[410px] flex w-[220px] flex-col gap-1.5 rounded-[20px] border border-fm-line bg-fm-surface p-3.5 shadow-[0_30px_70px_rgba(0,0,0,0.5)] ${s.bob}`} style={{ ["--r" as string]: "-5deg", animationDelay: "-0.8s" }}>
+        <span className="font-fm-mono text-[10px] font-bold tracking-[0.12em]" style={{ color: "#ff7ab6" }}>THE SPLIT</span>
+        <span className="text-[15px] font-bold">$51.50 each</span>
+        <span className="text-[12px] font-bold text-fm-accent">7 of 8 paid you back</span>
+      </div>
       <div className={`absolute right-[120px] top-[480px] rounded-2xl px-4 py-2.5 text-[13px] font-extrabold text-fm-canvas shadow-[0_20px_50px_rgba(0,0,0,0.4)] ${s.bob}`} style={{ background: GOLD, ["--r" as string]: "4deg", animationDelay: "-2.2s" }}>
         Sat · 7 can make it
       </div>
