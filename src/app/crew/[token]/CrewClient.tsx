@@ -519,7 +519,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {party && !inApp && me.status === "in" && (
               <PartyAppRow set={rounds.some((c) => c.state === "locked" || c.state === "booked")} />
             )}
-            {party?.deal && me.isOwner && !party.keepGoing && <PartyDealCard deal={party.deal} />}
+            {party?.deal && me.isOwner && !party.keepGoing && <PartyDealCard deal={party.deal} auth={auth} onDone={() => reload()} />}
             {/* The invite link lives here, so it's never lost after the first share. */}
             {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">

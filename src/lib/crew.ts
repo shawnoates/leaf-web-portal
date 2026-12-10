@@ -41,6 +41,9 @@ export type PartyDeal = {
   /** Only once it's unlocked. */
   code: string | null;
   state: "open" | "unlocked" | "expired";
+  /** A deal Leaf books: the planner took it (takePartyDeal), and when they'll get there ("20:30"). */
+  taken?: boolean;
+  arrival?: string | null;
 };
 
 export type DateOption = { date: string; time: string | null };
