@@ -46,6 +46,8 @@ interface VenueSearchProps {
    */
   extraOption?: (query: string) => { content: ReactNode; onSelect: () => void; first?: boolean } | null;
   autoFocus?: boolean;
+  /** Only businesses and landmarks: no cities, regions or street addresses (a party needs a venue). */
+  onlyPlaces?: boolean;
 }
 
 let googleMapsLoading = false;
@@ -102,6 +104,7 @@ export default function VenueSearch({
   autoResolveInitial = false,
   extraOption,
   autoFocus = false,
+  onlyPlaces = false,
 }: VenueSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const autocompleteRef = useRef<google.maps.places.AutocompleteService | null>(null);
@@ -189,7 +192,7 @@ export default function VenueSearch({
     }
 
     autocompleteRef.current.getPlacePredictions(
-      { input },
+      onlyPlaces ? { input, types: ["establishment"] } : { input },
       (predictions, status) => {
         if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
           setSuggestions(predictions);
@@ -202,7 +205,7 @@ export default function VenueSearch({
         }
       }
     );
-  }, []);
+  }, [onlyPlaces]);
 
   const handleSelect = (prediction: google.maps.places.AutocompletePrediction) => {
     const venueName = prediction.structured_formatting.main_text;

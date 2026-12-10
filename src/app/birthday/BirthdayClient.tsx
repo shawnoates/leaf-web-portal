@@ -860,6 +860,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   value={ownQuery}
                   onChange={setOwnQuery}
                   placeholder="Know a spot? Search for it"
+                  onlyPlaces
                   className={`${field} pl-11`}
                   onSelect={(v) => {
                     setOwnQuery("");
