@@ -464,10 +464,19 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
     if (!on && dates.length >= MAX_DATES) return showLimit("dates");
     setDates((list) => on ? list.filter((x) => x.date !== d.date) : [...list, d].sort((a, b) => a.date.localeCompare(b.date)));
   };
-  const addOtherDay = () => {
+  // A day picked by hand that's months past the birthday (Dec 10, 2026: told "after today" on her birthday, someone moved the year on).
+  const [farDay, setFarDay] = useState("");
+  const addOtherDay = (sure = false) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(otherDay)) return;
-    const today = new Date().toISOString().slice(0, 10);
-    if (otherDay <= today) { setError("Pick a day after today."); return; }
+    // Today in their own time zone (not UTC, which is already tomorrow on a US evening).
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const tonightOk = otherDay === today && (ideas || []).some((o) => o.date === today);
+    if (otherDay < today || (otherDay === today && !tonightOk)) { setError("Pick a day after today."); return; }
+    const bdayYmd = (ideas || []).find((o) => o.birthday)?.date || (bdayAt ? `${bdayAt.getFullYear()}-${String(bdayAt.getMonth() + 1).padStart(2, "0")}-${String(bdayAt.getDate()).padStart(2, "0")}` : "");
+    const daysAfter = bdayYmd ? (new Date(`${otherDay}T12:00:00`).getTime() - new Date(`${bdayYmd}T12:00:00`).getTime()) / 86_400_000 : 0;
+    if (!sure && daysAfter > 60) { setFarDay(otherDay); return; }
+    setFarDay("");
     toggleDate({ date: otherDay, time: DEFAULT_TIME });
     setOtherDay("");
   };
@@ -974,11 +983,24 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                 <div className="flex items-center gap-2">
                   <label className="sr-only" htmlFor="other-day">Another day</label>
                   <input id="other-day" type="date" value={otherDay} onChange={(e) => setOtherDay(e.target.value)} className={`${field} h-11 flex-1 font-normal`} />
-                  <button type="button" onClick={addOtherDay} disabled={!otherDay} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-fm-line px-4 text-[13px] font-semibold text-fm-ink-2 disabled:opacity-50">
+                  <button type="button" onClick={() => addOtherDay()} disabled={!otherDay} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-fm-line px-4 text-[13px] font-semibold text-fm-ink-2 disabled:opacity-50">
                     <Plus size={15} aria-hidden /> Add
                   </button>
                 </div>
               ) : null}
+              {farDay && (
+                <div className="flex flex-col gap-2 rounded-2xl border border-fm-line bg-fm-surface p-3" role="alert">
+                  <p className="m-0 text-[14px] font-semibold">{new Date(`${farDay}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} is months after the birthday. Did you mean one of these?</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(ideas || []).slice(0, 3).map((o) => (
+                      <button key={o.date} type="button" onClick={() => { setFarDay(""); setOtherDay(""); if (!dates.some((x) => x.date === o.date)) toggleDate({ date: o.date, time: DEFAULT_TIME }); }} className="h-10 rounded-full border border-fm-accent px-4 text-[13.5px] font-bold text-fm-ink">
+                        {shortDay(o.date)}{o.birthday ? " 🎂" : ""}
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => addOtherDay(true)} className="h-10 rounded-full px-3 text-[13px] font-semibold text-fm-ink-2 underline">Keep {new Date(`${farDay}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</button>
+                  </div>
+                </div>
+              )}
               {/* The extras, one line: times, another day, and who decides each open on a tap. */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px] text-fm-ink-2">
                 {dates.length > 0 && !showTimes && (
