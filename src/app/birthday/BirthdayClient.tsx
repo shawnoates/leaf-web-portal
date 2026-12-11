@@ -489,18 +489,19 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
   // The sign-in step's checklist: what they've told Leaf so far, in their words.
   const anyOf = (items: string[]) => items.length <= 1 ? items[0] || "" : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
   const allOf = (items: string[]) => items.length <= 1 ? items[0] || "" : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-  const doneRows: { label: string; value: string }[] = (() => {
-    const rows: { label: string; value: string }[] = [];
+  // `note`: what saving gets them for that row (Leaf goes after a deal at their spots: a try, not a promise).
+  const doneRows: { label: string; value: string; note?: string }[] = (() => {
+    const rows: { label: string; value: string; note?: string }[] = [];
     if (bdayYmd) rows.push({ label: forOther ? "Their birthday" : "Birthday", value: `${first ? `${first} · ` : ""}${shortDay(bdayYmd)}` });
     const vibe = allOf(kinds.map((k) => PARTY_KINDS.find((x) => x.key === k)?.label || k).map((l, i) => (i ? l.toLowerCase() : l)));
     const people = `${SIZES.find((b) => b.value === size)?.label || size} people`;
     const typed = vibeText.trim();
     rows.push({ label: "The vibe", value: [vibe, typed, people].filter(Boolean).join(" · ") });
     if (weekendMode) {
-      rows.push({ label: "The weekend", value: weekendLine(sortedPlansFor(plans)) });
+      rows.push({ label: "The weekend", value: weekendLine(sortedPlansFor(plans)), note: "Leaf looks for group deals at your spots" });
     } else {
       const names = picked.map((p) => p.name);
-      if (names.length) rows.push({ label: names.length > 1 ? "Spots friends vote on" : "The spot", value: anyOf(names) });
+      if (names.length) rows.push({ label: names.length > 1 ? "Spots friends vote on" : "The spot", value: anyOf(names), note: names.length > 1 ? "Leaf looks for a group deal at these" : "Leaf looks for a group deal here" });
       const nights = dates.map((d) => shortDay(d.date));
       if (nights.length) rows.push({ label: nights.length > 1 ? "Nights friends vote on" : "The night", value: anyOf(nights) });
     }
@@ -1166,6 +1167,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                       <span className="flex min-w-0 flex-col">
                         <span className="text-[12px] font-semibold text-fm-muted">{r.label}</span>
                         <span className="text-[15px] font-semibold leading-snug text-fm-ink">{r.value}</span>
+                        {r.note && <span className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: GOLD }}><Tag size={12} strokeWidth={2.5} aria-hidden />{r.note}</span>}
                       </span>
                     </li>
                   ))}
