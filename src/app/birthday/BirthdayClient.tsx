@@ -135,8 +135,9 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
   const [month, setMonth] = useState(0);
   const [day, setDay] = useState(0);
   // The ads only run in NYC: start there, and let them change it.
-  const [areaText, setAreaText] = useState("New York");
-  const [editingArea, setEditingArea] = useState(false);
+  // Asked on the first step (it used to start as "New York", so most picks were citywide, not near them).
+  const [areaText, setAreaText] = useState("");
+  const areaRef = useRef<HTMLInputElement>(null);
   const [center, setCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
   const [foundCenter, setFoundCenter] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -366,7 +367,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
       if (!first) return setError(forOther ? "What's their first name?" : "What's your first name?");
       if (!bday) return setError("Pick the month and day.");
       if (forOther && !cleanPhone(theirPhone)) return setError("Add their phone number (10 digits).");
-      if (!center && !areaText.trim()) { setEditingArea(true); return setError("Where do you want to celebrate? A neighborhood works."); }
+      if (!center && !areaText.trim()) { areaRef.current?.focus(); return setError("Where do you want to celebrate? A neighborhood works."); }
       return go("vibe");
     }
     if (step === "vibe") return go("size");
@@ -674,27 +675,16 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   </p>
                 </div>
               )}
-              {editingArea ? (
-                <>
-                  <label className="flex flex-col gap-2">
-                    <span className={label}>Where do you want to celebrate?</span>
-                    <span className="relative block">
-                      <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
-                      <input autoFocus className={`${field} pl-11`} value={areaText} onChange={(e) => { setAreaText(e.target.value); setCenter(null); setFoundCenter(null); }} placeholder="Neighborhood or city" autoComplete="address-level2" />
-                    </span>
-                  </label>
-                  <button type="button" onClick={locate} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
-                    <LocateFixed size={15} aria-hidden /> {locating ? "Finding you…" : "Use my location"}
-                  </button>
-                </>
-              ) : (
-                // Already filled in (New York): one line, open to change it.
-                <p className="m-0 flex items-center gap-2 text-[15px] text-fm-ink-2">
-                  <MapPin size={16} className="shrink-0 text-fm-accent" aria-hidden />
-                  <span>Celebrating in <span className="font-bold text-fm-ink">{areaText.trim() || "New York"}</span></span>
-                  <button type="button" onClick={() => setEditingArea(true)} className="font-semibold text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">Change</button>
-                </p>
-              )}
+              <label className="flex flex-col gap-2">
+                <span className={label}>Where do you want to celebrate?</span>
+                <span className="relative block">
+                  <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
+                  <input ref={areaRef} className={`${field} pl-11`} value={areaText} onChange={(e) => { setAreaText(e.target.value); setCenter(null); setFoundCenter(null); }} placeholder="Neighborhood or city, like Park Slope" autoComplete="address-level2" enterKeyHint="next" />
+                </span>
+              </label>
+              <button type="button" onClick={locate} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
+                <LocateFixed size={15} aria-hidden /> {locating ? "Finding you…" : "Use my location"}
+              </button>
             </>
           )}
 
