@@ -482,6 +482,19 @@ function previewPrompt(): string | null {
   return null;
 }
 
+/**
+ * The signed link's user, token and digest send. Texted and emailed links
+ * carry them in the query (/me?u=&t=&s=). The app's web view gets them in the
+ * fragment (/me#u=&t=&s=): a fragment never reaches the server, so every open
+ * asks for the same URL and the CDN answers with the cached page.
+ */
+function linkParams(): { uid: string | null; token: string | null; sendId: string | null } {
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const from = hash.get("t") && hash.get("u") ? hash : query;
+  return { uid: from.get("u"), token: from.get("t"), sendId: from.get("s") };
+}
+
 function getCachedDashboard(): Dashboard | null {
   if (typeof window === "undefined") return null;
   try {
@@ -686,7 +699,9 @@ export default function MeClient() {
     url.searchParams.delete("t");
     url.searchParams.delete("u");
     url.searchParams.delete("s");
-    window.history.replaceState(null, "", url.pathname + url.search);
+    // The fragment goes only when it was the link's own (see linkParams).
+    const hash = new URLSearchParams(url.hash.slice(1)).has("t") ? "" : url.hash;
+    window.history.replaceState(null, "", url.pathname + url.search + hash);
   }, []);
 
   /** Become the link's user. The dashboard cache belongs to whoever was signed
@@ -730,11 +745,9 @@ export default function MeClient() {
     let cancelled = false;
     (async () => {
       try {
-        const token = new URLSearchParams(window.location.search).get("t");
-        const uid = new URLSearchParams(window.location.search).get("u");
-        // The weekly digest's DigestSend id — text or push. The server stamps
-        // the send clicked on its first view only.
-        const sendId = new URLSearchParams(window.location.search).get("s");
+        // `sendId` is the weekly digest's DigestSend id — text or push. The
+        // server stamps the send clicked on its first view only.
+        const { token, uid, sendId } = linkParams();
         // Analytics: count the view. `fromLink` = arrived via a signed link
         // (has both u+t). Fire-and-forget.
         if (!trackedRef.current) {
