@@ -773,13 +773,13 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
               <h1 className={question}>
                 {places === null ? `Leaf is finding spots${nearArea}…`
                   : areaMissing ? "Where's the party?"
-                  : places.length && leafPicked ? `Leaf's top picks${nearArea}`
+                  : places.length && leafPicked ? `Leaf picked ${leafPicked === 1 ? "a spot" : "two spots"}${nearArea}`
                   : places.length ? `Leaf found ${places.filter((p) => p.nearby !== false).length || places.length} spots${places.some((p) => p.nearby !== false) ? nearArea : " around town"}` : "Nothing came up"}
               </h1>
               <p className="-mt-2 m-0 text-[15px] text-fm-ink-2">
                 {areaMissing ? `Leaf couldn't find "${areaText.trim()}" on the map. Try a city or neighborhood name, or use your location.`
                   : places?.length === 0 ? "Try another vibe or a different neighborhood."
-                  : leafPicked ? `Leaf picked ${leafPicked === 1 ? "one" : "two"} to start. Tap to swap or add more (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`
+                  : leafPicked ? `Keep ${leafPicked === 1 ? "it" : "them"}, or tap another to add it (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`
                   : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
               {moving ? (
@@ -810,19 +810,11 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   ? Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-[260px] w-[min(240px,72vw)] shrink-0 rounded-[22px] lg:w-auto ${s.shimmer}`} aria-hidden />)
                   : shown.map((p, i) => {
                     const n = picked.findIndex((x) => x.placeId === p.placeId);
-                    return (
-                      <button
-                        key={p.placeId}
-                        type="button"
-                        data-place={p.placeId}
-                        aria-pressed={n >= 0}
-                        onClick={() => togglePlace(p)}
-                        onMouseEnter={() => setActivePlace(p.placeId)}
-                        onFocus={() => setActivePlace(p.placeId)}
-                        className={`relative w-[min(240px,72vw)] shrink-0 snap-start overflow-hidden rounded-[22px] bg-fm-surface text-left transition lg:w-auto ${n >= 0 ? "ring-2 ring-fm-accent" : "ring-1 ring-fm-line-dim hover:ring-fm-line"} ${s.flip}`}
-                        style={{ animationDelay: `${i * 70}ms` }}
-                      >
-                        <div className="relative h-[150px] bg-fm-card">
+                    // A picked card doesn't unpick on a tap (people tapped Leaf's two to look, and lost them):
+                    // it gets its own Remove. A card that isn't picked is one button that adds it.
+                    const body = (
+                      <>
+                        <div className="relative h-[150px] w-full bg-fm-card">
                           {p.photo && <img src={p.photo} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
                           {p.nearby === false ? (
                             <span className="absolute left-2.5 top-2.5 rounded-lg px-2 py-1 text-[11px] font-bold text-fm-canvas" style={{ background: "#ff7ab6" }}>Worth the trip</span>
@@ -835,7 +827,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                             {n >= 0 ? n + 1 : ""}
                           </span>
                         </div>
-                        <div className="flex flex-col gap-1 px-3.5 pb-3.5 pt-3">
+                        <div className="flex w-full min-w-0 flex-col gap-1 px-3.5 pb-3.5 pt-3">
                           <span className="truncate text-[16px] font-extrabold">{p.name}</span>
                           <span className="truncate text-[12.5px] text-fm-muted">
                             {[p.category || p.kindLabel, p.price, miles(p.distanceKm) || p.shortAddress?.split(",")[0]].filter(Boolean).join(" · ")}
@@ -843,12 +835,34 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                           {p.nearby === false && p.why ? <span className="truncate text-[12px] font-semibold" style={{ color: "#ff7ab6" }}>{p.why}</span>
                             : p.rating && <span className="inline-flex items-center gap-1 text-[12px] text-fm-ink-2"><Star size={12} className="fill-current text-[#f5c84b]" aria-hidden />{p.rating.toFixed(1)} ({p.reviews.toLocaleString()})</span>}
                         </div>
-                      </button>
+                      </>
+                    );
+                    return (
+                      <div
+                        key={p.placeId}
+                        data-place={p.placeId}
+                        onMouseEnter={() => setActivePlace(p.placeId)}
+                        onFocus={() => setActivePlace(p.placeId)}
+                        className={`relative flex w-[min(240px,72vw)] shrink-0 snap-start flex-col overflow-hidden rounded-[22px] bg-fm-surface text-left transition lg:w-auto ${n >= 0 ? "ring-2 ring-fm-accent" : "ring-1 ring-fm-line-dim hover:ring-fm-line"} ${s.flip}`}
+                        style={{ animationDelay: `${i * 70}ms` }}
+                      >
+                        {n >= 0 ? (
+                          <>
+                            {body}
+                            <div className="mt-auto flex items-center justify-between pb-1.5 pl-3.5 pr-1.5">
+                              <span className="text-[12.5px] font-extrabold text-fm-accent">Picked</span>
+                              <button type="button" onClick={() => togglePlace(p)} aria-label={`Remove ${p.name}`} className="h-9 rounded-full px-3 text-[12.5px] font-bold text-fm-ink-2 underline underline-offset-4 transition hover:text-fm-ink">Remove</button>
+                            </div>
+                          </>
+                        ) : (
+                          <button type="button" onClick={() => togglePlace(p)} aria-label={`Add ${p.name}`} className="flex w-full flex-1 flex-col text-left">{body}</button>
+                        )}
+                      </div>
                     );
                   })}
               </div>
               {limitNote === "places" && (
-                <p className="-mt-1 m-0 text-[13.5px] font-semibold text-fm-accent" role="status">That&apos;s {MAX_PLACES}, the most. Tap a picked spot to swap it out.</p>
+                <p className="-mt-1 m-0 text-[13.5px] font-semibold text-fm-accent" role="status">That&apos;s {MAX_PLACES}, the most. Remove one to swap it out.</p>
               )}
               {picked.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -1225,7 +1239,9 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
               <button type="button" className={primary} disabled={busy} onClick={next}>
                 {busy ? "Planning…" : step === "about" || step === "vibe" ? "Next"
                   : step === "size" ? "Find my spots"
-                  : step === "picks" ? (picked.length ? `Next · ${picked.length} of ${MAX_PLACES} picked` : "Pick at least one")
+                  : step === "picks" ? (!picked.length ? "Pick at least one"
+                    : leafPicked ? `Keep ${leafPicked === 1 ? "this one" : "these two"}, pick the ${weekendMode ? "weekend" : "nights"}`
+                    : `Next with ${picked.length} spot${picked.length === 1 ? "" : "s"}`)
                   : step === "dates" ? (weekendMode ? "Next · build the weekend" : forOther ? (first ? `Save ${possessive(first)} party` : "Save their party") : "Save my party")
                   : step === "weekend" ? `Next · ${plans.length} plans, invite people`
                   : "Next"}
