@@ -2017,6 +2017,8 @@ function CycleCard({
   // like a birthday ("Meet up with Shawn at Ramirez Al Carbon", then the place and address).
   const planHead = settled && !bday && !hapTitle && c.venue?.name && c.planTitle ? c.planTitle : null;
   const placeUnder = Boolean(bday || planHead);
+  // Voting on the place too: no one place heads the card (nor "Your pick") until the vote picks it.
+  const placeVote = c.state === "polling" && (c.placeOptions?.length ?? 0) > 1;
 
   return (
     <Card className="flex flex-col gap-4 lg:gap-5">
@@ -2039,7 +2041,7 @@ function CycleCard({
             <Mono className="text-fm-accent">{c.eventWindow.kind === "movie" ? "Movie" : "Event"} · {c.eventWindow.title}</Mono>
           )}
           {c.withCrew && <Mono className="text-fm-accent">With {c.withCrew}</Mono>}
-          {c.pickedBy && <Mono className="text-fm-accent">{c.pickedBy === "you" ? "Your pick" : `${c.pickedBy}\u2019s pick`}</Mono>}
+          {c.pickedBy && !placeVote && <Mono className="text-fm-accent">{c.pickedBy === "you" ? "Your pick" : `${c.pickedBy}\u2019s pick`}</Mono>}
           {c.theme?.label && (
             <span className="flex items-center gap-1">
               <Mono className="text-fm-accent">Theme · {c.theme.label}</Mono>
@@ -2065,7 +2067,7 @@ function CycleCard({
             <a href={`/p/${c.planId}${c.myInviteId ? `?n=${c.myInviteId}` : ""}`} className="w-fit hover:underline decoration-fm-line underline-offset-4">
               <h2 className={`m-0 font-fm-serif font-normal leading-[1.05] ${planHead && planHead.length > 26 ? "text-[28px] lg:text-[34px]" : "text-[34px] lg:text-[40px]"}`}>{bday || hapTitle || planHead || c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
             </a>
-          ) : c.state === "picking" && (c.proposedPlaces?.length ?? 0) > 1 ? (
+          ) : placeVote || (c.state === "picking" && (c.proposedPlaces?.length ?? 0) > 1) ? (
             // A party before its vote: several spots are on the table, so no one place in the title.
             <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">Up for a vote</h2>
           ) : placeHref ? (
@@ -2085,6 +2087,8 @@ function CycleCard({
           <p className="m-0 text-sm text-fm-muted">
             {placeUnder && c.chosenOption
               ? [chosen?.dow, timeLabel(c.chosenOption.time)].filter(Boolean).join(" · ")
+              : placeVote
+              ? `${c.placeOptions!.length} places · ${c.options.length} ${c.options.length === 1 ? "day" : "days"}`
               : settled && c.chosenOption
               ? [hapTitle && !titleNamesPlace ? `at ${c.venue?.name}` : null, chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
               : c.venue?.address && placeHref
