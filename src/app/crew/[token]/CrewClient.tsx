@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, Smartphone, UserPlus, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, Smartphone, Tag, UserPlus, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlaces";
 import Parse from "@/lib/parse-client";
@@ -525,6 +525,13 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               <PartyAppRow set={rounds.some((c) => c.state === "locked" || c.state === "booked")} />
             )}
             {party?.deal && me.isOwner && !party.keepGoing && <PartyDealCard deal={party.deal} auth={auth} onDone={() => reload()} />}
+            {/* No deal yet: say that Leaf's team is out asking (they are, by hand: Analytics › Ads › Needs a nudge). */}
+            {party && !party.deal && me.isOwner && !party.keepGoing && open.some((c) => c.state === "picking" || c.state === "polling") && (
+              <p className="m-0 flex items-start gap-2.5 rounded-2xl bg-fm-surface px-4 py-3 text-[14px] leading-snug text-fm-ink-2">
+                <Tag size={16} className="mt-0.5 shrink-0 text-fm-accent" aria-hidden />
+                <span><b className="text-fm-ink">Leaf is asking your spots for a birthday deal.</b> Our team reaches out to them for you. If one offers something, like a reserved section or a free round, it shows up here and we text you.</span>
+              </p>
+            )}
             {/* The invite link lives here, so it's never lost after the first share. */}
             {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
@@ -1823,6 +1830,49 @@ function bookingTips(size: number | null): string {
   return "Saturdays fill up, so book a week ahead.";
 }
 
+/**
+ * A party started without a spot ("Not sure yet" on /birthday): the planner
+ * searches and adds 1–4 places (setPartyPlaces); several go to the guests'
+ * vote. Guests see that the spot is still coming.
+ */
+function PartyAddSpots({ isOwner, busy, onSave }: { isOwner: boolean; busy: boolean; onSave: (places: { placeId: string; name: string; address: string | null }[]) => void }) {
+  const [query, setQuery] = useState("");
+  const [list, setList] = useState<{ placeId: string; name: string; address: string | null }[]>([]);
+  if (!isOwner) {
+    return <p className="m-0 rounded-2xl bg-fm-surface px-4 py-3 text-[14px] text-fm-ink-2">The spot is still being picked. Say which nights work, and you&apos;ll hear where once it&apos;s set.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-2.5 rounded-2xl border border-fm-accent/60 bg-fm-surface p-4">
+      <span className="text-[16px] font-extrabold">Where&apos;s the party?</span>
+      <span className="text-[13.5px] text-fm-ink-2">Add 1–4 spots. With more than one, your friends vote. Leaf&apos;s team will ask them for a birthday deal.</span>
+      <VenueSearch
+        value={query}
+        onChange={setQuery}
+        placeholder="Search for a spot"
+        onlyPlaces
+        className="h-12 w-full rounded-xl border border-fm-line bg-fm-canvas px-4 text-[15px] text-fm-ink outline-none focus:border-fm-accent"
+        onSelect={(v) => {
+          setQuery("");
+          setList((l) => (l.some((x) => x.placeId === v.placeId) || l.length >= 4 ? l : [...l, { placeId: v.placeId, name: v.name, address: v.address || null }]));
+        }}
+      />
+      {list.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {list.map((p) => (
+            <span key={p.placeId} className="inline-flex items-center gap-1.5 rounded-full border border-fm-accent py-1 pl-3 pr-1.5 text-[13px] font-bold">
+              {p.name}
+              <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setList((l) => l.filter((x) => x.placeId !== p.placeId))} className="flex h-6 w-6 items-center justify-center rounded-full text-fm-ink-2 hover:text-fm-ink">×</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <button type="button" disabled={!list.length || busy} onClick={() => onSave(list)} className="h-11 w-full rounded-full bg-fm-accent text-[14.5px] font-extrabold text-fm-canvas disabled:opacity-50 sm:w-fit sm:px-6">
+        {busy ? "Saving…" : list.length > 1 ? `Put these ${list.length} to a vote` : list.length ? `Make it ${list[0].name}` : "Add a spot"}
+      </button>
+    </div>
+  );
+}
+
 function CycleCard({
   cycle: c, names, members, busy, onAct, auth, quorum, joined, calendarSynced, onConnectCalendar, hostRotation = false, isOwner = false, canSkip = false, crewId = "", meName = "", partySize,
 }: {
@@ -2072,6 +2122,7 @@ function CycleCard({
               );
             })}
           </div>
+          {c.placesLater && <PartyAddSpots isOwner={isOwner} busy={busy === "partyPlaces"} onSave={(list) => onAct("partyPlaces", () => run("setPartyPlaces", auth, { places: list }))} />}
           {(c.proposedPlaces?.length ?? 0) > 0 && (
             <>
               <Mono className="text-[10px] text-fm-muted">{(c.proposedPlaces?.length ?? 0) > 1 ? "The spots on the vote" : "The spot"}</Mono>

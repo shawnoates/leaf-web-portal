@@ -161,6 +161,22 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
   const [picked, setPicked] = useState<PartyPlace[]>([]);
   // How many of the picks Leaf made (they start picked); 0 once the person changes them.
   const [leafPicked, setLeafPicked] = useState(0);
+  // "Not sure yet": on to the nights with no spot; the planner adds it from the party page (setPartyPlaces).
+  // Dec 12, 2026: most people who left /birthday left here, after turning Leaf's picks down.
+  const [placesLater, setPlacesLater] = useState(false);
+  const ownSearchRef = useRef<HTMLDivElement>(null);
+  const pickLater = () => {
+    picksOnce("later");
+    setError("");
+    setPlacesLater(true);
+    setWeekendMode(false);
+    go("dates");
+  };
+  const openSearch = () => {
+    picksOnce("search_open");
+    ownSearchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    ownSearchRef.current?.querySelector("input")?.focus();
+  };
   const pickedRef = useRef<PartyPlace[]>([]);
   useEffect(() => { pickedRef.current = picked; }, [picked]);
   // The card in view or under the pointer (its pin lifts on the map).
@@ -411,6 +427,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
         name: first,
         birthday: bday,
         places: weekendMode ? [] : picked.map(placeArg),
+        placesLater: !weekendMode && picked.length === 0 && placesLater,
         options: weekendMode ? [] : dates,
         weekend: weekendMode && weekend ? {
           start: weekend.start,
@@ -773,6 +790,12 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   : leafPicked ? `Keep ${leafPicked === 1 ? "it" : "them"}, or tap another to add it (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`
                   : `Pick the ones you'd love (up to ${MAX_PLACES}). Your friends choose from these.${places?.some((p) => p.nearby === false) ? " The pink ones are a short trip, and worth it." : ""}`}
               </p>
+              {places !== null && !areaMissing && (
+                <p className="-mt-1 m-0 flex items-start gap-2 rounded-2xl bg-fm-surface px-3.5 py-2.5 text-[13.5px] leading-snug text-fm-ink-2">
+                  <Tag size={15} className="mt-0.5 shrink-0 text-fm-accent" aria-hidden />
+                  <span><b className="text-fm-ink">Leaf asks your spots for a birthday deal.</b> Our team reaches out to the places you pick, like a reserved section or a free round, and tells you what they offer.</span>
+                </p>
+              )}
               {moving ? (
                 <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); searchArea(moveText); }}>
                   <span className="flex items-center gap-2">
@@ -855,6 +878,19 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
               {limitNote === "places" && (
                 <p className="-mt-1 m-0 text-[13.5px] font-semibold text-fm-accent" role="status">That&apos;s {MAX_PLACES}, the most. Remove one to swap it out.</p>
               )}
+              {places !== null && !areaMissing && picked.length === 0 && (
+                <div className="flex flex-col gap-2 rounded-2xl border border-fm-line p-3.5" role="status">
+                  <span className="text-[14.5px] font-bold">None of these feel right?</span>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={openSearch} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-fm-accent px-4 text-[13.5px] font-extrabold text-fm-canvas">
+                      <Search size={15} aria-hidden /> Search for your spot
+                    </button>
+                    <button type="button" onClick={pickLater} className="h-10 rounded-full border border-fm-line px-4 text-[13.5px] font-bold text-fm-ink">
+                      Not sure yet, pick it later
+                    </button>
+                  </div>
+                </div>
+              )}
               {picked.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={label}>Picked</span>
@@ -868,7 +904,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
               {places && shown.length > 0 && (
                 <PartyPicksMap places={shown} picked={picked.map((p) => p.placeId)} center={center || foundCenter} active={activePlace} onPin={showCard} onSearchArea={searchMapArea} />
               )}
-              <div className="relative">
+              <div className="relative" ref={ownSearchRef}>
                 <Search size={16} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-fm-muted" aria-hidden />
                 <VenueSearch
                   value={ownQuery}
@@ -899,7 +935,10 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
           {step === "dates" && (
             <>
               <h1 className={question}>{weekendMode ? "Which weekend?" : "Which nights could work?"}</h1>
-              {(weekends?.length ?? 0) > 0 && <div className="grid grid-cols-2 gap-1 rounded-full bg-[#16231e] p-1" role="radiogroup" aria-label="One night or a weekend">
+              {picked.length === 0 && placesLater && (
+                <p className="-mt-2 m-0 text-[14px] text-fm-ink-2">No spot yet, that&apos;s fine. You&apos;ll pick it on your party page, and Leaf&apos;s team will ask it for a birthday deal.</p>
+              )}
+              {(weekends?.length ?? 0) > 0 && picked.length > 0 && <div className="grid grid-cols-2 gap-1 rounded-full bg-[#16231e] p-1" role="radiogroup" aria-label="One night or a weekend">
                 {([{ v: false, t: "One night" }, { v: true, t: "A whole weekend" }] as const).map((o) => (
                   <button
                     key={o.t}

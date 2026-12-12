@@ -148,6 +148,8 @@ export async function createBirthdayParty(params: {
   name: string;
   birthday: string;
   places: { placeId: string; name: string; address: string | null; lat: number | null; lng: number | null }[];
+  /** "Not sure yet": no places now; the planner adds them from the party page (setPartyPlaces). */
+  placesLater?: boolean;
   options: { date: string; time: string }[];
   decider: "host" | "vote";
   partySize: number;

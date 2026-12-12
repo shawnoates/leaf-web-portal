@@ -96,6 +96,8 @@ export type EventMatch = {
 export type CycleState = "picking" | "polling" | "locked" | "booked" | "done" | "skipped" | "cancelled";
 
 export type CycleView = {
+  /** A party started without a spot ("Not sure yet" on /birthday): the planner adds it (setPartyPlaces). */
+  placesLater?: boolean;
   /** A party round before its vote opens: the places on the table (names). */
   proposedPlaces?: (string | PartyPlaceInfo)[] | null;
   /** A set night at a time its place is closed (its opening hours). */
