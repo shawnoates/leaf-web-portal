@@ -740,9 +740,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 auth={auth}
                 calendarId={crew.id}
                 isOwner={me.isOwner}
-                book={book}
+                book={[...happenings, ...book]}
                 names={names}
                 fixedPlace={Boolean(fixedPlace)}
+                rhythmDays={crew.rhythmDays || 7}
                 onAddPlan={(date) => {
                   setProposeDate(date);
                   setProposing(true);

@@ -103,7 +103,8 @@ export type LineupSlot = {
   roundStartsOn: string;
   cycle: { cycleId: string; state: string; mine: boolean; startedById: string | null; venueName: string | null; title: string | null } | null;
   skipped: boolean;
-  place: { locationId: string; name: string } | null;
+  /** Picked ahead from the book; a happening (spotId) keeps its title. */
+  place: { locationId: string; name: string; spotId?: string | null; title?: string | null } | null;
 };
 
 export type CycleView = {

@@ -19,6 +19,24 @@ const STATE_WORDS: Record<string, string> = {
   booked: "Booked",
 };
 
+/** A happening's days, 'YYYY-MM-DD', or null for a plain place. */
+function daysOf(b: BookSpot): { start: string; end: string } | null {
+  const ymd = (v: BookSpot["eventDate"]) => (v ? new Date(typeof v === "string" ? v : v.iso).toLocaleDateString("en-CA") : null);
+  const start = b.eventStart || b.eventEnd || ymd(b.eventDate ?? null);
+  if (!start) return null;
+  const end = b.eventEnd && b.eventEnd >= start ? b.eventEnd : start;
+  return { start, end };
+}
+
+/** Does a happening reach this week (half a rhythm either side)? Same rule as the server's. */
+function fitsWeek(b: BookSpot, date: string, rhythmDays: number) {
+  const w = daysOf(b);
+  if (!w) return true;
+  const half = Math.floor(rhythmDays / 2);
+  const shift = (d: number) => { const t = new Date(`${date}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
+  return w.start <= shift(half) && w.end >= shift(-half);
+}
+
 function dayOf(ymd: string) {
   const d = new Date(`${ymd}T12:00:00`);
   return {
@@ -28,7 +46,7 @@ function dayOf(ymd: string) {
   };
 }
 
-export default function CrewLineup({ slots, auth, calendarId, isOwner, book, names, fixedPlace, onAddPlan, onChanged }: {
+export default function CrewLineup({ slots, auth, calendarId, isOwner, book, names, fixedPlace, rhythmDays, onAddPlan, onChanged }: {
   slots: LineupSlot[];
   auth: CrewAuth;
   calendarId: string;
@@ -37,19 +55,22 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
   names: Record<string, string>;
   /** The crew always meets at one place: no place to pick ahead. */
   fixedPlace: boolean;
+  rhythmDays: number;
   onAddPlan: (date: string) => void;
   onChanged: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const places = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed).slice(0, 8);
+  // Places and happenings from the book (a happening only on the week its days reach).
+  const usable = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed);
+  const choicesFor = (date: string) => usable.filter((b) => fitsWeek(b, date, rhythmDays)).slice(0, 10);
 
-  const edit = async (date: string, action: "skip" | "unskip" | "place" | "clearPlace", locationId?: string) => {
+  const edit = async (date: string, action: "skip" | "unskip" | "place" | "clearPlace", pick?: BookSpot) => {
     setBusy(`${date}:${action}`);
     setError("");
     try {
-      await run("editCrewLineup", auth, { calendarId, date, action, ...(locationId ? { locationId } : {}) });
+      await run("editCrewLineup", auth, { calendarId, date, action, ...(pick ? { spotId: pick.spotId, locationId: pick.locationId } : {}) });
       setPicking(null);
       await onChanged();
     } catch (err) {
@@ -70,10 +91,11 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
           const who = c?.mine ? `${(names[c.startedById || ""] || "A member").split(" ")[0]}’s plan` : null;
           const title = c
             ? c.title || c.venueName || "Being planned"
-            : s.skipped ? "Skipped" : s.place ? s.place.name : "Leaf plans this one";
+            : s.skipped ? "Skipped" : s.place ? (s.place.title ? `${s.place.title} · ${s.place.name}` : s.place.name) : "Leaf plans this one";
           const sub = c
             ? [who, STATE_WORDS[c.state] || null].filter(Boolean).join(" · ")
             : s.skipped ? "No night this week"
+            : s.place?.title ? `Leaf polls the date around its days (planning starts ${dayOf(s.roundStartsOn).short})`
             : s.place ? `Leaf picks the date around then (planning starts ${dayOf(s.roundStartsOn).short})`
             : `Planning starts around ${dayOf(s.roundStartsOn).short}`;
           const open = !c;
@@ -114,28 +136,35 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
                   )}
                 </div>
               )}
-              {picking === s.date && (
+              {picking === s.date && (() => {
+                const choices = choicesFor(s.date);
+                return (
                 <div className="flex flex-col gap-2 pl-[58px]">
-                  {places.length ? (
+                  {choices.length ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {places.map((b) => (
+                      {choices.map((b) => {
+                        const on = s.place?.spotId ? s.place.spotId === b.spotId : s.place?.locationId === b.locationId;
+                        const w = daysOf(b);
+                        return (
                         <button
                           key={b.spotId}
                           type="button"
                           disabled={busy !== null}
-                          aria-pressed={s.place?.locationId === b.locationId}
-                          onClick={() => void edit(s.date, "place", b.locationId!)}
-                          className={`max-w-full truncate rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${s.place?.locationId === b.locationId ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink-2 hover:border-fm-ink-2"}`}
+                          aria-pressed={on}
+                          onClick={() => void edit(s.date, "place", b)}
+                          className={`max-w-full truncate rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink-2 hover:border-fm-ink-2"}`}
                         >
-                          {b.name}
+                          {w ? `${b.eventTitle || b.name} · ${dayOf(w.start).short}${w.end !== w.start ? `–${dayOf(w.end).short}` : ""}` : b.name}
                         </button>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
-                    <p className="m-0 text-sm text-fm-muted">Add places to the book first, then pick one here.</p>
+                    <p className="m-0 text-sm text-fm-muted">Nothing in the book for this week yet. Add a place or a happening, then pick it here.</p>
                   )}
                 </div>
-              )}
+                );
+              })()}
             </li>
           );
         })}
