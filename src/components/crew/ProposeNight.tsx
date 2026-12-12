@@ -14,10 +14,17 @@ import { run, type BookSpot, type CrewAuth } from "@/lib/crew";
 /** A searched place (Google placeId) or one from the crew's book (Leaf locationId). */
 type Venue = { name: string; address: string; placeId: string | null; locationId?: string | null };
 
-export default function ProposeNight({ auth, book = [], onDone, onCancel }: { auth: CrewAuth; book?: BookSpot[]; onDone: () => Promise<void>; onCancel: () => void }) {
+export default function ProposeNight({ auth, book = [], initialDate = "", onDone, onCancel }: {
+  auth: CrewAuth;
+  book?: BookSpot[];
+  /** From the lineup: that week's date, ready to change. */
+  initialDate?: string;
+  onDone: () => Promise<void>;
+  onCancel: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [venue, setVenue] = useState<Venue | null>(null);
-  const [dates, setDates] = useState<string[]>([""]);
+  const [dates, setDates] = useState<string[]>([initialDate]);
   const [time, setTime] = useState("19:00");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

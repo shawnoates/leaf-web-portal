@@ -95,6 +95,17 @@ export type EventMatch = {
 
 export type CycleState = "picking" | "polling" | "locked" | "booked" | "done" | "skipped" | "cancelled";
 
+/** One week of the lineup: the night in the works there, else the organizer's edit ahead of time. */
+export type LineupSlot = {
+  /** The night's date, 'YYYY-MM-DD' (a night in the works: its own date). */
+  date: string;
+  /** About when Leaf starts that week's round. */
+  roundStartsOn: string;
+  cycle: { cycleId: string; state: string; mine: boolean; startedById: string | null; venueName: string | null; title: string | null } | null;
+  skipped: boolean;
+  place: { locationId: string; name: string } | null;
+};
+
 export type CycleView = {
   /** A party started without a spot ("Not sure yet" on /birthday): the planner adds it (setPartyPlaces). */
   placesLater?: boolean;
@@ -321,6 +332,8 @@ export type CrewPage = {
     birthdayThemes?: { userId: string; label: string; date: string }[];
     /** When Leaf starts the next round on its own (recurring crews that are on). */
     nextRoundAt?: string | null;
+    /** The next few nights on the crew's rhythm (server crew-lineup.js); null for one-time, trigger-only and party crews. */
+    lineup?: LineupSlot[] | null;
     /** A one-time crew after its night: offer "Do it again?". */
     lastOneTime?: { happened: boolean; venue: string | null; at: string | { iso: string } | null } | null;
     /**

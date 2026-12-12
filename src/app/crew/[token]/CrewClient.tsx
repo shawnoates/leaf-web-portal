@@ -24,6 +24,7 @@ import {
   Avatar, Button, Card, CrewShell, MoreFaces, CrewTopBar, DeadState, DisplayTitle, Eyebrow, Mono, SectionTitle, Spinner, useInApp, useCrewEmbedded,
 } from "@/components/crew/CrewShell";
 import ProposeNight from "@/components/crew/ProposeNight";
+import CrewLineup from "@/components/crew/CrewLineup";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
 import CrewMoneyCard from "@/components/crew/CrewMoneyCard";
@@ -142,6 +143,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [allPills, setAllPills] = useState(false);
   const [pace, setPace] = useState<string>(me.rhythmDays ? String(me.rhythmDays) : "");
   const [proposing, setProposing] = useState(false);
+  // "Add a plan" from a week of the lineup: the form opens on that week's date.
+  const [proposeDate, setProposeDate] = useState("");
   const inApp = useInApp();
   const [confirmLeave, setConfirmLeave] = useState(false);
   // Whoever started a crew deletes it rather than leaving it.
@@ -329,7 +332,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // Leaf starts each night on the crew's rhythm by itself; the only manual
   // path is a member bringing their own place and dates.
   const startButtons = (
-    <Button kind="ghost" onClick={() => setProposing(true)} small>
+    <Button kind="ghost" onClick={() => { setProposeDate(""); setProposing(true); }} small>
       Add a plan
     </Button>
   );
@@ -680,12 +683,16 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
 
             {canStart && !party && !proposing && !fixedPlace && <div className="flex lg:hidden">{startButtons}</div>}
             {proposing && (
+              <div id="add-a-plan" className="scroll-mt-6">
               <ProposeNight
+                key={proposeDate}
                 auth={auth}
                 book={book}
+                initialDate={proposeDate}
                 onDone={async () => { setProposing(false); await reload(); }}
                 onCancel={() => setProposing(false)}
               />
+              </div>
             )}
 
             {/* Before the next night's place is picked: give it a theme (ideas from
@@ -724,6 +731,25 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                   </div>
                 ))}
               </div>
+            )}
+
+            {/* The next few nights on the crew's rhythm: what's in each, and edits ahead of time. */}
+            {crew.lineup && crew.lineup.length > 0 && me.status === "in" && !party && (
+              <CrewLineup
+                slots={crew.lineup}
+                auth={auth}
+                calendarId={crew.id}
+                isOwner={me.isOwner}
+                book={book}
+                names={names}
+                fixedPlace={Boolean(fixedPlace)}
+                onAddPlan={(date) => {
+                  setProposeDate(date);
+                  setProposing(true);
+                  setTimeout(() => document.getElementById("add-a-plan")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+                }}
+                onChanged={reload}
+              />
             )}
 
             {/* One quick question between nights (the server holds it back while there's something to do). */}
