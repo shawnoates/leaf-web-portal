@@ -122,6 +122,49 @@ Afterwards, the morning-after recap asks the planner: "Did Charm Bar give you th
 
 ---
 
+## 4b. Leaf perks: paid by Leaf, unlocked by head count
+
+Venue exclusives depend on venues saying yes, so most crews would see none at first. **Leaf perks** are offers Leaf pays for itself, so every crew has something from day one. They're also how Leaf builds the venue relationships that later become exclusives.
+
+**The tiers** appear as a carousel at the top of the Offers section. Each card is locked until enough people are in:
+
+| People in | Perk | Paid by |
+|---|---|---|
+| 4 | Leaf covers the first round, up to $5 each | Leaf |
+| 6 | First round, plus an appetizer for the table (up to $25) | Leaf |
+| 8 | Reserved table at a partner spot | the venue (a Leaf exclusive) |
+| 12 | Private room or section | the venue (a Leaf exclusive) |
+
+The amounts and caps are settings (`LEAF_PERK_TIERS`), not code. The tiers from 8 up only show where a partner spot near the crew has agreed to them. Otherwise the carousel ends at 6.
+
+**Locked and unlocked:**
+- A locked card shows "3 more friends to unlock" and a bar that fills as people join. Its button is **Invite friends**.
+- An unlocked card shows **Request this perk**.
+- The count for unlocking is the people who said they're in for the crew's next night, or the members who are in when there's no night yet.
+
+**Requesting a Leaf perk:**
+1. **Request this perk** makes a `DealRequest` with `kind: 'leaf_perk'` and `tier`, and it goes to the queue.
+2. **Leaf suggests the spots.** Leaf proposes 2–3 places near the crew that can host it, using the birthday picks (`partyPlaces`, good for groups, the crew's area). An admin approves or swaps them. Leaf doesn't take any place in the crew's book, because paying an unknown venue is hard and quality varies.
+3. **The crew chooses.** The approved spots go to the crew's place vote, and the night to the usual date poll, so the crew still picks and Leaf doesn't dictate the time or place.
+4. **Claim after the night:**
+   - The planner uploads the receipt (the iOS split-bill receipt or a photo).
+   - Leaf pays up to the cap **for each person who checked in**, not for everyone who said yes (the same "verified only" rule as host pay).
+   - The payout goes out the way host pay does, or as a Giftbit card.
+
+**Limits:**
+- One Leaf perk per crew per month (`LEAF_PERK_PER_MONTH`).
+- A monthly program budget. When it's spent, the cards say "Back on the 1st".
+- Only verified phone accounts count toward a tier.
+
+**Fields:** `DealRequest` gets `kind` (`venue` | `leaf_perk`), `tier`, `spots` (the approved Location ids), `receipt` (a file), `checkedIn` (a number) and `paidCents`.
+
+**Cloud functions:**
+- `crewOffers` also returns `leafPerks: [{ tier, perk, need, have, unlocked, available }]`.
+- `requestLeafPerk({ crewId | token, tier })`
+- `adminApprovePerkSpots({ requestId, locationIds })` starts a round with those places as its place vote.
+- `submitPerkReceipt({ requestId, file })`
+- `adminPayPerk({ requestId })`
+
 ## 5. Admin: Friend Mode queue
 
 A third list, **Deal requests**, next to parties and crews with no first night:
@@ -161,9 +204,9 @@ The cycle view gets `offer: { perk, conditions, claim, code?, bookingUrl?, check
 
 ## 8. Not in V1
 
+- Paying venues directly for Leaf perks (prepaid tabs, virtual cards). V1 reimburses after the night.
 - Automatic heads-up emails to venues (§4.4).
 - Venues entering their own offers.
-- Paid or Leaf-subsidized offers. The Club Neighbor pooled budget is a separate decision.
 - Offers in the iOS app. The web crew page comes first; the app links to it.
 
 ## 9. Order of work
@@ -172,9 +215,13 @@ The cycle view gets `offer: { perk, conditions, claim, code?, bookingUrl?, check
 2. **Admin:** the Deal requests list, the grouped draft, and the Confirm offer form.
 3. **Web:** the Offers section (confirmed offers, requests in progress, the Request a perk carousel), the request sheet, and on the night card the use-offer button, the check and the pass.
 4. **Recap question** and No reports.
+5. **Leaf perks:** the tier settings, the locked and unlocked carousel, the request, spots and vote flow, receipt upload, and payout.
 
 ## 10. Open questions
 
 1. Who sees the Offers section on a regular crew: every member (as proposed), or the creator only?
 2. Should **Request a perk** be allowed with no night at all, or nudge the crew to plan a night first? It's proposed as allowed, with a "No night yet" option.
 3. Should a confirmed standing offer also show on crews that don't have that place in their book yet, as a reason to add it? It's proposed as no in V1.
+4. **The Leaf perk budget:** a monthly total, and whether the cap is $5 a person for the first round. It ties to the Club Neighbor pooled budget ($5/member/month), which isn't decided.
+5. **How perks are paid out:** whatever host pay uses today, or Giftbit gift cards (approved Dec 10).
+6. **Who gets a Leaf perk:** every crew monthly, or only a crew's first night (a way to get new crews started).
