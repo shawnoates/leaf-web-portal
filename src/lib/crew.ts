@@ -169,7 +169,12 @@ export type CycleView = {
   /** A shared night with another crew: its name ("Date Night"). */
   withCrew?: string | null;
   /** The place came from a member's adds: their first name, or "you". */
+  /** Who chose the night's place: "you" or a first name ("Gregory's pick"). */
   pickedBy?: string | null;
+  /** The crew's vote moved the place off Leaf's pick. */
+  crewPicked?: boolean;
+  /** Leaf chose the place from someone's adds to the book: "you" or a first name. */
+  addedBy?: string | null;
   /** A set night's date vote ("Let the crew vote instead"): the current date first, then the others. */
   redate?: {
     options: { date: string; time: string; current: boolean; votes: number; free?: number | null; known?: number | null; weather?: { temp: string | null; text: string | null; icon: string | null; rain: number | null } | null }[];

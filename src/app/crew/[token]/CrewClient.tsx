@@ -2041,7 +2041,13 @@ function CycleCard({
             <Mono className="text-fm-accent">{c.eventWindow.kind === "movie" ? "Movie" : "Event"} · {c.eventWindow.title}</Mono>
           )}
           {c.withCrew && <Mono className="text-fm-accent">With {c.withCrew}</Mono>}
-          {c.pickedBy && !placeVote && <Mono className="text-fm-accent">{c.pickedBy === "you" ? "Your pick" : `${c.pickedBy}\u2019s pick`}</Mono>}
+          {!placeVote && (c.pickedBy || c.crewPicked || c.addedBy) && (
+            <Mono className="text-fm-accent">
+              {c.pickedBy ? (c.pickedBy === "you" ? "Your pick" : `${c.pickedBy}\u2019s pick`)
+                : c.crewPicked ? "The crew\u2019s pick"
+                : c.addedBy === "you" ? "Added by you" : `Added by ${c.addedBy}`}
+            </Mono>
+          )}
           {c.theme?.label && (
             <span className="flex items-center gap-1">
               <Mono className="text-fm-accent">Theme · {c.theme.label}</Mono>
