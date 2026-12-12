@@ -81,13 +81,13 @@ The crew page uses no AI: the request cards show what Leaf already has on each L
 It shows on a crew's page when the book has places. Parties show it to the planner only. Regular crews show it to every member.
 
 **Order:**
-1. **Confirmed offers** at the crew's places, best first: ones whose conditions the next night already meets. Each card shows the perk, a ✓ / ! line per condition against the next night, and **Use it for Sat Dec 19**.
+1. **Confirmed offers** at the crew's places, best first: ones whose conditions the next night already meets. Each card is labeled **LEAF EXCLUSIVE** and shows the perk, a ✓ / ! line per condition against the next night, and **Use it for Sat Dec 19**.
 2. **Requests in progress:** "Requested by Jordan · For Fri Dec 18 · about 8 people", with a progress bar and a live status line ("Leaf asked them yesterday · waiting on their answer"), the same as the party-page deal tracker.
 3. **Request a perk:** a horizontal carousel, one card per book place with no confirmed offer and no open request. On each card:
    - **First line:** the name, and an outlined **Request a perk** button.
    - **Under it:** kind · neighborhood · distance. No tags.
 
-   The card names no perk. Under the carousel: "Leaf's team reaches out to the venue for you. Offers marked confirmed are ones the venue agreed to."
+   The card names no perk. Under the carousel: "Leaf's team reaches out to the venue for you. Leaf exclusives are offers the venue agreed to for Leaf groups."
 
 **The request sheet** ("Request a perk at Scottadito") has three parts:
 - **Anything specific? (optional):** a free-text box. Blank means Leaf asks what they can do for a group.
