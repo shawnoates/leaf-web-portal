@@ -11,11 +11,16 @@
  * The last page this device saw for the link is kept locally and shown at
  * once on the next visit, then replaced by the fresh one (a crew opened from
  * the app's Home no longer sits on "Loading your crew…" every time).
+ *
+ * A link with ?night=<cycleId> (the "How was it?" push) also asks for just
+ * that night's card when the saved copy doesn't have it, and shows it as soon
+ * as it comes back: the whole page can take a few seconds to build, and the
+ * card is why they opened it.
  */
 
 import { useCallback, useEffect, useState } from "react";
 import Parse from "@/lib/parse-client";
-import { fetchCrew, type CrewAuth, type CrewPage } from "@/lib/crew";
+import { fetchCrew, fetchCrewLastNight, type CrewAuth, type CrewPage } from "@/lib/crew";
 
 export type CrewLoad =
   | { status: "loading" }
@@ -61,9 +66,20 @@ export function useCrewAuth(slug: string): CrewLoad {
     const cached = readCache(slug);
     (async () => {
       // Paint the last copy first; the fetch below replaces it.
+      let fullLanded = false;
       if (cached) {
         setAuth(cached.auth);
         setData(cached.data);
+        const night = new URLSearchParams(window.location.search).get("night");
+        if (night && cached.data.lastNight?.cycleId !== night) {
+          fetchCrewLastNight(cached.auth, night)
+            .then((lastNight) => {
+              if (cancelled || fullLanded || !lastNight) return;
+              setData((prev) => (prev ? { ...prev, lastNight } : prev));
+            })
+            // An older server, or a hiccup: the full page brings the card.
+            .catch(() => {});
+        }
       }
       // The link that worked last time goes first.
       const attempts: CrewAuth[] = cached ? [cached.auth] : [{ token: slug }];
@@ -76,6 +92,7 @@ export function useCrewAuth(slug: string): CrewLoad {
         try {
           const page = await fetchCrew(candidate);
           if (cancelled) return;
+          fullLanded = true;
           // Same link as the cached one: keep the object, so pages keyed on
           // `auth` (the book) don't fetch everything a second time.
           setAuth((prev) => (prev && JSON.stringify(prev) === JSON.stringify(candidate) ? prev : candidate));

@@ -664,6 +664,12 @@ export async function fetchCrew(auth: CrewAuth): Promise<CrewPage> {
   return (await Parse.Cloud.run("getCrewForMember", authParams(auth))) as CrewPage;
 }
 
+/** Just the "Last night" card (getCrewLastNight): quick, for the How was it? push. */
+export async function fetchCrewLastNight(auth: CrewAuth, cycleId: string): Promise<LastNight | null> {
+  const r = (await Parse.Cloud.run("getCrewLastNight", { ...authParams(auth), cycleId })) as { lastNight?: LastNight | null };
+  return r?.lastNight ?? null;
+}
+
 /**
  * Crew actions that settle something the iOS app's Home asks of this person
  * (a vote, the booking, a place for the book, an RSVP). Inside the app's crew
