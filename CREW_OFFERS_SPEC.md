@@ -49,7 +49,7 @@ The goals, counts, perks and caps are settings (`LEAF_PERK_GOALS`), not code, so
 1. **Use it** opens the list of upcoming nights; the member picks one, and the perk attaches to it, at whatever place the crew picks from their book. With no night planned, it waits for the next one. Nothing goes to the queue, and Leaf picks neither the place nor the time.
 2. **At the night**, the night card says "First round's on Leaf, check in when you get there."
 3. **After the night**, the planner uploads the receipt (the iOS split-bill receipt or a photo). Leaf pays the lesser of the receipt total and the cap × the people who checked in (the same "verified only" rule as host pay).
-4. **Payout is automatic** when the receipt is under the cap and the check-ins match the night. It goes out the way host pay does, or as a Giftbit card. Admin sees each payout as an FYI in the queue, and only acts on flags: no check-ins, an unreadable or odd receipt, a receipt from a different place or day, or a total over the cap.
+4. **Approval is automatic; sending is by hand (for now).** A claim that passes the checks is approved at once and shows in admin's **Leaf perks to pay** list. Someone sends it on the claimer's Venmo, Cash App, PayPal or Zelle (as host pay does today) and marks it paid, which texts them. Only flagged claims need a decision first: no check-ins, a typed total with no photo, a receipt from a different place, or sent more than a week late. Anything over the cap is simply capped.
 
 Reimbursing after the night is why any place works: Leaf never has to pay or set up a venue in advance.
 
