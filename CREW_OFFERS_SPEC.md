@@ -1,6 +1,6 @@
 # Crew offers: Leaf perks now, venue exclusives later
 
-**V1 is Leaf perks:** an **Offers** section on every crew page (regular crews and birthday parties) with perks Leaf pays for itself. They unlock by crew size or by showing up, work at any place, and are paid back after the night. No admin step before the night.
+**V1 is Leaf perks:** an **Offers** section on every crew page (regular crews and birthday parties) with perks Leaf pays for itself. The first unlocks when 1 other person joins; the rest unlock from goals (nights, check-ins, new spots, new people, streaks). They work at any place, and are paid back after the night. No admin step before the night.
 
 **Later:** venue exclusives (standing offers a venue agreed to) and perk requests (a crew asks Leaf to get them a deal at a place). Their design is kept below under **Later**, unchanged, so it's ready when Leaf perks have built the venue relationships.
 
@@ -13,38 +13,37 @@
 
 ---
 
-## 1. Leaf perks: paid by Leaf, unlocked by crew size or by showing up
+## 1. Leaf perks: paid by Leaf, unlocked by what the crew does
 
 Venue exclusives (see Later) depend on venues saying yes, so most crews would see none at first. **Leaf perks** are offers Leaf pays for itself, so every crew has something from day one. They're also how Leaf builds the venue relationships that later become exclusives.
 
-**Two tracks**, shown together as a carousel at the top of the Offers section. Each card shows the next perk on its track:
+**The first perk unlocks with crew size:** as soon as **at least 1 other person joins** the crew. So every real crew, a date-night pair included, gets one almost right away.
 
-**Grow** (crew size: the members who are in, not a night's RSVPs, so a perk doesn't lock again when two people say maybe):
-
-| Members | Perk | Paid by |
-|---|---|---|
-| 4 | Leaf covers the first round, up to $5 each | Leaf |
-| 6 | First round, plus an appetizer for the table (up to $25) | Leaf |
-| 8 | Reserved table at a partner spot | the venue (a Leaf exclusive) |
-| 12 | Private room or section | the venue (a Leaf exclusive) |
-
-The tiers from 8 up only show where a partner spot near the crew has agreed to them. Otherwise the track ends at 6.
-
-**Show up** (nights the crew actually met, counted from check-ins):
-
-| Nights met | Perk |
+| Unlock | Perk |
 |---|---|
-| 3rd night | A treat on Leaf, up to $8 each (a 2-person crew sees "Dessert on Leaf, up to $15") |
-| Every 4th night after | The same again |
+| 1 other person joins the crew | **First round on Leaf**, up to $5 each |
 
-This is how date-night crews (always 2 people) get perks: the Grow track never unlocks for them, but Show up does. Because the payout is per person who checked in, a 2-person perk is cheap, so it can be a nicer one per head. Big crews can unlock both tracks.
+**After that, perks unlock from a mix of things the crew does**, not from size. Each is a goal card with its own progress, and finishing any one unlocks a perk:
 
-The amounts, caps and counts are settings (`LEAF_PERK_TIERS`), not code.
+| Goal | Counts | Perk |
+|---|---|---|
+| **Nights:** meet 3 times | nights the crew met (at least 2 people checked in) | A treat on Leaf, up to $8 each |
+| **Check-ins:** 10 check-ins | people × nights, from verified check-ins | First round on Leaf, up to $5 each |
+| **New spots:** try 3 places you haven't been as a crew | nights at a place new to the crew | First round at the next new spot |
+| **New people:** bring 2 new people to a night | first-time guests or new members who checked in | First round on Leaf |
+| **Streak:** meet 3 months in a row | months with at least 1 night met | A treat on Leaf, up to $8 each |
+
+- **Goals repeat.** Once a goal pays out, it starts again from zero (the next 3 nights, the next 10 check-ins, …).
+- **Every crew can progress.** A date-night pair moves on nights, new spots and streaks; a big crew also moves fast on check-ins and new people. No goal needs a crew to be big.
+- **Only real activity counts:** verified check-ins at the night's place, never RSVPs, so a goal can't be padded.
+
+The goals, counts, perks and caps are settings (`LEAF_PERK_GOALS`), not code, so goals can be added or swapped (for example "plan a night in under a day", or "a night with everyone there") without a release.
 
 **Locked and unlocked:**
-- A locked Grow card shows "2 more friends to unlock", a bar that fills as members join, and **Invite friends**.
-- A locked Show up card shows "1 more night to unlock" and the bar of nights met.
-- An unlocked card shows **Use it on your next night**.
+- **The first perk**, before anyone has joined: "Invite 1 friend to unlock", with **Invite friends**.
+- **A goal card** in progress shows what's left ("1 more night", "4 more check-ins", "1 more new spot") and a bar.
+- **An unlocked card** shows **Use it on your next night**.
+- **Order in the carousel:** unlocked perks first, then goals closest to done.
 
 **Using a Leaf perk (no admin before the night):**
 1. **Use it on your next night** attaches the perk to the crew's next night, at whatever place they pick from their book. With no night planned, it waits for the next one. Nothing goes to the queue, and Leaf picks neither the place nor the time.
@@ -55,16 +54,16 @@ The amounts, caps and counts are settings (`LEAF_PERK_TIERS`), not code.
 Reimbursing after the night is why any place works: Leaf never has to pay or set up a venue in advance.
 
 **Limits:**
-- One Leaf perk per crew per month (`LEAF_PERK_PER_MONTH`), whichever track it comes from.
+- One Leaf perk used per crew per month (`LEAF_PERK_PER_MONTH`), whatever goal it came from. Extra unlocked perks wait for next month.
 - A monthly program budget. When it's spent, the cards say "Back on the 1st".
-- Only verified phone accounts count toward crew size and check-ins.
+- Only verified phone accounts count toward the first perk and toward every goal.
 - An unused attached perk goes back to the crew if the night is cancelled.
 
-**Fields:** a new `LeafPerk` per use: `crew`, `track` (`grow` | `show_up`), `tier`, `cycle` (the night), `receipt` (a file), `receiptCents`, `checkedIn` (a number), `paidCents`, `state` (`attached` → `receipt_due` → `paid` | `flagged` | `expired`), `flags`.
+**Fields:** a new `LeafPerk` per unlock: `crew`, `goal` (`first` | `nights` | `checkins` | `new_spots` | `new_people` | `streak`), `round` (which repeat of the goal), `cycle` (the night), `receipt` (a file), `receiptCents`, `checkedIn` (a number), `paidCents`, `state` (`attached` → `receipt_due` → `paid` | `flagged` | `expired`), `flags`.
 
 **Cloud functions:**
-- `crewOffers` also returns `leafPerks: [{ track, tier, perk, need, have, unlocked, available, attachedTo }]`.
-- `useLeafPerk({ crewId | token, track, tier })` attaches it to the next night.
+- `crewOffers` also returns `leafPerks: [{ goal, perk, need, have, unlocked, available, attachedTo }]`, with progress computed from check-ins and nights.
+- `useLeafPerk({ crewId | token, perkId })` attaches it to the next night.
 - `submitPerkReceipt({ perkId, file })` reads the total, checks it, and pays or flags.
 - `adminResolvePerk({ perkId, pay: true | false, note })` for flagged ones only.
 
@@ -72,7 +71,8 @@ Reimbursing after the night is why any place works: Leaf never has to pay or set
 
 ## 2. Texts
 
-- **Perk unlocked** (push to the crew): "Your crew unlocked a Leaf perk: first round on Leaf. Use it on your next night: link"
+- **Perk unlocked** (push to the crew): "Your crew unlocked a Leaf perk for meeting 3 times: a treat on Leaf. Use it on your next night: link"
+- **Almost there** (once, when a goal is 1 away): "One more new spot and your crew unlocks a first round on Leaf."
 - **Day-of reminder**, when a perk is attached, adds one line: "First round's on Leaf tonight. Check in when you get there."
 - **Morning after:** to the planner, "Send Leaf the receipt from last night to get the first round back: link"
 - **Paid:** "Leaf sent you $30.00 for last night's first round."
@@ -89,9 +89,9 @@ Reimbursing after the night is why any place works: Leaf never has to pay or set
 
 ## 4. Order of work
 
-1. **Server:** the `LeafPerk` class, the tier settings, `crewOffers` (perks only), `useLeafPerk`, `submitPerkReceipt` with its checks and flags, `adminResolvePerk`, the texts, and specs (crew size, nights met, the monthly limit, the payout math, flags).
+1. **Server:** the `LeafPerk` class, the goal settings and progress counters, `crewOffers` (perks only), `useLeafPerk`, `submitPerkReceipt` with its checks and flags, `adminResolvePerk`, the texts, and specs (the first perk, each goal's counting and repeat, the monthly limit, the payout math, flags).
 2. **Admin:** perk payouts and flags in the Friend Mode queue.
-3. **Web:** the two-track carousel on the crew page, the attached-perk night card, and receipt upload after the night.
+3. **Web:** the perks and goals carousel on the crew page, the attached-perk night card, and receipt upload after the night.
 
 ---
 
