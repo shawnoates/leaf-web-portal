@@ -318,7 +318,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const joined = members.filter((m) => m.status === "in");
   const invited = members.filter((m) => m.status === "invited");
   // Nothing new starts while Friend Mode is off (the toggle, or Do it again).
-  const canStart = crew.enabled !== false && open.length < 2 && !open.some((c) => c.state === "picking" && !c.waitingForQuorum);
+  // Otherwise a member can always add a plan: one for a later week sits
+  // beside whatever's being planned now, and the server says when a week's taken.
+  const canStart = crew.enabled !== false && me.status === "in";
   const [first, second] = splitName(crew.name);
   const summary = [`${joined.length} in`, invited.length ? `${invited.length} invited` : null, cadenceLabel(crew).toLowerCase(), crew.hostRotation && !crew.oneTime ? "taking turns booking" : null, crew.status === "paused" ? "paused" : null]
     .filter(Boolean)

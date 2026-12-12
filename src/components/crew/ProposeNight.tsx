@@ -39,7 +39,9 @@ export default function ProposeNight({ auth, book = [], onDone, onCancel }: { au
         options: clean.map((date) => ({ date, time })),
       });
       if (!r.started) {
-        setError(r.reason === "member_limit" ? "You already have a night being planned." : "There's already a night being planned. Jump in on that one.");
+        setError(r.reason === "member_limit"
+          ? "You already have a plan in the works around then (or three lined up). Pick a later date."
+          : "There's already a plan in the works around then. Pick a later date, or jump in on that one.");
         return;
       }
       await onDone();
