@@ -198,6 +198,20 @@ export function Avatar({ name, src, size = 32, invited, ring }: { name: string; 
   );
 }
 
+/** The "+3" after a row of faces: how many more there are than shown. */
+export function MoreFaces({ count, size = 32, ring }: { count: number; size?: number; ring?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      aria-label={`and ${count} more`}
+      style={{ width: size, height: size, fontSize: Math.round(size * (count > 9 ? 0.32 : 0.38)) }}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-fm-card font-semibold text-fm-ink-2 ${ring || ""}`}
+    >
+      +{count}
+    </span>
+  );
+}
+
 export function Spinner({ label = "Loading…" }: { label?: string }) {
   const embedded = useCrewEmbedded();
   return (

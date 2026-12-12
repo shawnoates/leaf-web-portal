@@ -1,18 +1,20 @@
 "use client";
 
 /**
- * "I've got one" — a member proposes their own place and 1–3 dates.
- * One date locks straight away; 2–3 become a normal poll.
+ * "Add a plan": a member proposes their own place and 1–3 dates.
+ * One date locks straight away; 2–3 become a normal poll. The crew's book
+ * places are one tap; search finds anywhere else.
  */
 
 import { useState } from "react";
 import VenueSearch from "@/components/VenueSearch";
 import { Button, Card, Eyebrow } from "@/components/crew/CrewShell";
-import { run, type CrewAuth } from "@/lib/crew";
+import { run, type BookSpot, type CrewAuth } from "@/lib/crew";
 
-type Venue = { name: string; address: string; placeId: string };
+/** A searched place (Google placeId) or one from the crew's book (Leaf locationId). */
+type Venue = { name: string; address: string; placeId: string | null; locationId?: string | null };
 
-export default function ProposeNight({ auth, onDone, onCancel }: { auth: CrewAuth; onDone: () => Promise<void>; onCancel: () => void }) {
+export default function ProposeNight({ auth, book = [], onDone, onCancel }: { auth: CrewAuth; book?: BookSpot[]; onDone: () => Promise<void>; onCancel: () => void }) {
   const [query, setQuery] = useState("");
   const [venue, setVenue] = useState<Venue | null>(null);
   const [dates, setDates] = useState<string[]>([""]);
@@ -20,6 +22,8 @@ export default function ProposeNight({ auth, onDone, onCancel }: { auth: CrewAut
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // Places only (not a shared plan still waiting on one, not a passed event).
+  const places = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed).slice(0, 8);
   const clean = dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
   const submit = async () => {
     if (!venue) { setError("Pick a place."); return; }
@@ -27,9 +31,11 @@ export default function ProposeNight({ auth, onDone, onCancel }: { auth: CrewAut
     setBusy(true);
     setError("");
     try {
+      const where = venue.locationId
+        ? { locationId: venue.locationId }
+        : { placeId: venue.placeId, venue: { name: venue.name, address: venue.address, placeId: venue.placeId } };
       const r = await run<{ started: boolean; reason?: string }>("proposeCrewNight", auth, {
-        placeId: venue.placeId,
-        venue: { name: venue.name, address: venue.address, placeId: venue.placeId },
+        ...where,
         options: clean.map((date) => ({ date, time })),
       });
       if (!r.started) {
@@ -46,14 +52,35 @@ export default function ProposeNight({ auth, onDone, onCancel }: { auth: CrewAut
 
   return (
     <Card className="mb-6 border-leaf-200">
-      <Eyebrow>I&rsquo;ve got one</Eyebrow>
+      <Eyebrow>Add a plan</Eyebrow>
       <p className="mt-1 text-sm text-zinc-600">Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote.</p>
+      {places.length > 0 && (
+        <div className="mt-3">
+          <p className="m-0 text-xs text-zinc-500">From the book</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {places.map((b) => {
+              const on = venue?.locationId === b.locationId;
+              return (
+                <button
+                  key={b.spotId}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => { setVenue({ name: b.name, address: b.address || "", placeId: b.placeId, locationId: b.locationId }); setQuery(b.name); }}
+                  className={`max-w-full truncate rounded-full border px-3 py-1.5 text-sm ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-zinc-300 text-zinc-700 hover:border-zinc-500"}`}
+                >
+                  {b.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="mt-3">
         <VenueSearch
           value={query}
           onChange={(v) => { setQuery(v); if (venue && v !== venue.name) setVenue(null); }}
           onSelect={(v) => { setVenue(v); setQuery(v.name); }}
-          placeholder="Where?"
+          placeholder={places.length ? "Or search anywhere" : "Where?"}
           className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-[15px]"
         />
         {venue && <p className="mt-1 text-xs text-zinc-500">{venue.address}</p>}

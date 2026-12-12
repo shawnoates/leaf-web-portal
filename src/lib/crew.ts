@@ -140,6 +140,8 @@ export type CycleView = {
   startsAt: string | { iso: string } | null;
   pollClosesAt: string | { iso: string } | null;
   planId: string | null;
+  /** The plan's name ("Meet up with Shawn at Apapacho"): a set night's headline. */
+  planTitle?: string | null;
   sessionId: string | null;
   hostId: string | null;
   isHost: boolean;

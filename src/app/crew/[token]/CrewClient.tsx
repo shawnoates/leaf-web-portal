@@ -21,7 +21,7 @@ import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlace
 import Parse from "@/lib/parse-client";
 import { useCrewAuth } from "@/components/crew/useCrewAuth";
 import {
-  Avatar, Button, Card, CrewShell, CrewTopBar, DeadState, DisplayTitle, Eyebrow, Mono, SectionTitle, Spinner, useInApp, useCrewEmbedded,
+  Avatar, Button, Card, CrewShell, MoreFaces, CrewTopBar, DeadState, DisplayTitle, Eyebrow, Mono, SectionTitle, Spinner, useInApp, useCrewEmbedded,
 } from "@/components/crew/CrewShell";
 import ProposeNight from "@/components/crew/ProposeNight";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
@@ -328,7 +328,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // path is a member bringing their own place and dates.
   const startButtons = (
     <Button kind="ghost" onClick={() => setProposing(true)} small>
-      I&rsquo;ve got one
+      Add a plan
     </Button>
   );
 
@@ -337,7 +337,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   if (me.status === "invited" || me.status === "declined") {
     const declined = me.status === "declined";
     const inviter = (crew.ownerId && names[crew.ownerId]) || members.find((m) => m.userId === crew.ownerId)?.name || "A friend";
-    const faces = joined.filter((m) => m.userId !== me.userId).slice(0, 5);
+    const others = joined.filter((m) => m.userId !== me.userId);
+    const faces = others.slice(0, 5);
     // Picking a pace is part of joining (a crew on a rhythm only): the crew's
     // own, or up to three slower ones. Leaf only asks them on that pace.
     const askPace = !declined && !crew.oneTime && !crew.triggerOnly;
@@ -359,6 +360,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             <div className="mt-5 flex items-center gap-3">
               <div className="flex -space-x-2">
                 {faces.map((m) => <Avatar key={m.membershipId} name={m.name} src={m.avatar} ring="ring-2 ring-fm-canvas" />)}
+                <MoreFaces count={others.length - faces.length} ring="ring-2 ring-fm-canvas" />
               </div>
               <span className="text-sm text-fm-muted">{joined.length} in so far</span>
             </div>
@@ -453,6 +455,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             <Avatar name={m.name} src={m.avatar} invited={m.status === "invited"} ring="ring-2 ring-fm-canvas" />
           </span>
         ))}
+        {joined.length + invited.length > 5 && (
+          <span className="-ml-2.5"><MoreFaces count={joined.length + invited.length - 5} ring="ring-2 ring-fm-canvas" /></span>
+        )}
       </span>
       <span className="text-sm text-fm-ink-2 underline decoration-fm-line underline-offset-4 lg:text-[15px] lg:no-underline">{summary}</span>
     </button>
@@ -668,6 +673,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {proposing && (
               <ProposeNight
                 auth={auth}
+                book={book}
                 onDone={async () => { setProposing(false); await reload(); }}
                 onCancel={() => setProposing(false)}
               />
@@ -1928,6 +1934,10 @@ function CycleCard({
   const decidedBy = c.decider === "host" ? names[c.birthdayOfId || c.hostId || ""] || null : null;
   const bday = settled && !hapTitle && c.venue?.name && (c.trigger === "birthday" || partySize !== undefined)
     ? `${names[c.birthdayOfId || ""] ? `${names[c.birthdayOfId || ""]}\u2019s` : "The"} Birthday` : null;
+  // Any other set night: the plan's name is the headline and its first place sits under it,
+  // like a birthday ("Meet up with Shawn at Ramirez Al Carbon", then the place and address).
+  const planHead = settled && !bday && !hapTitle && c.venue?.name && c.planTitle ? c.planTitle : null;
+  const placeUnder = Boolean(bday || planHead);
 
   return (
     <Card className="flex flex-col gap-4 lg:gap-5">
@@ -1974,7 +1984,7 @@ function CycleCard({
           {settled && c.planId ? (
             // A set night is a plan: its title opens it (the app opens it natively).
             <a href={`/p/${c.planId}${c.myInviteId ? `?n=${c.myInviteId}` : ""}`} className="w-fit hover:underline decoration-fm-line underline-offset-4">
-              <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{bday || hapTitle || c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
+              <h2 className={`m-0 font-fm-serif font-normal leading-[1.05] ${planHead && planHead.length > 26 ? "text-[28px] lg:text-[34px]" : "text-[34px] lg:text-[40px]"}`}>{bday || hapTitle || planHead || c.venue?.name || (ev ? "Your night" : "Your plan")}</h2>
             </a>
           ) : c.state === "picking" && (c.proposedPlaces?.length ?? 0) > 1 ? (
             // A party before its vote: several spots are on the table, so no one place in the title.
@@ -1987,14 +1997,14 @@ function CycleCard({
           ) : (
             <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || (partyVote ? `Help pick the ${ev ? "night" : "day"}` : "Picking a place…")}</h2>
           )}
-          {bday && (
+          {placeUnder && (
             <a href={placeHref || undefined} target={inApp ? undefined : "_blank"} rel="noreferrer" className="mt-0.5 flex w-fit min-w-0 items-start gap-1.5 text-[15px] text-fm-ink hover:underline underline-offset-4">
               <MapPin size={15} aria-hidden className="mt-[3px] shrink-0 text-fm-accent" />
               <span className="min-w-0"><span className="font-semibold">{c.venue!.name}</span>{c.venue!.address ? <span className="text-fm-muted"> · {c.venue!.address}</span> : null}</span>
             </a>
           )}
           <p className="m-0 text-sm text-fm-muted">
-            {bday && c.chosenOption
+            {placeUnder && c.chosenOption
               ? [chosen?.dow, timeLabel(c.chosenOption.time)].filter(Boolean).join(" · ")
               : settled && c.chosenOption
               ? [hapTitle && !titleNamesPlace ? `at ${c.venue?.name}` : null, chosen?.dow, timeLabel(c.chosenOption.time), c.venue?.address].filter(Boolean).join(" · ")
@@ -2284,7 +2294,7 @@ function CycleCard({
           <div className="flex items-center gap-2.5">
             {goingIds.length > 0 && (
               <div className="flex">
-                {goingIds.slice(0, 4).map((id, i) => {
+                {goingIds.slice(0, 5).map((id, i) => {
                   const m = members.find((x) => x.userId === id);
                   return (
                     <span key={id} className={i ? "-ml-2" : ""}>
@@ -2292,9 +2302,15 @@ function CycleCard({
                     </span>
                   );
                 })}
+                {goingIds.length > 5 && <span className="-ml-2"><MoreFaces count={goingIds.length - 5} size={28} ring="ring-2 ring-fm-surface" /></span>}
               </div>
             )}
-            <span className="text-sm text-fm-ink-2">{going.length ? `${going.join(", ")} going` : "Nobody's said IN yet"}</span>
+            {/* Up to three names, then how many more: a big crew's list doesn't run on. */}
+            <span className="min-w-0 text-sm text-fm-ink-2">
+              {going.length === 0 ? "Nobody's said IN yet"
+                : going.length <= 3 ? `${going.join(", ")} going`
+                : `${going.slice(0, 2).join(", ")} and ${going.length - 2} more going`}
+            </span>
           </div>
 
           {/* A vote on a new date is the thing to answer first. */}
@@ -2399,29 +2415,6 @@ function CycleCard({
             </a>
           )}
           {hap && <HappeningAbout key={c.cycleId} h={hap} />}
-          {!started && (c.isHost || isOwner) && (
-            confirmCancel ? (
-              <div className="flex flex-col gap-2.5 rounded-[18px] border border-fm-line px-4 py-3.5">
-                <p className="m-0 text-sm leading-snug text-fm-ink">
-                  {`Cancel ${chosen ? `${chosen.dow} ${chosen.month} ${chosen.day}` : `this ${ev ? "night" : "plan"}`} for everyone? Leaf tells the people invited it\u2019s off.`}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button small disabled={busy !== null} onClick={() => onAct("cancelNight", () => run("cancelCrewNight", auth, { cycleId: c.cycleId }))}>
-                    {busy === "cancelNight" ? "Cancelling…" : "Yes, cancel it"}
-                  </Button>
-                  <Button small kind="ghost" disabled={busy !== null} onClick={() => setConfirmCancel(false)}>Keep it</Button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmCancel(true)}
-                className="min-h-11 w-fit text-sm text-fm-muted underline underline-offset-4 hover:text-fm-danger"
-              >
-                Cancel this {ev ? "night" : "plan"}
-              </button>
-            )
-          )}
         </>
       )}
       {/* A stop after the night's place: suggestions to upvote, the host adds one. */}
@@ -2442,6 +2435,30 @@ function CycleCard({
         <ChangePlace cycle={c} auth={auth} busy={busy} onAct={onAct} suggest />
       )}
       {settled && !started && !c.redate && (c.isHost || isOwner) && <ChangeDate cycle={c} auth={auth} busy={busy} onAct={onAct} />}
+      {/* Last in the card, under changing the place and the date: calling it off is the final resort. */}
+      {settled && !started && (c.isHost || isOwner) && (
+        confirmCancel ? (
+          <div className="flex flex-col gap-2.5 rounded-[18px] border border-fm-line px-4 py-3.5">
+            <p className="m-0 text-sm leading-snug text-fm-ink">
+              {`Cancel ${chosen ? `${chosen.dow} ${chosen.month} ${chosen.day}` : "this plan"} for everyone? Leaf tells the people invited it\u2019s off.`}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button small disabled={busy !== null} onClick={() => onAct("cancelNight", () => run("cancelCrewNight", auth, { cycleId: c.cycleId }))}>
+                {busy === "cancelNight" ? "Cancelling…" : "Yes, cancel it"}
+              </Button>
+              <Button small kind="ghost" disabled={busy !== null} onClick={() => setConfirmCancel(false)}>Keep it</Button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmCancel(true)}
+            className="min-h-11 w-fit text-sm text-fm-muted underline underline-offset-4 hover:text-fm-danger"
+          >
+            Cancel plan
+          </button>
+        )
+      )}
     </Card>
   );
 }
