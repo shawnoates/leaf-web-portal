@@ -72,7 +72,7 @@ Today the reply sweep writes `place` (a name), `address`, `text`, `conditions` (
 
 ### 2c. No AI on the crew page
 
-The crew page uses no AI: the request cards show what Leaf already has on each Location (kind, neighborhood, distance, good for groups, takes reservations, price). The AI only helps admin, when drafting the venue email (spot research's ideas and contacts, as for party deals today), so it runs per request, not per place shown.
+The crew page uses no AI: the request cards show what Leaf already has on each Location (name, kind, neighborhood, distance). The AI only helps admin, when drafting the venue email (spot research's ideas and contacts, as for party deals today), so it runs per request, not per place shown.
 
 ---
 
@@ -85,8 +85,7 @@ It shows on a crew's page when the book has places. Parties show it to the plann
 2. **Requests in progress:** "Requested by Jordan · For Fri Dec 18 · about 8 people", with a progress bar and a live status line ("Leaf asked them yesterday · waiting on their answer"), the same as the party-page deal tracker.
 3. **Request a perk:** a horizontal carousel, one card per book place with no confirmed offer and no open request. On each card:
    - **First line:** the name, and an outlined **Request a perk** button.
-   - **Under it:** kind · neighborhood · distance.
-   - **Tags** from the Location: "Good for groups", "Takes reservations", price, and kind-specific ones like "Group lanes".
+   - **Under it:** kind · neighborhood · distance. No tags.
 
    The card names no perk. Under the carousel: "Leaf's team reaches out to the venue for you. Offers marked confirmed are ones the venue agreed to."
 
