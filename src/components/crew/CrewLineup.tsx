@@ -1,16 +1,21 @@
 "use client";
 
 /**
- * Coming up: the crew's next few nights on its rhythm (the server's lineup,
- * crew-lineup.js). Each week shows the night in the works there, or what Leaf
+ * Up next: the crew's next few nights on its rhythm (the server's lineup,
+ * crew-lineup.js). A night that already has its own card on the page (a set
+ * or booked one, a vote) isn't listed again. Each week shows the night in the works there, or what Leaf
  * will do: plan it (around when), at a place the organizer picked ahead, or
  * skip it. The organizer edits a week before its round starts; anyone in the
- * crew can add their own plan for a week.
+ * crew can add their own plan for a week. "Choose from the book" lists the
+ * book's places; tapping one opens a sheet with what's known about it (photo,
+ * where, the post or video it came from) and Use it.
  */
 
 import { useState } from "react";
-import { Button, Card, Eyebrow, Mono } from "@/components/crew/CrewShell";
-import { run, type BookSpot, type CrewAuth, type LineupSlot } from "@/lib/crew";
+import { X } from "lucide-react";
+import { Button, Card, Eyebrow, Mono, useInApp } from "@/components/crew/CrewShell";
+import PlacePhoto from "@/components/crew/PlacePhoto";
+import { run, spotHref, type BookSpot, type CrewAuth, type LineupSlot } from "@/lib/crew";
 
 const STATE_WORDS: Record<string, string> = {
   picking: "Leaf is picking the place",
@@ -46,8 +51,10 @@ function dayOf(ymd: string) {
   };
 }
 
-export default function CrewLineup({ slots, auth, calendarId, isOwner, book, names, fixedPlace, rhythmDays, onAddPlan, onChanged }: {
+export default function CrewLineup({ slots: allSlots, hideCycleIds = [], auth, calendarId, isOwner, book, names, fixedPlace, rhythmDays, onAddPlan, onChanged }: {
   slots: LineupSlot[];
+  /** Rounds already shown as their own cards on the page: not listed again. */
+  hideCycleIds?: string[];
   auth: CrewAuth;
   calendarId: string;
   isOwner: boolean;
@@ -62,6 +69,8 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [viewing, setViewing] = useState<{ date: string; spot: BookSpot } | null>(null);
+  const slots = allSlots.filter((s) => !(s.cycle && hideCycleIds.includes(s.cycle.cycleId)));
   // Places and happenings from the book (a happening only on the week its days reach).
   const usable = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed);
   const choicesFor = (date: string) => usable.filter((b) => fitsWeek(b, date, rhythmDays)).slice(0, 10);
@@ -72,6 +81,7 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
     try {
       await run("editCrewLineup", auth, { calendarId, date, action, ...(pick ? { spotId: pick.spotId, locationId: pick.locationId } : {}) });
       setPicking(null);
+      setViewing(null);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save that.");
@@ -83,7 +93,7 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
   if (!slots.length) return null;
   return (
     <Card className="flex flex-col gap-1">
-      <Eyebrow>Coming up</Eyebrow>
+      <Eyebrow>Up next</Eyebrow>
       <ul className="m-0 mt-2 flex list-none flex-col p-0">
         {slots.map((s, i) => {
           const d = dayOf(s.date);
@@ -125,7 +135,7 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
                   )}
                   {isOwner && !s.skipped && !fixedPlace && (
                     <Button small kind="ghost" disabled={busy !== null} pressed={picking === s.date} onClick={() => setPicking(picking === s.date ? null : s.date)}>
-                      {s.place ? "Change the place" : "Pick the place"}
+                      {s.place ? "Change the place" : "Choose from the book"}
                     </Button>
                   )}
                   {isOwner && s.place && (
@@ -151,7 +161,7 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
                           type="button"
                           disabled={busy !== null}
                           aria-pressed={on}
-                          onClick={() => void edit(s.date, "place", b)}
+                          onClick={() => setViewing({ date: s.date, spot: b })}
                           className={`max-w-full truncate rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink-2 hover:border-fm-ink-2"}`}
                         >
                           {w ? `${b.eventTitle || b.name} · ${dayOf(w.start).short}${w.end !== w.start ? `–${dayOf(w.end).short}` : ""}` : b.name}
@@ -170,6 +180,96 @@ export default function CrewLineup({ slots, auth, calendarId, isOwner, book, nam
         })}
       </ul>
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
+      {viewing && (() => {
+        const slot = slots.find((x) => x.date === viewing.date);
+        const b = viewing.spot;
+        const on = slot?.place?.spotId ? slot.place.spotId === b.spotId : slot?.place?.locationId === b.locationId;
+        return (
+          <BookSpotSheet
+            spot={b}
+            when={dayOf(viewing.date).short}
+            chosen={Boolean(on)}
+            busy={busy === `${viewing.date}:place`}
+            onUse={() => void edit(viewing.date, "place", b)}
+            onClose={() => setViewing(null)}
+          />
+        );
+      })()}
     </Card>
+  );
+}
+
+/** One place or happening from the book: what's known about it, and Use it for the week. */
+function BookSpotSheet({ spot: s, when, chosen, busy, onUse, onClose }: {
+  spot: BookSpot;
+  when: string;
+  chosen: boolean;
+  busy: boolean;
+  onUse: () => void;
+  onClose: () => void;
+}) {
+  const inApp = useInApp();
+  const w = daysOf(s);
+  const days = w ? `${dayOf(w.start).short}${w.end !== w.start ? `–${dayOf(w.end).short}` : ""}` : null;
+  const href = s.locationId ? spotHref(s, inApp) : null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={s.name}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-fm-line bg-fm-surface pb-5 sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="relative h-[200px] w-full overflow-hidden rounded-t-3xl bg-fm-card">
+          <PlacePhoto
+            src={s.photo || s.plan?.imageUrl}
+            locationId={s.locationId}
+            fallback={<span aria-hidden className="absolute bottom-3 left-4 font-fm-serif text-[72px] leading-[0.8] text-fm-line">{s.name.charAt(0)}</span>}
+          />
+          <button type="button" aria-label="Close" onClick={onClose} className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-fm-canvas/90 text-fm-ink hover:bg-fm-canvas">
+            <X size={20} strokeWidth={2.2} aria-hidden />
+          </button>
+        </div>
+        <div className="flex flex-col gap-3 px-5 pt-4">
+          <div className="flex flex-col gap-1">
+            {s.eventTitle && <span className="text-[13px] font-semibold text-fm-ink-2">{s.eventTitle}</span>}
+            <span className="text-xl font-semibold text-fm-ink">{s.name}</span>
+            {[s.neighborhood, s.category].some(Boolean) && <span className="text-[13px] text-fm-muted">{[s.neighborhood, s.category].filter(Boolean).join(" · ")}</span>}
+            {s.address && (href
+              ? <a href={href} target={inApp ? undefined : "_blank"} rel="noreferrer" className="text-[13px] text-fm-ink-2 underline underline-offset-2">{s.address}</a>
+              : <span className="text-[13px] text-fm-ink-2">{s.address}</span>)}
+          </div>
+          {(days || s.planRepeats) && (
+            <span className="w-fit rounded-full border border-fm-line px-2.5 py-1 text-xs text-fm-ink-2">{days || s.planRepeats}</span>
+          )}
+          {s.plan && (s.plan.title || s.plan.description || s.plan.videoUrl || s.plan.sourceUrl) && (
+            <div className="flex flex-col gap-1.5 rounded-2xl border border-fm-line-dim bg-fm-canvas px-3.5 py-3">
+              {s.plan.title && <span className="text-sm font-semibold text-fm-ink">{s.plan.title}</span>}
+              {s.plan.description && <span className="whitespace-pre-line text-[13px] leading-snug text-fm-muted">{s.plan.description}</span>}
+              {(s.plan.videoUrl || s.plan.sourceUrl) && (
+                <span className="flex gap-4 pt-0.5 text-[13px] font-semibold">
+                  {s.plan.videoUrl && <a href={s.plan.videoUrl} target="_blank" rel="noreferrer" className="text-fm-ink underline underline-offset-2">Watch the video</a>}
+                  {s.plan.sourceUrl && <a href={s.plan.sourceUrl} target="_blank" rel="noreferrer" className="text-fm-ink-2 underline underline-offset-2">See the post</a>}
+                </span>
+              )}
+            </div>
+          )}
+          {(s.addedBy || s.upvotes > 0) && (
+            <span className="text-xs text-fm-muted">
+              {[s.addedBy && `Added by ${s.addedByMe ? "you" : s.addedBy}`, s.upvotes > 0 && `${s.upvotes} want${s.upvotes === 1 ? "s" : ""} to go`].filter(Boolean).join(" · ")}
+            </span>
+          )}
+          <div className="flex flex-col gap-2 pt-1">
+            <Button block disabled={busy || chosen} onClick={onUse}>{chosen ? `Set for ${when}` : busy ? "Saving…" : `Use for ${when}`}</Button>
+            {href && (
+              <a href={href} target={inApp ? undefined : "_blank"} rel="noreferrer" className="flex h-12 items-center justify-center rounded-full border border-fm-line text-[15px] font-semibold text-fm-ink hover:border-fm-ink-2">
+                {inApp ? "Open in Leaf" : "Open in Maps"}
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -737,6 +737,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {crew.lineup && crew.lineup.length > 0 && me.status === "in" && !party && (
               <CrewLineup
                 slots={crew.lineup}
+                hideCycleIds={rounds.map((r) => r.cycleId)}
                 auth={auth}
                 calendarId={crew.id}
                 isOwner={me.isOwner}
