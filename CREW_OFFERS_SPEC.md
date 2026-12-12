@@ -42,11 +42,11 @@ The goals, counts, perks and caps are settings (`LEAF_PERK_GOALS`), not code, so
 **Locked and unlocked:**
 - **The first perk**, before anyone has joined: "Invite 1 friend to unlock", with **Invite friends**.
 - **A goal card** in progress shows what's left ("1 more night", "4 more check-ins", "1 more new spot") and a bar.
-- **An unlocked card** shows **Use it on your next night**.
+- **An unlocked card** shows **Use it**, which opens a list of the crew's upcoming nights (date, place or "Place being voted on", who's going). Pick one and confirm. A night that already has a perk is greyed out. With no night planned, the perk waits and the list says so.
 - **Order in the carousel:** unlocked perks first, then goals closest to done.
 
 **Using a Leaf perk (no admin before the night):**
-1. **Use it on your next night** attaches the perk to the crew's next night, at whatever place they pick from their book. With no night planned, it waits for the next one. Nothing goes to the queue, and Leaf picks neither the place nor the time.
+1. **Use it** opens the list of upcoming nights; the member picks one, and the perk attaches to it, at whatever place the crew picks from their book. With no night planned, it waits for the next one. Nothing goes to the queue, and Leaf picks neither the place nor the time.
 2. **At the night**, the night card says "First round's on Leaf, check in when you get there."
 3. **After the night**, the planner uploads the receipt (the iOS split-bill receipt or a photo). Leaf pays the lesser of the receipt total and the cap × the people who checked in (the same "verified only" rule as host pay).
 4. **Payout is automatic** when the receipt is under the cap and the check-ins match the night. It goes out the way host pay does, or as a Giftbit card. Admin sees each payout as an FYI in the queue, and only acts on flags: no check-ins, an unreadable or odd receipt, a receipt from a different place or day, or a total over the cap.
@@ -63,7 +63,7 @@ Reimbursing after the night is why any place works: Leaf never has to pay or set
 
 **Cloud functions:**
 - `crewOffers` also returns `leafPerks: [{ goal, perk, need, have, unlocked, available, attachedTo }]`, with progress computed from check-ins and nights.
-- `useLeafPerk({ crewId | token, perkId })` attaches it to the next night.
+- `useLeafPerk({ crewId | token, perkId, cycleId })` attaches it to the chosen night; `crewOffers` returns the upcoming nights for the list.
 - `submitPerkReceipt({ perkId, file })` reads the total, checks it, and pays or flags.
 - `adminResolvePerk({ perkId, pay: true | false, note })` for flagged ones only.
 
@@ -71,7 +71,7 @@ Reimbursing after the night is why any place works: Leaf never has to pay or set
 
 ## 2. Texts
 
-- **Perk unlocked** (push to the crew): "Your crew unlocked a Leaf perk for meeting 3 times: a treat on Leaf. Use it on your next night: link"
+- **Perk unlocked** (push to the crew): "Your crew unlocked a Leaf perk for meeting 3 times: a treat on Leaf. Use it: link"
 - **Almost there** (once, when a goal is 1 away): "One more new spot and your crew unlocks a first round on Leaf."
 - **Day-of reminder**, when a perk is attached, adds one line: "First round's on Leaf tonight. Check in when you get there."
 - **Morning after:** to the planner, "Send Leaf the receipt from last night to get the first round back: link"
