@@ -23,6 +23,7 @@ import { useCrewAuth } from "@/components/crew/useCrewAuth";
 import {
   Avatar, Button, Card, CrewShell, MoreFaces, CrewTopBar, DeadState, DisplayTitle, Eyebrow, Mono, SectionTitle, Spinner, useInApp, useCrewEmbedded,
 } from "@/components/crew/CrewShell";
+import { LeafPerks } from "@/components/crew/LeafPerks";
 import ProposeNight from "@/components/crew/ProposeNight";
 import CrewLineup from "@/components/crew/CrewLineup";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
@@ -615,6 +616,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               )}
             </section>
           )}
+          {/* Leaf perks: a party has its own perk, so not there. */}
+          {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
           <section className="flex flex-col gap-3 lg:gap-5">
             {/* A party's card says what's happening: no "Up next" over it. */}
             <div className={party ? "hidden" : "hidden items-center justify-between lg:flex"}>
