@@ -122,48 +122,60 @@ Afterwards, the morning-after recap asks the planner: "Did Charm Bar give you th
 
 ---
 
-## 4b. Leaf perks: paid by Leaf, unlocked by head count
+## 4b. Leaf perks: paid by Leaf, unlocked by crew size or by showing up
 
 Venue exclusives depend on venues saying yes, so most crews would see none at first. **Leaf perks** are offers Leaf pays for itself, so every crew has something from day one. They're also how Leaf builds the venue relationships that later become exclusives.
 
-**The tiers** appear as a carousel at the top of the Offers section. Each card is locked until enough people are in:
+**Two tracks**, shown together as a carousel at the top of the Offers section. Each card shows the next perk on its track:
 
-| People in | Perk | Paid by |
+**Grow** (crew size: the members who are in, not a night's RSVPs, so a perk doesn't lock again when two people say maybe):
+
+| Members | Perk | Paid by |
 |---|---|---|
 | 4 | Leaf covers the first round, up to $5 each | Leaf |
 | 6 | First round, plus an appetizer for the table (up to $25) | Leaf |
 | 8 | Reserved table at a partner spot | the venue (a Leaf exclusive) |
 | 12 | Private room or section | the venue (a Leaf exclusive) |
 
-The amounts and caps are settings (`LEAF_PERK_TIERS`), not code. The tiers from 8 up only show where a partner spot near the crew has agreed to them. Otherwise the carousel ends at 6.
+The tiers from 8 up only show where a partner spot near the crew has agreed to them. Otherwise the track ends at 6.
+
+**Show up** (nights the crew actually met, counted from check-ins):
+
+| Nights met | Perk |
+|---|---|
+| 3rd night | A treat on Leaf, up to $8 each (a 2-person crew sees "Dessert on Leaf, up to $15") |
+| Every 4th night after | The same again |
+
+This is how date-night crews (always 2 people) get perks: the Grow track never unlocks for them, but Show up does. Because the payout is per person who checked in, a 2-person perk is cheap, so it can be a nicer one per head. Big crews can unlock both tracks.
+
+The amounts, caps and counts are settings (`LEAF_PERK_TIERS`), not code.
 
 **Locked and unlocked:**
-- A locked card shows "3 more friends to unlock" and a bar that fills as people join. Its button is **Invite friends**.
-- An unlocked card shows **Request this perk**.
-- The count for unlocking is the people who said they're in for the crew's next night, or the members who are in when there's no night yet.
+- A locked Grow card shows "2 more friends to unlock", a bar that fills as members join, and **Invite friends**.
+- A locked Show up card shows "1 more night to unlock" and the bar of nights met.
+- An unlocked card shows **Use it on your next night**.
 
-**Requesting a Leaf perk:**
-1. **Request this perk** makes a `DealRequest` with `kind: 'leaf_perk'` and `tier`, and it goes to the queue.
-2. **Leaf suggests the spots.** Leaf proposes 2–3 places near the crew that can host it, using the birthday picks (`partyPlaces`, good for groups, the crew's area). An admin approves or swaps them. Leaf doesn't take any place in the crew's book, because paying an unknown venue is hard and quality varies.
-3. **The crew chooses.** The approved spots go to the crew's place vote, and the night to the usual date poll, so the crew still picks and Leaf doesn't dictate the time or place.
-4. **Claim after the night:**
-   - The planner uploads the receipt (the iOS split-bill receipt or a photo).
-   - Leaf pays up to the cap **for each person who checked in**, not for everyone who said yes (the same "verified only" rule as host pay).
-   - The payout goes out the way host pay does, or as a Giftbit card.
+**Using a Leaf perk (no admin before the night):**
+1. **Use it on your next night** attaches the perk to the crew's next night, at whatever place they pick from their book. With no night planned, it waits for the next one. Nothing goes to the queue, and Leaf picks neither the place nor the time.
+2. **At the night**, the night card says "First round's on Leaf, check in when you get there."
+3. **After the night**, the planner uploads the receipt (the iOS split-bill receipt or a photo). Leaf pays the lesser of the receipt total and the cap × the people who checked in (the same "verified only" rule as host pay).
+4. **Payout is automatic** when the receipt is under the cap and the check-ins match the night. It goes out the way host pay does, or as a Giftbit card. Admin sees each payout as an FYI in the queue, and only acts on flags: no check-ins, an unreadable or odd receipt, a receipt from a different place or day, or a total over the cap.
+
+Reimbursing after the night is why any place works: Leaf never has to pay or set up a venue in advance.
 
 **Limits:**
-- One Leaf perk per crew per month (`LEAF_PERK_PER_MONTH`).
+- One Leaf perk per crew per month (`LEAF_PERK_PER_MONTH`), whichever track it comes from.
 - A monthly program budget. When it's spent, the cards say "Back on the 1st".
-- Only verified phone accounts count toward a tier.
+- Only verified phone accounts count toward crew size and check-ins.
+- An unused attached perk goes back to the crew if the night is cancelled.
 
-**Fields:** `DealRequest` gets `kind` (`venue` | `leaf_perk`), `tier`, `spots` (the approved Location ids), `receipt` (a file), `checkedIn` (a number) and `paidCents`.
+**Fields:** a new `LeafPerk` per use: `crew`, `track` (`grow` | `show_up`), `tier`, `cycle` (the night), `receipt` (a file), `receiptCents`, `checkedIn` (a number), `paidCents`, `state` (`attached` → `receipt_due` → `paid` | `flagged` | `expired`), `flags`.
 
 **Cloud functions:**
-- `crewOffers` also returns `leafPerks: [{ tier, perk, need, have, unlocked, available }]`.
-- `requestLeafPerk({ crewId | token, tier })`
-- `adminApprovePerkSpots({ requestId, locationIds })` starts a round with those places as its place vote.
-- `submitPerkReceipt({ requestId, file })`
-- `adminPayPerk({ requestId })`
+- `crewOffers` also returns `leafPerks: [{ track, tier, perk, need, have, unlocked, available, attachedTo }]`.
+- `useLeafPerk({ crewId | token, track, tier })` attaches it to the next night.
+- `submitPerkReceipt({ perkId, file })` reads the total, checks it, and pays or flags.
+- `adminResolvePerk({ perkId, pay: true | false, note })` for flagged ones only.
 
 ## 5. Admin: Friend Mode queue
 
@@ -215,7 +227,7 @@ The cycle view gets `offer: { perk, conditions, claim, code?, bookingUrl?, check
 2. **Admin:** the Deal requests list, the grouped draft, and the Confirm offer form.
 3. **Web:** the Offers section (confirmed offers, requests in progress, the Request a perk carousel), the request sheet, and on the night card the use-offer button, the check and the pass.
 4. **Recap question** and No reports.
-5. **Leaf perks:** the tier settings, the locked and unlocked carousel, the request, spots and vote flow, receipt upload, and payout.
+5. **Leaf perks:** the tier settings, the two-track carousel, attaching a perk to a night, receipt upload, the automatic payout and its flags.
 
 ## 10. Open questions
 
@@ -225,3 +237,4 @@ The cycle view gets `offer: { perk, conditions, claim, code?, bookingUrl?, check
 4. **The Leaf perk budget:** a monthly total, and whether the cap is $5 a person for the first round. It ties to the Club Neighbor pooled budget ($5/member/month), which isn't decided.
 5. **How perks are paid out:** whatever host pay uses today, or Giftbit gift cards (approved Dec 10).
 6. **Who gets a Leaf perk:** every crew monthly, or only a crew's first night (a way to get new crews started).
+7. **Reading receipts:** read the total automatically (an LLM on the photo), or have the planner type it and keep the photo for flags.
