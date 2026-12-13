@@ -718,7 +718,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 {rounds.map((c) => (
                   <div key={c.cycleId} id={`plan-${c.cycleId}`} className="flex min-w-0 scroll-mt-6 flex-col gap-3">
                     {c.canPickNight && <PickNightCard cycle={c} auth={auth} onDone={reload} />}
-                    <CycleCard key={`${c.cycleId}:${c.options.length}`} cycle={c} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} />
+                    <CycleCard key={`${c.cycleId}:${c.options.length}`} cycle={c} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} book={book} canAddPlace={me.status === "in"} meId={me.userId || ""} />
                     {costs[c.cycleId] && (
                       <CrewMoneyCard kind="cost" split={costs[c.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [c.cycleId]: next }))} />
                     )}
@@ -1908,8 +1908,13 @@ function PartyAddSpots({ isOwner, busy, onSave }: { isOwner: boolean; busy: bool
 }
 
 function CycleCard({
-  cycle: c, names, members, busy, onAct, auth, quorum, joined, calendarSynced, onConnectCalendar, hostRotation = false, isOwner = false, canSkip = false, crewId = "", meName = "", partySize,
+  cycle: c, names, members, busy, onAct, auth, quorum, joined, calendarSynced, onConnectCalendar, hostRotation = false, isOwner = false, canSkip = false, crewId = "", meName = "", partySize, book = [], canAddPlace = false, meId = "",
 }: {
+  meId?: string;
+  /** The crew's book: one tap to add a place to the vote. */
+  book?: BookSpot[];
+  /** In the crew: may add a place to a night's vote. */
+  canAddPlace?: boolean;
   /** A birthday party's head count (undefined: not a party): booking tips and "Have Leaf book it". */
   partySize?: number | null;
   cycle: CycleView;
@@ -2293,7 +2298,9 @@ function CycleCard({
               </div>
             </div>
           )}
-          {(c.placeOptions?.length ?? 0) > 1 && <PlaceVote c={c} auth={auth} decidedBy={decidedBy} />}
+          {((c.placeOptions?.length ?? 0) > 1 || (canAddPlace && c.state === "polling" && !c.venue?.fixed && c.venue?.name)) && (
+            <PlaceVote c={c} auth={auth} decidedBy={decidedBy} names={names} meId={meId} book={book} canAdd={canAddPlace && c.state === "polling" && !c.venue?.fixed} busy={busy} onAct={onAct} />
+          )}
           <ul className="grid grid-cols-3 gap-2 lg:gap-2.5">
             {c.options.map((o, i) => {
               const clash = c.clashes?.[String(i)];
@@ -3094,15 +3101,69 @@ function SmsOptInBox({ checked, onChange, phone, onPhone, last4 }: {
  * sends the plan invites; Skip lets it pass. No answer in 2 days skips it.
  */
 /**
- * Where, not just when: the vote's places, Leaf's pick first. A tap shows at
- * once; the server keeps it (crewPlaceVote). Nobody has to pick: Leaf's pick
- * counts for anyone who doesn't, and the most-voted place wins at close.
+ * Where, not just when: the vote's places. A tap shows at once; the server
+ * keeps it (crewPlaceVote). Anyone in the crew can add a place (from the book
+ * or anywhere) and their vote goes to it; a night with one place becomes a
+ * vote. Nobody has to pick: the most-voted place wins at close, a tie keeps
+ * the one on top.
  */
-function PlaceVote({ c, auth, decidedBy = null }: { c: CycleView; auth: CrewAuth; decidedBy?: string | null }) {
+function PlaceVote({ c, auth, decidedBy = null, names, meId, book, canAdd, busy, onAct }: {
+  c: CycleView;
+  auth: CrewAuth;
+  decidedBy?: string | null;
+  names: Record<string, string>;
+  meId: string;
+  book: BookSpot[];
+  canAdd: boolean;
+  busy: string | null;
+  onAct: (key: string, fn: () => Promise<unknown>) => Promise<void>;
+}) {
   const inApp = useInApp();
   const [mine, setMine] = useState<number | null>(c.myPlaceVote ?? null);
   const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
   const opts = c.placeOptions || [];
+  const onVote = new Set(opts.map((o) => o.locationId));
+  const fromBook = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed && !onVote.has(b.locationId) && b.name !== c.venue?.name).slice(0, 8);
+  const add = (where: { locationId: string } | { placeId: string | null; venue: { name: string; address: string; placeId: string | null } }) =>
+    onAct("addPlace", async () => {
+      await run("addCrewPlaceOption", auth, { cycleId: c.cycleId, ...where });
+      setAdding(false);
+      setQuery("");
+    });
+  const addBox = canAdd && (adding ? (
+    <div className="flex flex-col gap-2 rounded-[18px] border border-fm-line p-3">
+      {fromBook.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {fromBook.map((b) => (
+            <button key={b.spotId} type="button" disabled={busy !== null} onClick={() => void add({ locationId: b.locationId! })}
+              className="max-w-full truncate rounded-full border border-fm-line px-3 py-1.5 text-sm text-fm-ink-2 hover:border-fm-ink-2 disabled:opacity-50">
+              {b.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <VenueSearch
+        value={query}
+        onChange={setQuery}
+        onSelect={(v) => void add({ placeId: v.placeId, venue: { name: v.name, address: v.address, placeId: v.placeId } })}
+        placeholder={fromBook.length ? "Or search anywhere" : "Search for a place"}
+        onlyPlaces
+        autoFocus
+        className="h-11 w-full rounded-xl border border-fm-line bg-transparent px-3 text-[15px] text-fm-ink placeholder:text-fm-muted"
+      />
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-fm-muted">{busy === "addPlace" ? "Adding…" : "Your vote goes to the place you add."}</span>
+        <button type="button" onClick={() => setAdding(false)} className="text-xs font-semibold text-fm-muted hover:text-fm-ink">Cancel</button>
+      </div>
+    </div>
+  ) : (
+    <button type="button" onClick={() => setAdding(true)} className="flex w-fit items-center gap-1.5 text-sm font-semibold text-fm-ink hover:underline underline-offset-4">
+      <Plus size={15} aria-hidden /> {opts.length > 1 ? "Add a place" : `Suggest somewhere other than ${c.venue?.name || "this"}`}
+    </button>
+  ));
+  if (opts.length < 2) return addBox ? <div className="flex flex-col gap-2">{addBox}</div> : null;
   const pick = (i: number) => {
     const next = mine === i ? null : i;
     const before = mine;
@@ -3131,7 +3192,7 @@ function PlaceVote({ c, auth, decidedBy = null }: { c: CycleView; auth: CrewAuth
                 <button type="button" aria-pressed={on} onClick={() => pick(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[15px] font-semibold text-fm-ink">{o.name}</span>
-                    <span className="truncate text-xs text-fm-muted">{[i === 0 ? "Leaf's pick" : null, o.neighborhood || o.category].filter(Boolean).join(" · ")}</span>
+                    <span className="truncate text-xs text-fm-muted">{[o.addedBy ? `Added by ${o.addedBy === meId ? "you" : (names[o.addedBy] || "a member").split(" ")[0]}` : null, o.neighborhood || o.category].filter(Boolean).join(" · ")}</span>
                   </span>
                   {count > 0 && <span className="shrink-0 text-xs text-fm-ink-2">{count} {count === 1 ? "vote" : "votes"}</span>}
                   <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${on ? "border-fm-accent bg-fm-accent text-fm-canvas" : "border-fm-line"}`}>{on && <Check size={14} strokeWidth={3} />}</span>
@@ -3141,7 +3202,8 @@ function PlaceVote({ c, auth, decidedBy = null }: { c: CycleView; auth: CrewAuth
           );
         })}
       </ul>
-      <p className="m-0 text-xs text-fm-muted">{mine === null ? "Tap where you'd go. " : ""}{decidedBy ? `${decidedBy} makes the final pick; your votes help.` : <>The most votes wins when the vote closes; a tie or no votes keeps Leaf&rsquo;s pick.</>}</p>
+      <p className="m-0 text-xs text-fm-muted">{mine === null ? "Tap where you'd go. " : ""}{decidedBy ? `${decidedBy} makes the final pick; your votes help.` : "The most votes wins when the vote closes; a tie keeps the one on top."}</p>
+      {addBox}
       {error && <p className="m-0 text-xs text-fm-danger">{error}</p>}
       <Eyebrow>When?</Eyebrow>
     </div>
