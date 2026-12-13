@@ -6,13 +6,13 @@
  * or booked one, a vote) isn't listed again. Each week shows the night in the works there, or what Leaf
  * will do: plan it (around when), at a place the organizer picked ahead, or
  * skip it. The organizer edits a week before its round starts; anyone in the
- * crew can add their own plan for a week. "Choose from the book" lists the
- * book's places; tapping one opens a sheet with what's known about it (photo,
- * where, the post or video it came from) and Use it.
+ * crew can add their own plan for a week. "Choose from the book" opens a
+ * sheet listing what in the book fits that week, one row each with what's
+ * known at a glance (photo, where, its days, the post or video) and Use.
  */
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Check, Play, X } from "lucide-react";
 import { Button, Card, Eyebrow, Mono, useInApp } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { run, spotHref, type BookSpot, type CrewAuth, type LineupSlot } from "@/lib/crew";
@@ -69,11 +69,10 @@ export default function CrewLineup({ slots: allSlots, hideCycleIds = [], auth, c
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [viewing, setViewing] = useState<{ date: string; spot: BookSpot } | null>(null);
   const slots = allSlots.filter((s) => !(s.cycle && hideCycleIds.includes(s.cycle.cycleId)));
   // Places and happenings from the book (a happening only on the week its days reach).
   const usable = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed);
-  const choicesFor = (date: string) => usable.filter((b) => fitsWeek(b, date, rhythmDays)).slice(0, 10);
+  const choicesFor = (date: string) => usable.filter((b) => fitsWeek(b, date, rhythmDays));
 
   const edit = async (date: string, action: "skip" | "unskip" | "place" | "clearPlace", pick?: BookSpot) => {
     setBusy(`${date}:${action}`);
@@ -81,7 +80,6 @@ export default function CrewLineup({ slots: allSlots, hideCycleIds = [], auth, c
     try {
       await run("editCrewLineup", auth, { calendarId, date, action, ...(pick ? { spotId: pick.spotId, locationId: pick.locationId } : {}) });
       setPicking(null);
-      setViewing(null);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save that.");
@@ -146,52 +144,22 @@ export default function CrewLineup({ slots: allSlots, hideCycleIds = [], auth, c
                   )}
                 </div>
               )}
-              {picking === s.date && (() => {
-                const choices = choicesFor(s.date);
-                return (
-                <div className="flex flex-col gap-2 pl-[58px]">
-                  {choices.length ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {choices.map((b) => {
-                        const on = s.place?.spotId ? s.place.spotId === b.spotId : s.place?.locationId === b.locationId;
-                        const w = daysOf(b);
-                        return (
-                        <button
-                          key={b.spotId}
-                          type="button"
-                          disabled={busy !== null}
-                          aria-pressed={on}
-                          onClick={() => setViewing({ date: s.date, spot: b })}
-                          className={`max-w-full truncate rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink-2 hover:border-fm-ink-2"}`}
-                        >
-                          {w ? `${b.eventTitle || b.name} · ${dayOf(w.start).short}${w.end !== w.start ? `–${dayOf(w.end).short}` : ""}` : b.name}
-                        </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="m-0 text-sm text-fm-muted">Nothing in the book for this week yet. Add a place or a happening, then pick it here.</p>
-                  )}
-                </div>
-                );
-              })()}
             </li>
           );
         })}
       </ul>
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
-      {viewing && (() => {
-        const slot = slots.find((x) => x.date === viewing.date);
-        const b = viewing.spot;
-        const on = slot?.place?.spotId ? slot.place.spotId === b.spotId : slot?.place?.locationId === b.locationId;
+      {picking && (() => {
+        const slot = slots.find((x) => x.date === picking);
+        if (!slot) return null;
         return (
-          <BookSpotSheet
-            spot={b}
-            when={dayOf(viewing.date).short}
-            chosen={Boolean(on)}
-            busy={busy === `${viewing.date}:place`}
-            onUse={() => void edit(viewing.date, "place", b)}
-            onClose={() => setViewing(null)}
+          <BookPickSheet
+            choices={choicesFor(picking)}
+            when={dayOf(picking).short}
+            isChosen={(b) => (slot.place?.spotId ? slot.place.spotId === b.spotId : slot.place?.locationId === b.locationId)}
+            busy={busy === `${picking}:place`}
+            onUse={(b) => void edit(picking, "place", b)}
+            onClose={() => setPicking(null)}
           />
         );
       })()}
@@ -199,76 +167,114 @@ export default function CrewLineup({ slots: allSlots, hideCycleIds = [], auth, c
   );
 }
 
-/** One place or happening from the book: what's known about it, and Use it for the week. */
-function BookSpotSheet({ spot: s, when, chosen, busy, onUse, onClose }: {
-  spot: BookSpot;
+const isHappening = (b: BookSpot) => Boolean(daysOf(b) || b.planRepeats || (b.kind && b.kind !== "place"));
+
+/** The book's places and happenings that fit a week, one quick-view row each, and Use. */
+function BookPickSheet({ choices, when, isChosen, busy, onUse, onClose }: {
+  choices: BookSpot[];
   when: string;
-  chosen: boolean;
+  isChosen: (b: BookSpot) => boolean;
   busy: boolean;
-  onUse: () => void;
+  onUse: (b: BookSpot) => void;
   onClose: () => void;
 }) {
   const inApp = useInApp();
-  const w = daysOf(s);
-  const days = w ? `${dayOf(w.start).short}${w.end !== w.start ? `–${dayOf(w.end).short}` : ""}` : null;
-  const href = s.locationId ? spotHref(s, inApp) : null;
+  const [filter, setFilter] = useState<string>("All");
+  const happenings = choices.filter(isHappening).length;
+  const places = choices.length - happenings;
+  // The book's own tags, most used first: a few filters past All and Happenings.
+  const tagCounts = new Map<string, number>();
+  for (const b of choices) for (const t of b.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+  const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
+  const filters = ["All", ...(happenings ? ["Happenings"] : []), ...tags];
+  const shown = choices.filter((b) => filter === "All" || (filter === "Happenings" ? isHappening(b) : (b.tags || []).includes(filter)));
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={s.name}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-fm-line bg-fm-surface pb-5 sm:rounded-3xl"
+        aria-label="From the book"
+        className="flex max-h-[80vh] w-full max-w-md flex-col rounded-t-3xl border border-fm-line bg-fm-surface sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative h-[200px] w-full overflow-hidden rounded-t-3xl bg-fm-card">
-          <PlacePhoto
-            src={s.photo || s.plan?.imageUrl}
-            locationId={s.locationId}
-            fallback={<span aria-hidden className="absolute bottom-3 left-4 font-fm-serif text-[72px] leading-[0.8] text-fm-line">{s.name.charAt(0)}</span>}
-          />
-          <button type="button" aria-label="Close" onClick={onClose} className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-fm-canvas/90 text-fm-ink hover:bg-fm-canvas">
-            <X size={20} strokeWidth={2.2} aria-hidden />
-          </button>
-        </div>
-        <div className="flex flex-col gap-3 px-5 pt-4">
-          <div className="flex flex-col gap-1">
-            {s.eventTitle && <span className="text-[13px] font-semibold text-fm-ink-2">{s.eventTitle}</span>}
-            <span className="text-xl font-semibold text-fm-ink">{s.name}</span>
-            {[s.neighborhood, s.category].some(Boolean) && <span className="text-[13px] text-fm-muted">{[s.neighborhood, s.category].filter(Boolean).join(" · ")}</span>}
-            {s.address && (href
-              ? <a href={href} target={inApp ? undefined : "_blank"} rel="noreferrer" className="text-[13px] text-fm-ink-2 underline underline-offset-2">{s.address}</a>
-              : <span className="text-[13px] text-fm-ink-2">{s.address}</span>)}
+        <div className="flex flex-col gap-3 px-5 pb-2 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-lg font-semibold">From the book</div>
+              <div className="text-[13px] text-fm-muted">
+                For {when}{choices.length ? ` · ${[places && count(places, "place", "places"), happenings && count(happenings, "happening", "happenings")].filter(Boolean).join(", ")}` : ""}
+              </div>
+            </div>
+            <button type="button" aria-label="Close" className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fm-card text-fm-ink hover:bg-fm-line" onClick={onClose}><X size={20} strokeWidth={2.2} aria-hidden /></button>
           </div>
-          {(days || s.planRepeats) && (
-            <span className="w-fit rounded-full border border-fm-line px-2.5 py-1 text-xs text-fm-ink-2">{days || s.planRepeats}</span>
-          )}
-          {s.plan && (s.plan.title || s.plan.description || s.plan.videoUrl || s.plan.sourceUrl) && (
-            <div className="flex flex-col gap-1.5 rounded-2xl border border-fm-line-dim bg-fm-canvas px-3.5 py-3">
-              {s.plan.title && <span className="text-sm font-semibold text-fm-ink">{s.plan.title}</span>}
-              {s.plan.description && <span className="whitespace-pre-line text-[13px] leading-snug text-fm-muted">{s.plan.description}</span>}
-              {(s.plan.videoUrl || s.plan.sourceUrl) && (
-                <span className="flex gap-4 pt-0.5 text-[13px] font-semibold">
-                  {s.plan.videoUrl && <a href={s.plan.videoUrl} target="_blank" rel="noreferrer" className="text-fm-ink underline underline-offset-2">Watch the video</a>}
-                  {s.plan.sourceUrl && <a href={s.plan.sourceUrl} target="_blank" rel="noreferrer" className="text-fm-ink-2 underline underline-offset-2">See the post</a>}
-                </span>
-              )}
+          {filters.length > 1 && (
+            <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1">
+              {filters.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-[13px] ${filter === f ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink-2 hover:border-fm-ink-2"}`}
+                >
+                  {f}
+                </button>
+              ))}
             </div>
           )}
-          {(s.addedBy || s.upvotes > 0) && (
-            <span className="text-xs text-fm-muted">
-              {[s.addedBy && `Added by ${s.addedByMe ? "you" : s.addedBy}`, s.upvotes > 0 && `${s.upvotes} want${s.upvotes === 1 ? "s" : ""} to go`].filter(Boolean).join(" · ")}
-            </span>
-          )}
-          <div className="flex flex-col gap-2 pt-1">
-            <Button block disabled={busy || chosen} onClick={onUse}>{chosen ? `Set for ${when}` : busy ? "Saving…" : `Use for ${when}`}</Button>
-            {href && (
-              <a href={href} target={inApp ? undefined : "_blank"} rel="noreferrer" className="flex h-12 items-center justify-center rounded-full border border-fm-line text-[15px] font-semibold text-fm-ink hover:border-fm-ink-2">
-                {inApp ? "Open in Leaf" : "Open in Maps"}
-              </a>
-            )}
-          </div>
         </div>
+        <ul className="m-0 flex list-none flex-col overflow-y-auto px-5 pb-6">
+          {shown.map((b) => {
+            const w = daysOf(b);
+            const days = w ? `${dayOf(w.start).short}${w.end !== w.start ? ` – ${dayOf(w.end).short}` : ""}` : b.planRepeats || null;
+            const who = b.addedBy ? `${b.addedByMe ? "you" : b.addedBy.split(" ")[0]} added` : null;
+            const sub = [b.neighborhood, b.category, b.upvotes > 1 ? `${b.upvotes} want to go` : who].filter(Boolean).join(" · ");
+            const href = b.locationId ? spotHref(b, inApp) : b.plan?.sourceUrl || null;
+            const chosen = isChosen(b);
+            return (
+              <li key={b.spotId} className="flex items-center gap-3 border-t border-fm-line-dim py-2.5">
+                <a href={href || undefined} target={inApp ? undefined : "_blank"} rel="noreferrer" className="relative h-[52px] w-[52px] shrink-0">
+                  <span className="absolute inset-0 overflow-hidden rounded-[14px] border border-fm-line bg-fm-card">
+                    <PlacePhoto
+                      src={b.photo || b.plan?.imageUrl}
+                      locationId={b.locationId}
+                      fallback={<span aria-hidden className="absolute inset-0 flex items-center justify-center font-fm-serif text-[24px] text-fm-knob">{b.name.charAt(0)}</span>}
+                    />
+                  </span>
+                  {b.plan?.videoUrl && (
+                    <span aria-hidden className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-fm-surface bg-fm-ink">
+                      <Play size={8} className="fill-fm-canvas text-fm-canvas" />
+                    </span>
+                  )}
+                </a>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <a href={href || undefined} target={inApp ? undefined : "_blank"} rel="noreferrer" className="truncate text-[15px] font-semibold text-fm-ink hover:underline underline-offset-4">
+                    {b.eventTitle ? `${b.eventTitle} · ${b.name}` : b.plan?.title && b.kind !== "place" ? `${b.plan.title} · ${b.name}` : b.name}
+                  </a>
+                  {sub && <span className="truncate text-xs text-fm-muted">{sub}</span>}
+                  {days && <span className="mt-0.5 w-fit rounded-full border border-fm-line px-2 py-px text-[11px] text-fm-ink-2">{days}</span>}
+                  {(b.plan?.videoUrl || b.plan?.sourceUrl) && (
+                    <span className="flex gap-3 pt-0.5 text-xs font-semibold">
+                      {b.plan.videoUrl && <a href={b.plan.videoUrl} target="_blank" rel="noreferrer" className="text-fm-ink underline underline-offset-2">Watch the video</a>}
+                      {b.plan.sourceUrl && <a href={b.plan.sourceUrl} target="_blank" rel="noreferrer" className="text-fm-ink-2 underline underline-offset-2">See the post</a>}
+                    </span>
+                  )}
+                </div>
+                {chosen ? (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-fm-ink px-3 py-1.5 text-[13px] font-bold text-fm-canvas"><Check size={12} strokeWidth={3} aria-hidden />Set</span>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => onUse(b)} className="shrink-0 rounded-full border border-fm-line px-3.5 py-1.5 text-[13px] font-bold text-fm-ink hover:border-fm-ink-2 disabled:opacity-50">
+                    Use
+                  </button>
+                )}
+              </li>
+            );
+          })}
+          {!choices.length && (
+            <li className="py-3 text-sm text-fm-muted">Nothing in the book for this week yet. Add a place or a happening, then pick it here.</li>
+          )}
+        </ul>
       </div>
     </div>
   );
