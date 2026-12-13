@@ -616,8 +616,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               )}
             </section>
           )}
-          {/* Leaf perks: a party has its own perk, so not there. */}
-          {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
           <section className="flex flex-col gap-3 lg:gap-5">
             {/* A party's card says what's happening: no "Up next" over it. */}
             <div className={party ? "hidden" : "hidden items-center justify-between lg:flex"}>
@@ -903,6 +901,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               )}
             </section>
           )}
+
+          {/* Leaf perks, under the nights and the book: a party has its own perk, so not there. */}
+          {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
 
           {me.isOwner && !party && (data.crewAnswers || []).some((a) => a.answered > 0) && <CrewAnswersCard answers={data.crewAnswers!} />}
 
