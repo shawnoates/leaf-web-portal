@@ -26,7 +26,8 @@ type PerkCard = {
   need?: number;
   left?: string;
 };
-type PerksData = { perks: PerkCard[]; nights: PerkNight[]; usedMonths?: string[]; off?: string };
+type PayTo = { venmo: string | null; zelle: string | null; zelleName: string | null };
+type PerksData = { perks: PerkCard[]; nights: PerkNight[]; usedMonths?: string[]; off?: string; payTo?: PayTo };
 
 const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 const ICONS: Record<string, string> = { first: "👋", nights: "🌙", checkins: "✓", new_spots: "📍", new_people: "➕", streak: "🔥" };
@@ -70,7 +71,7 @@ export function LeafPerks({ auth, onInvite }: { auth: CrewAuth; onInvite?: () =>
       </ul>
       <p className="m-0 text-xs text-fm-muted">Meet up, check in, try new spots, bring new people: each goal unlocks a perk, then starts again. One Leaf perk a month, paid back after the night for everyone who checks in.</p>
       {useFor && <UseSheet auth={auth} perk={useFor} nights={data.nights} onClose={() => setUseFor(null)} onDone={() => { setUseFor(null); load(); }} />}
-      {claimFor && <ClaimSheet auth={auth} perk={claimFor} onClose={() => setClaimFor(null)} onDone={() => { setClaimFor(null); load(); }} />}
+      {claimFor && <ClaimSheet auth={auth} perk={claimFor} payTo={data.payTo} onClose={() => setClaimFor(null)} onDone={() => { setClaimFor(null); load(); }} />}
     </section>
   );
 }
@@ -194,11 +195,17 @@ function UseSheet({ auth, perk, nights, onClose, onDone }: { auth: CrewAuth; per
   );
 }
 
-const METHODS = [["venmo", "Venmo", "@username"], ["cashapp", "Cash App", "$cashtag"], ["paypal", "PayPal", "email or PayPal.me"], ["zelle", "Zelle", "phone or email"]] as const;
+// Leaf sends by hand: Venmo or Zelle only (fewer accounts than the bill split's four).
+const METHODS = [["venmo", "Venmo", "@username"], ["zelle", "Zelle", "phone or email"]] as const;
 
-function ClaimSheet({ auth, perk, onClose, onDone }: { auth: CrewAuth; perk: PerkCard; onClose: () => void; onDone: () => void }) {
-  const [method, setMethod] = useState<string>("venmo");
-  const [handle, setHandle] = useState("");
+function ClaimSheet({ auth, perk, payTo, onClose, onDone }: { auth: CrewAuth; perk: PerkCard; payTo?: PayTo; onClose: () => void; onDone: () => void }) {
+  // Filled in from what they saved for the bill split; whatever they send is saved back.
+  const first = payTo?.venmo ? "venmo" : payTo?.zelle ? "zelle" : "venmo";
+  const [method, setMethod] = useState<string>(first);
+  const [venmo, setVenmo] = useState(payTo?.venmo ? `@${payTo.venmo}` : "");
+  const [zelle, setZelle] = useState(payTo?.zelle || "");
+  const [zelleName, setZelleName] = useState(payTo?.zelleName || "");
+  const handle = method === "venmo" ? venmo : zelle;
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -211,7 +218,7 @@ function ClaimSheet({ auth, perk, onClose, onDone }: { auth: CrewAuth; perk: Per
         try { await run("uploadCrewReceipt", auth, { cycleId: perk.night.cycleId, imageBase64: b64, mimeType: type }); }
         catch (e) { if (!/already has a receipt/i.test(e instanceof Error ? e.message : "")) throw e; }
       }
-      await run("claimLeafPerk", auth, { perkId: perk.id, payoutMethod: method, payoutHandle: handle });
+      await run("claimLeafPerk", auth, { perkId: perk.id, payoutMethod: method, payoutHandle: handle, zelleName: method === "zelle" ? zelleName : "" });
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send it.");
@@ -232,9 +239,17 @@ function ClaimSheet({ auth, perk, onClose, onDone }: { auth: CrewAuth; perk: Per
             className={`h-9 rounded-full border px-3 text-[13px] font-semibold ${method === id ? "border-fm-accent bg-fm-accent text-fm-canvas" : "border-fm-line"}`}>{label}</button>
         ))}
       </div>
-      <input className={field} placeholder={`Your ${m[1]} ${m[2]}`} value={handle} onChange={(e) => setHandle(e.target.value)} aria-label={`${m[1]} handle`} />
+      <p className="m-0 -mb-1 text-xs text-fm-muted">Where should Leaf send it?</p>
+      {method === "venmo"
+        ? <input className={field} placeholder="Your Venmo @username" value={venmo} onChange={(e) => setVenmo(e.target.value)} aria-label={`${m[1]} username`} />
+        : (
+          <>
+            <input className={field} placeholder="Zelle phone or email" value={zelle} onChange={(e) => setZelle(e.target.value)} aria-label="Zelle phone or email" />
+            <input className={field} placeholder="Name on your bank account" value={zelleName} onChange={(e) => setZelleName(e.target.value)} aria-label="Name on your bank account" />
+          </>
+        )}
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
-      <button type="button" disabled={busy || !handle.trim()} onClick={send} className="h-12 rounded-full bg-fm-accent font-extrabold text-fm-canvas disabled:opacity-50">
+      <button type="button" disabled={busy || !handle.trim() || (method === "zelle" && zelleName.trim().length < 2)} onClick={send} className="h-12 rounded-full bg-fm-accent font-extrabold text-fm-canvas disabled:opacity-50">
         {busy ? "Sending…" : "Send to Leaf"}
       </button>
     </Sheet>
