@@ -79,6 +79,9 @@ const HEROES: Record<string, { lead: string; word: string; tail: string; sub: st
   "reel-weekend": { lead: "Your", word: "birthday", tail: " weekend, planned.", sub: "Pick a few plans across the weekend, from brunch to karaoke. Your friends say which ones they're in for, and Leaf handles the rest.", cta: "Plan my weekend" },
   // Dec 14, 2026: "we ask your spots for a group deal" (the party page's deal, by hand). Effort, never a promise.
   perks: { lead: "Your", word: "birthday", tail: ", with perks.", sub: "Pick the spots you'd love. Leaf reaches out and asks them for a birthday deal for your group, like a reserved section or a round on the house. Your friends vote by text, and Leaf books it.", cta: "Plan it with perks" },
+  // The A/B pair of the perks ad: A says what Leaf did, B what you get.
+  "perks-a": { lead: "We texted 5 bars about your", word: "birthday", tail: ".", sub: "Pick the spots you'd love. Leaf reaches out and asks them for a birthday deal for your group, like a reserved section or a round on the house. Your friends vote by text, and Leaf books it.", cta: "Plan it with perks" },
+  "perks-b": { lead: "", word: "Birthday", tail: " deals that aren't on the menu.", sub: "Pick the spots you'd love. Leaf asks them for a deal made just for your group, like a reserved section or a round on the house. Your friends vote by text, and Leaf books it.", cta: "Plan it with perks" },
   after: { lead: "Your", word: "birthday", tail: " first. Then every month.", sub: "The best birthday parties don't end. Leaf plans yours, then turns the group into a monthly night out with the same people." },
 };
 
