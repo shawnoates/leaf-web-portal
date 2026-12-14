@@ -93,6 +93,13 @@ export default function PayResaleClient({ resaleId, token }: { resaleId: string;
           <>
             <p className="pr-h">{b.name} took your seat</p>
             <p className="pr-muted">They&apos;re paying you back {amt}. We&apos;ll text you when they say they&apos;ve sent it.</p>
+            {/* They may pay without telling Leaf (straight on Venmo, or cash). */}
+            <p className="pr-muted">
+              Already got it?{b.ref ? <> Look for <b className="pr-code">{b.ref}</b> in the note.</> : null}
+            </p>
+            <div className="pr-actions">
+              <button className="pr-btn ghost" disabled={busy} onClick={() => act("confirmP2pPayment")}>Mark paid</button>
+            </div>
           </>
         )}
         {data.status === "taken" && b && b.status === "claimed" && (
