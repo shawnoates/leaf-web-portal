@@ -563,6 +563,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         key={c.cycleId}
         c={c}
         partyTitle={party ? crew.name : null}
+        bookPhoto={c.venueLocationId ? [...book, ...happenings].find((b) => b.locationId === c.venueLocationId && b.photo)?.photo : null}
         onOpen={() => setSheetCycle(c.cycleId)}
         onTellLeaf={!party && me.status === "in" ? () => setTellOpen(true) : undefined}
       />

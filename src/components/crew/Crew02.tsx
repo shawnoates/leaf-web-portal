@@ -155,7 +155,7 @@ export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNigh
 }
 
 /** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
-export function RoundMini({ c, partyTitle, onOpen, onTellLeaf }: { c: CycleView; partyTitle?: string | null; onOpen: () => void; onTellLeaf?: () => void }) {
+export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void }) {
   const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
   const label = c.weekendPlan?.label || partyTitle || null;
   if (c.state === "polling") {
@@ -183,13 +183,14 @@ export function RoundMini({ c, partyTitle, onOpen, onTellLeaf }: { c: CycleView;
   }
   if (c.state === "locked" || c.state === "booked") {
     const needsYou = !c.myRsvp && c.invited !== false;
-    const img = c.happening?.imageUrl || null;
+    // A happening's image, else the place's own photo (or its photo in the book).
+    const img = c.happening?.imageUrl || c.venuePhoto || bookPhoto || null;
     return (
       <MiniCard
         id={`plan-${c.cycleId}`}
         tone="confirmed"
         needsYou={needsYou}
-        photo={(img || c.venueLocationId) ? <PlacePhoto src={img} locationId={c.venueLocationId || null} fallback={null} /> : undefined}
+        photo={img ? <PlacePhoto src={img} locationId={c.venueLocationId || null} fallback={null} /> : undefined}
         eyebrow={c.chosenOption ? new Date(`${c.chosenOption.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "Date set"}
         badge={
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fm-accent px-2 py-0.5 text-[11px] font-bold text-fm-canvas">
