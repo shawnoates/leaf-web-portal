@@ -67,7 +67,8 @@ export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, 
 }) {
   const frame = needsYou ? "border-fm-accent/60 bg-fm-card"
     : tone === "confirmed" ? "border-fm-line bg-fm-card"
-    : tone === "tentative" ? "border-dashed border-fm-line bg-transparent"
+    // A week ahead keeps its own height: stretched to a set night's (photo and all) it was mostly empty.
+    : tone === "tentative" ? "self-start border-dashed border-fm-line bg-transparent"
     : "border-fm-line bg-fm-surface";
   return (
     <div
