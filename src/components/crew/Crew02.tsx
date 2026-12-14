@@ -9,12 +9,12 @@
 
 import { Children, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Plus, X } from "lucide-react";
+import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
-  crewHref, optionLabel, spotHref, toDate,
+  crewHref, spotHref, timeLabel, toDate,
   type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot,
 } from "@/lib/crew";
 
@@ -59,9 +59,16 @@ export function Carousel({ children, label }: { children: ReactNode; label: stri
 }
 
 /** A compact card in the carousel: what it is, one line, and one button. The card itself opens the full one. */
-export function MiniCard({ id, eyebrow, needsYou = false, title, sub, action, footer, onOpen }: {
-  id?: string; eyebrow: string; needsYou?: boolean; title: string; sub?: ReactNode; action?: string; footer?: ReactNode; onOpen: () => void;
+export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, badge, title, sub, action, footer, onOpen }: {
+  id?: string; eyebrow: string; needsYou?: boolean;
+  /** confirmed: a set night (photo, check, solid); tentative: a week Leaf hasn't planned yet (dashed, quiet); open: in the works. */
+  tone?: "open" | "confirmed" | "tentative";
+  photo?: ReactNode; badge?: ReactNode; title: string; sub?: ReactNode; action?: string; footer?: ReactNode; onOpen: () => void;
 }) {
+  const frame = needsYou ? "border-fm-accent/60 bg-fm-card"
+    : tone === "confirmed" ? "border-fm-line bg-fm-card"
+    : tone === "tentative" ? "border-dashed border-fm-line bg-transparent"
+    : "border-fm-line bg-fm-surface";
   return (
     <div
       id={id}
@@ -69,22 +76,29 @@ export function MiniCard({ id, eyebrow, needsYou = false, title, sub, action, fo
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-      className={`flex w-full scroll-mt-6 cursor-pointer flex-col gap-2 rounded-[24px] border p-4 text-left transition hover:border-fm-ink-2 ${needsYou ? "border-fm-accent/60 bg-fm-card" : "border-fm-line bg-fm-surface"}`}
+      className={`flex w-full scroll-mt-6 cursor-pointer flex-col overflow-hidden rounded-[24px] border text-left transition hover:border-fm-ink-2 ${frame}`}
     >
-      <span className={`font-fm-mono text-[11px] uppercase tracking-[0.12em] ${needsYou ? "text-fm-accent" : "text-fm-muted"}`}>{eyebrow}</span>
-      <span className="font-fm-serif text-[24px] leading-[1.08]">{title}</span>
-      {sub && <span className="text-[13px] leading-snug text-fm-ink-2">{sub}</span>}
-      <span className="mt-auto flex flex-col gap-2 pt-1">
-        {action && (
-          <span className={`flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold ${needsYou ? "bg-fm-accent text-fm-canvas" : "border border-fm-line text-fm-ink"}`}>{action}</span>
-        )}
-        {footer}
+      {photo && <span className="relative block h-[96px] shrink-0 overflow-hidden bg-fm-surface">{photo}</span>}
+      <span className="flex flex-1 flex-col gap-2 p-4">
+        <span className="flex items-center justify-between gap-2">
+          <span className={`font-fm-mono text-[11px] uppercase tracking-[0.12em] ${needsYou || tone === "confirmed" ? "text-fm-accent" : "text-fm-muted"}`}>{eyebrow}</span>
+          {badge}
+        </span>
+        <span className={`font-fm-serif leading-[1.08] ${tone === "tentative" ? "text-[20px] text-fm-ink-2" : "text-[24px]"}`}>{title}</span>
+        {sub && <span className={`text-[13px] leading-snug ${tone === "tentative" ? "text-fm-muted" : "text-fm-ink-2"}`}>{sub}</span>}
+        <span className="mt-auto flex flex-col gap-2 pt-1">
+          {action && (tone === "tentative" && !needsYou ? (
+            <span className="text-sm font-semibold text-fm-accent">{action} →</span>
+          ) : (
+            <span className={`flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold ${needsYou ? "bg-fm-accent text-fm-canvas" : "border border-fm-line text-fm-ink"}`}>{action}</span>
+          ))}
+          {footer}
+        </span>
       </span>
     </div>
   );
 }
 
-const upper = (s: string) => s.toUpperCase();
 const shortDate = (v: Parameters<typeof toDate>[0]) => {
   const d = toDate(v);
   return d ? d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
@@ -109,7 +123,6 @@ export function LastNightMini({ night, hasBill, onOpen }: { night: LastNight; ha
 
 /** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
 export function RoundMini({ c, partyTitle, onOpen, onTellLeaf }: { c: CycleView; partyTitle?: string | null; onOpen: () => void; onTellLeaf?: () => void }) {
-  const when = c.chosenOption ? optionLabel(c.chosenOption) : "";
   const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
   const label = c.weekendPlan?.label || partyTitle || null;
   if (c.state === "polling") {
@@ -137,13 +150,21 @@ export function RoundMini({ c, partyTitle, onOpen, onTellLeaf }: { c: CycleView;
   }
   if (c.state === "locked" || c.state === "booked") {
     const needsYou = !c.myRsvp && c.invited !== false;
+    const img = c.happening?.imageUrl || null;
     return (
       <MiniCard
         id={`plan-${c.cycleId}`}
-        eyebrow={`${c.state === "booked" ? "Booked" : "Set"}${when ? ` · ${when}` : ""}`}
+        tone="confirmed"
         needsYou={needsYou}
-        title={c.planTitle && !label ? c.venue?.name || c.planTitle : label || c.venue?.name || "The night"}
-        sub={`${going} going${c.myRsvp === "in" ? " · you're in" : c.myRsvp === "out" ? " · you're out" : ""}`}
+        photo={(img || c.venueLocationId) ? <PlacePhoto src={img} locationId={c.venueLocationId || null} fallback={null} /> : undefined}
+        eyebrow={c.chosenOption ? new Date(`${c.chosenOption.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "Date set"}
+        badge={
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fm-accent px-2 py-0.5 text-[11px] font-bold text-fm-canvas">
+            <Check size={12} strokeWidth={3} aria-hidden /> {c.state === "booked" ? "Booked" : "Confirmed"}
+          </span>
+        }
+        title={label || c.venue?.name || c.planTitle || "The night"}
+        sub={`${c.chosenOption?.time ? `${timeLabel(c.chosenOption.time)} · ` : ""}${label && c.venue?.name ? `${c.venue.name} · ` : ""}${going} going${c.myRsvp === "in" ? " · you're in" : c.myRsvp === "out" ? " · you're out" : ""}`}
         action={needsYou ? "Are you in?" : "See the night"}
         onOpen={onOpen}
       />
@@ -163,12 +184,16 @@ export function RoundMini({ c, partyTitle, onOpen, onTellLeaf }: { c: CycleView;
 
 /** A week ahead on the crew's rhythm, in the carousel. Its sheet has Skip, the place and Add a plan. */
 export function WeekMini({ s, onOpen }: { s: LineupSlot; onOpen: () => void }) {
+  // Its week (Mon–Sun), not a day: Leaf picks the night with the crew later.
   const d = new Date(`${s.date}T12:00:00`);
-  const day = upper(d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }));
+  const monday = new Date(d);
+  monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const day = `Week of ${monday.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
   const title = s.skipped ? "Skipped" : s.place ? (s.place.title || s.place.name) : "Leaf plans this one";
   const start = new Date(`${s.roundStartsOn}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return (
     <MiniCard
+      tone="tentative"
       eyebrow={day}
       title={title}
       sub={s.skipped ? "No night this week" : s.place?.title ? s.place.name : `Planning starts around ${start}`}
