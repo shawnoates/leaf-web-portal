@@ -124,6 +124,20 @@ export function AddPhotos({ inviteId, limits, mine, onUploaded, label = "Add pho
 }
 
 type Night = { cycleId: string; planId: string; venue: string | null; startsAt: string | { iso: string } | null; photos: Photo[]; myInviteId: string | null; uploadsOpen: boolean };
+export type CrewNight = Night;
+
+/** Every night's photos (getCrewPhotos), newest night first; null while loading. `key` reloads. */
+export function useCrewNights(auth: CrewAuth, key: unknown = null) {
+  const [nights, setNights] = useState<Night[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    run<{ nights: Night[] }>("getCrewPhotos", auth)
+      .then((r) => { if (live) setNights(r.nights || []); })
+      .catch(() => { if (live) setNights([]); });
+    return () => { live = false; };
+  }, [auth, key]);
+  return nights;
+}
 
 /** Every night's photos, newest night first. Hidden until there's a photo or a night to add to. */
 /** `skipCycleId`: the night the Last night card already shows. */

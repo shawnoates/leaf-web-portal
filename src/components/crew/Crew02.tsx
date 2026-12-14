@@ -1,0 +1,317 @@
+"use client";
+
+/**
+ * The crew page's 02 layout pieces: one carousel of nights (last night, the
+ * rounds being planned, the weeks ahead), compact cards that open sheets with
+ * the full card, the book as a row of what was added lately, a small Pulse
+ * card, past nights as text, and the latest photos.
+ */
+
+import { Children, type ReactNode } from "react";
+import Link from "next/link";
+import { ChevronRight, Plus, X } from "lucide-react";
+import { Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
+import PlacePhoto from "@/components/crew/PlacePhoto";
+import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
+import {
+  crewHref, optionLabel, spotHref, toDate,
+  type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot,
+} from "@/lib/crew";
+
+/** A pop-up sheet: bottom on phones, centered on wider screens. Only the body scrolls. */
+export function Sheet02({ title, sub, onClose, children, label }: { title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode; label?: string }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label || (typeof title === "string" ? title : undefined)}
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-fm-line bg-fm-surface sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-fm-line-dim px-5 pb-3 pt-4">
+          <div className="min-w-0">
+            <div className="text-lg font-semibold">{title}</div>
+            {sub && <div className="text-[13px] text-fm-muted">{sub}</div>}
+          </div>
+          <button type="button" aria-label="Close" className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fm-card text-fm-ink hover:bg-fm-line" onClick={onClose}>
+            <X size={20} strokeWidth={2.2} aria-hidden />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A row of cards that scrolls sideways. One card on its own fills the width. */
+export function Carousel({ children, label }: { children: ReactNode; label: string }) {
+  const items = Children.toArray(children).filter(Boolean);
+  if (!items.length) return null;
+  const one = items.length === 1;
+  return (
+    <ul aria-label={label} className={`no-scrollbar m-0 flex list-none gap-3 p-0 ${one ? "" : "-mx-5 snap-x overflow-x-auto px-5 scroll-pl-5 lg:mx-0 lg:px-0 lg:scroll-pl-0"}`}>
+      {items.map((it, i) => (
+        <li key={i} className={`flex ${one ? "w-full" : "w-[82%] max-w-[340px] shrink-0 snap-start"}`}>{it}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** A compact card in the carousel: what it is, one line, and one button. The card itself opens the full one. */
+export function MiniCard({ id, eyebrow, needsYou = false, title, sub, action, footer, onOpen }: {
+  id?: string; eyebrow: string; needsYou?: boolean; title: string; sub?: ReactNode; action?: string; footer?: ReactNode; onOpen: () => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+      className={`flex w-full scroll-mt-6 cursor-pointer flex-col gap-2 rounded-[24px] border p-4 text-left transition hover:border-fm-ink-2 ${needsYou ? "border-fm-accent/60 bg-fm-card" : "border-fm-line bg-fm-surface"}`}
+    >
+      <span className={`font-fm-mono text-[11px] uppercase tracking-[0.12em] ${needsYou ? "text-fm-accent" : "text-fm-muted"}`}>{eyebrow}</span>
+      <span className="font-fm-serif text-[24px] leading-[1.08]">{title}</span>
+      {sub && <span className="text-[13px] leading-snug text-fm-ink-2">{sub}</span>}
+      <span className="mt-auto flex flex-col gap-2 pt-1">
+        {action && (
+          <span className={`flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold ${needsYou ? "bg-fm-accent text-fm-canvas" : "border border-fm-line text-fm-ink"}`}>{action}</span>
+        )}
+        {footer}
+      </span>
+    </div>
+  );
+}
+
+const upper = (s: string) => s.toUpperCase();
+const shortDate = (v: Parameters<typeof toDate>[0]) => {
+  const d = toDate(v);
+  return d ? d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+};
+
+/** Last night, in the carousel: rate it and split the bill live in its sheet. */
+export function LastNightMini({ night, hasBill, onOpen }: { night: LastNight; hasBill: boolean; onOpen: () => void }) {
+  const place = night.venue?.name || "it";
+  const rated = night.myRating === "up" ? "You said good one" : night.myRating === "down" ? "You said not again" : null;
+  return (
+    <MiniCard
+      id={`plan-${night.cycleId}`}
+      eyebrow={`Last time · ${shortDate(night.startsAt)}`}
+      needsYou={!night.myRating}
+      title={`How was ${place}?`}
+      sub={[rated || "Rate it and add photos", hasBill ? "split the bill" : null].filter(Boolean).join(" · ")}
+      action={night.myRating ? "Open" : "Rate it"}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
+export function RoundMini({ c, partyTitle, onOpen, onTellLeaf }: { c: CycleView; partyTitle?: string | null; onOpen: () => void; onTellLeaf?: () => void }) {
+  const when = c.chosenOption ? optionLabel(c.chosenOption) : "";
+  const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
+  const label = c.weekendPlan?.label || partyTitle || null;
+  if (c.state === "polling") {
+    const voted = (c.myVotes?.length ?? 0) > 0;
+    const answered = c.votes ? Object.keys(c.votes).length : 0;
+    const closes = c.pollClosesAt ? shortDate(c.pollClosesAt) : "";
+    const places = c.placeOptions?.length ?? 0;
+    const needsYou = !voted && c.invited !== false;
+    return (
+      <MiniCard
+        id={`plan-${c.cycleId}`}
+        eyebrow={needsYou ? "Needs you · the vote" : "Voting"}
+        needsYou={needsYou}
+        title={label || "Vote on the next night"}
+        sub={[`${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
+        action={voted ? "Change your vote" : "Vote now"}
+        footer={onTellLeaf && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onTellLeaf(); }} className="self-start text-[13px] text-fm-muted">
+            Days never work? <span className="font-semibold text-fm-accent">Tell Leaf</span>
+          </button>
+        )}
+        onOpen={onOpen}
+      />
+    );
+  }
+  if (c.state === "locked" || c.state === "booked") {
+    const needsYou = !c.myRsvp && c.invited !== false;
+    return (
+      <MiniCard
+        id={`plan-${c.cycleId}`}
+        eyebrow={`${c.state === "booked" ? "Booked" : "Set"}${when ? ` · ${when}` : ""}`}
+        needsYou={needsYou}
+        title={c.planTitle && !label ? c.venue?.name || c.planTitle : label || c.venue?.name || "The night"}
+        sub={`${going} going${c.myRsvp === "in" ? " · you're in" : c.myRsvp === "out" ? " · you're out" : ""}`}
+        action={needsYou ? "Are you in?" : "See the night"}
+        onOpen={onOpen}
+      />
+    );
+  }
+  return (
+    <MiniCard
+      id={`plan-${c.cycleId}`}
+      eyebrow="Being planned"
+      title={label || c.venue?.name || "Leaf is on it"}
+      sub={c.waitingForQuorum ? "Waiting for more people to join" : c.venue ? "Leaf is finding dates" : "Leaf is picking a place"}
+      action="See the plan"
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** A week ahead on the crew's rhythm, in the carousel. Its sheet has Skip, the place and Add a plan. */
+export function WeekMini({ s, onOpen }: { s: LineupSlot; onOpen: () => void }) {
+  const d = new Date(`${s.date}T12:00:00`);
+  const day = upper(d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }));
+  const title = s.skipped ? "Skipped" : s.place ? (s.place.title || s.place.name) : "Leaf plans this one";
+  const start = new Date(`${s.roundStartsOn}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <MiniCard
+      eyebrow={day}
+      title={title}
+      sub={s.skipped ? "No night this week" : s.place?.title ? s.place.name : `Planning starts around ${start}`}
+      action={s.skipped ? "Undo or add a plan" : s.place ? "Change it" : "Pick or skip"}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** The end of the carousel: bring your own place and date. */
+export function AddPlanTile({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed border-fm-line p-4 text-fm-ink hover:border-fm-ink-2">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-fm-card" aria-hidden><Plus size={18} strokeWidth={2.4} /></span>
+      <span className="text-[15px] font-semibold">Add a plan</span>
+    </button>
+  );
+}
+
+/** The book: places and happenings in one row, newest first, + Add at the end. */
+export function BookStrip({ book, happenings, total, auth, inApp }: { book: BookSpot[]; happenings: BookSpot[]; total: number; auth: CrewAuth; inApp: boolean }) {
+  const when = (b: BookSpot) => toDate(b.addedAt ?? null)?.getTime() ?? 0;
+  const all = [...book, ...happenings.filter((h) => !book.some((b) => b.spotId === h.spotId))]
+    .map((b, i) => ({ b, i }))
+    .sort((x, y) => (when(y.b) - when(x.b)) || (x.i - y.i))
+    .map((x) => x.b)
+    .slice(0, 10);
+  const isHappening = (b: BookSpot) => Boolean(b.kind && b.kind !== "place") || happenings.some((h) => h.spotId === b.spotId);
+  return (
+    <section className="flex flex-col gap-3 lg:gap-4">
+      <div className="flex items-center justify-between">
+        <SectionTitle>The book</SectionTitle>
+        <Link href={crewHref(auth, "book")} className="flex min-h-11 items-center text-sm font-semibold text-fm-accent">
+          See all{total > 0 ? ` ${total}` : ""}
+        </Link>
+      </div>
+      <ul className="no-scrollbar -mx-5 m-0 flex list-none snap-x gap-2.5 overflow-x-auto px-5 scroll-pl-5 lg:mx-0 lg:px-0 lg:scroll-pl-0">
+        {all.map((s) => (
+          <li key={s.spotId} className="w-[132px] shrink-0 snap-start lg:w-[148px]">
+            <a href={spotHref(s, inApp)} target={inApp ? undefined : "_blank"} rel="noreferrer" className="flex flex-col gap-2">
+              <div className="relative h-[100px] overflow-hidden rounded-[18px] border border-fm-line bg-fm-card lg:h-[112px]">
+                <PlacePhoto
+                  src={s.photo || s.plan?.imageUrl}
+                  locationId={s.locationId}
+                  fallback={<span aria-hidden className="absolute bottom-2 left-3 font-fm-serif text-[40px] leading-[0.8] text-fm-line">{(s.plan?.title || s.name).charAt(0)}</span>}
+                />
+                {isHappening(s) && (
+                  <span className="absolute left-2 top-2 rounded-md bg-[#FEF3C7] px-1.5 py-0.5 font-fm-mono text-[9px] font-bold uppercase tracking-[0.06em] text-[#92400E]">Happening</span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-[14px] font-semibold">{s.plan?.title || s.name}</div>
+                <div className="truncate text-[12px] text-fm-muted">{s.plan?.title ? s.name : s.neighborhood || s.category || ""}</div>
+              </div>
+            </a>
+          </li>
+        ))}
+        <li className="w-[92px] shrink-0 snap-start">
+          <Link
+            href={`${crewHref(auth, "book")}?add=1`}
+            className="flex h-[100px] flex-col items-center justify-center gap-1 rounded-[18px] border border-dashed border-fm-line text-fm-accent hover:border-fm-ink-2 lg:h-[112px]"
+          >
+            <Plus size={20} strokeWidth={2.4} aria-hidden />
+            <span className="text-[13px] font-bold">Add</span>
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+/** Crew Pulse, small: the score and a bar. Tap for the full card. */
+export function PulseMini({ pulse, onOpen }: { pulse: CrewPulse; onOpen: () => void }) {
+  const pct = pulse.score != null ? Math.max(4, Math.min(100, pulse.score)) : 8;
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-4 rounded-[20px] border border-fm-line bg-fm-surface px-4 py-3.5 text-left hover:border-fm-ink-2">
+      <span className="font-fm-serif text-[34px] leading-none">{pulse.score ?? "–"}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <Eyebrow>Crew Pulse</Eyebrow>
+        <span className="h-1.5 overflow-hidden rounded-full bg-fm-line-dim"><span className="block h-full rounded-full bg-fm-accent" style={{ width: `${pct}%` }} /></span>
+        <span className="truncate text-[13px] text-fm-muted">{pulse.bandLabel} · {pulse.stats.nights} {pulse.stats.nights === 1 ? "night" : "nights"} in {pulse.windowDays} days</span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-fm-muted" aria-hidden />
+    </button>
+  );
+}
+
+/** Past nights as text: date, place, who went, photos. */
+export function PastNightsList({ past, nights, ev, limit, onSeeAll }: { past: CrewPage["past"]; nights: CrewNight[] | null; ev: boolean; limit?: number; onSeeAll?: () => void }) {
+  if (!past.length) return null;
+  const photos = (id: string) => nights?.find((n) => n.cycleId === id)?.photos.length ?? 0;
+  const shown = limit ? past.slice(0, limit) : past;
+  return (
+    <section className="flex flex-col gap-1">
+      {onSeeAll !== undefined && (
+        <div className="flex items-center justify-between">
+          <SectionTitle>{ev ? "Past nights" : "Past get-togethers"}</SectionTitle>
+          {limit && past.length > limit && (
+            <button type="button" onClick={onSeeAll} className="flex min-h-11 items-center text-sm font-semibold text-fm-accent">See all</button>
+          )}
+        </div>
+      )}
+      <ul className="m-0 list-none divide-y divide-fm-line-dim p-0">
+        {shown.map((p) => {
+          const n = photos(p.cycleId);
+          return (
+            <li key={p.cycleId} className="flex items-center gap-3 py-3">
+              <Mono className="w-[88px] shrink-0 text-[11px] uppercase text-fm-muted">{shortDate(p.startsAt)}</Mono>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{p.venue?.name || (ev ? "A night out" : "A get-together")}</span>
+              <span className="shrink-0 text-[13px] text-fm-muted">{p.headcount} went{nights ? ` · ${n ? `${n} ${n === 1 ? "photo" : "photos"}` : "no photos"}` : ""}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The latest 6 photos across nights. See all opens every night's photos. */
+export function LatestPhotos({ nights, onSeeAll }: { nights: CrewNight[] | null; onSeeAll: () => void }) {
+  const all = (nights || []).flatMap((n) => n.photos.filter((p) => p.url));
+  if (!all.length) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <SectionTitle>Photos</SectionTitle>
+        <button type="button" onClick={onSeeAll} className="flex min-h-11 items-center text-sm font-semibold text-fm-accent">See all</button>
+      </div>
+      <PhotoStrip photos={all.slice(0, 6)} grid />
+    </section>
+  );
+}
+
+/** Last on the page: another group you never see enough. */
+export function StartCrewRow() {
+  return (
+    <a href="/friends#start" className="flex items-center gap-3 rounded-[20px] border border-dashed border-fm-line px-4 py-3.5 text-fm-ink no-underline hover:border-fm-ink-2">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fm-card text-fm-accent" aria-hidden><Plus size={18} strokeWidth={2.4} /></span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[15px] font-semibold">Start your own crew</span>
+        <span className="text-[13px] text-fm-muted">Another group you want to see more?</span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-fm-muted" aria-hidden />
+    </a>
+  );
+}

@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, Smartphone, Tag, UserPlus, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, SlidersHorizontal, Smartphone, Tag, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlaces";
 import Parse from "@/lib/parse-client";
@@ -34,17 +34,17 @@ import CrewMomentsCard from "@/components/crew/CrewMomentsCard";
 import FixedPlacePicker from "@/components/crew/FixedPlacePicker";
 import ShareFromInstagramHint from "@/components/crew/ShareFromInstagramHint";
 import WatchingStrip from "@/components/crew/WatchingStrip";
-import { DiscoverRow, HappeningsCards } from "@/components/crew/BookRows";
 import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
-import { AddPhotos, CrewPhotosSection, PhotoStrip } from "@/components/crew/CrewPhotos";
+import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
+import { AddPlanTile, BookStrip, Carousel, LastNightMini, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import PhoneVerificationModal from "@/components/PhoneVerificationModal";
 import { FriendModeSwitch } from "@/components/crew/FriendModeGlyphs";
 import {
   type EventMatch,
   type MeetupOffer,
-  type ThemeVote, RHYTHM_LABELS, crewHref, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, spotHref, tellLeafReceipt, timeLabel, toDate,
+  type ThemeVote, RHYTHM_LABELS, crewHref, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
   type BookSpot, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
   type CrewAddOn, type CrewSplit, type LastNight, type QuickQuestion, type CrewAnswer,
 } from "@/lib/crew";
@@ -174,6 +174,25 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [inviteOpen, setInviteOpen] = useState(false);
   // Phones have no member list beside the page: the avatars open one.
   const [membersOpen, setMembersOpen] = useState(false);
+  // 02's sheets: Tell Leaf (sliders), a round's full card, last night, a week
+  // ahead, the full Pulse, past nights and every night's photos.
+  const [tellOpen, setTellOpen] = useState(false);
+  const [sheetCycle, setSheetCycle] = useState<string | null>(null);
+  const [lastOpen, setLastOpen] = useState(false);
+  const [slotOpen, setSlotOpen] = useState<string | null>(null);
+  const [pulseOpen, setPulseOpen] = useState(false);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
+  // Every night's photos: the latest 6 on the page, and each past night's count.
+  const photoNights = useCrewNights(auth, data);
+  // A link to a round (#plan-<id>, from a text or the lineup) opens its card.
+  useEffect(() => {
+    const id = window.location.hash.match(/^#plan-(.+)$/)?.[1];
+    if (!id) return;
+    if (data.lastNight?.cycleId === id) setLastOpen(true);
+    else if (open.some((c) => c.cycleId === id)) setSheetCycle(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [invitable, setInvitable] = useState<{ userId: string; name: string; pending?: boolean }[] | null>(null);
   const [invitePicked, setInvitePicked] = useState<Set<string>>(new Set());
   const [inviteNote, setInviteNote] = useState("");
@@ -329,14 +348,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const summary = [`${joined.length} in`, invited.length ? `${invited.length} invited` : null, cadenceLabel(crew).toLowerCase(), crew.hostRotation && !crew.oneTime ? "taking turns booking" : null, crew.status === "paused" ? "paused" : null]
     .filter(Boolean)
     .join(" · ");
-
-  // Leaf starts each night on the crew's rhythm by itself; the only manual
-  // path is a member bringing their own place and dates.
-  const startButtons = (
-    <Button kind="ghost" onClick={() => { setProposeDate(""); setProposing(true); }} small>
-      Add a plan
-    </Button>
-  );
+  // Beside the faces: who's in (how often sits above it).
+  const whoLine = [`${joined.length} in`, invited.length ? `${invited.length} invited` : null, crew.hostRotation && !crew.oneTime ? "taking turns booking" : null, crew.status === "paused" ? "paused" : null]
+    .filter(Boolean)
+    .join(" · ");
 
   // Invited (or said no): answer first. Nothing about the crew's nights,
   // book or members shows until they've joined.
@@ -453,21 +468,157 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     );
   }
 
-  const membersButton = (
-    <button type="button" onClick={() => setMembersOpen(true)} aria-label={`See who's in ${crew.name}`} className="flex items-center gap-3 text-left lg:pointer-events-none">
-      <span className="flex lg:hidden">
-        {[...joined, ...invited].slice(0, 5).map((m, i) => (
-          <span key={m.membershipId} className={i ? "-ml-2.5" : ""}>
-            <Avatar name={m.name} src={m.avatar} invited={m.status === "invited"} ring="ring-2 ring-fm-canvas" />
-          </span>
-        ))}
-        {joined.length + invited.length > 5 && (
-          <span className="-ml-2.5"><MoreFaces count={joined.length + invited.length - 5} ring="ring-2 ring-fm-canvas" /></span>
+  // The faces open who's in; the dashed + right after them invites. Beside
+  // them: how often (the party's day for a party), then who's in.
+  const facesRow = (
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="flex shrink-0 items-center">
+        <button type="button" onClick={() => setMembersOpen(true)} aria-label={`See who's in ${crew.name}`} className="flex">
+          {[...joined, ...invited].slice(0, 5).map((m, i) => (
+            <span key={m.membershipId} className={i ? "-ml-2.5" : ""}>
+              <Avatar name={m.name} src={m.avatar} invited={m.status === "invited"} ring="ring-2 ring-fm-canvas" />
+            </span>
+          ))}
+          {joined.length + invited.length > 5 && (
+            <span className="-ml-2.5"><MoreFaces count={joined.length + invited.length - 5} ring="ring-2 ring-fm-canvas" /></span>
+          )}
+        </button>
+        {me.inviteLink && (
+          <button
+            type="button"
+            onClick={openInvite}
+            aria-label="Invite people"
+            title="Invite"
+            className="-ml-2 flex h-8 w-8 items-center justify-center rounded-full border-[1.5px] border-dashed border-fm-accent bg-fm-canvas text-fm-accent"
+          >
+            <Plus size={15} strokeWidth={2.6} aria-hidden />
+          </button>
         )}
       </span>
-      <span className="text-sm text-fm-ink-2 underline decoration-fm-line underline-offset-4 lg:text-[15px] lg:no-underline">{summary}</span>
-    </button>
+      <button type="button" onClick={() => setMembersOpen(true)} className="flex min-w-0 flex-col text-left">
+        <span className="truncate text-[13px] font-bold text-fm-accent">{party ? (weekend ? "Birthday weekend" : "Birthday") : cadenceLabel(crew)}</span>
+        <span className="truncate text-[13px] text-fm-muted">{whoLine}</span>
+      </button>
+    </div>
   );
+
+  const nights02 = photoNights;
+  const pulse = data.pulse && data.pulse.score == null ? { ...data.pulse, bandLabel: "Warming up" } : (data.pulse || EMPTY_PULSE);
+  const pulseMini = !party ? <PulseMini pulse={pulse} onOpen={() => setPulseOpen(true)} /> : null;
+  const pastList = past.length > 0 ? <PastNightsList past={past} nights={nights02} ev={ev} limit={3} onSeeAll={() => setPastOpen(true)} /> : null;
+  const sheetRound = sheetCycle ? rounds.find((c) => c.cycleId === sheetCycle) || null : null;
+
+  // Up next, in time order: last time, the rounds in the works, the weeks ahead, then Add a plan.
+  const weeksAhead = crew.lineup && me.status === "in" && !party
+    ? crew.lineup.filter((s) => !(s.cycle && rounds.some((r) => r.cycleId === s.cycle!.cycleId)))
+    : [];
+  const lastOneTimeCard = crew.lastOneTime && !party ? (
+    <section key="again" className="flex w-full flex-col gap-3 rounded-[24px] border border-fm-line bg-fm-card p-5">
+      <Eyebrow>{crew.lastOneTime.happened ? `That was the ${ev ? "night" : "day"}` : "It didn't come together"}</Eyebrow>
+      <h2 className="m-0 font-fm-serif text-[28px] font-normal leading-[1.05]">
+        {me.isOwner ? "Do it again?" : ev ? "One night out" : "One get-together"}
+      </h2>
+      <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
+        {me.isOwner
+          ? `This crew was for one ${night}. Same people${crew.lastOneTime.venue ? `, and ${crew.lastOneTime.venue} is still in the book` : ""}: turn Friend Mode back on and pick how often.`
+          : `${(names[crew.ownerId || ""] || "The organizer").split(" ")[0]} can plan another one.`}
+      </p>
+      {me.isOwner && (
+        <div className="flex items-center gap-4 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-semibold">Friend Mode</div>
+            <div className="truncate text-[12px] text-fm-muted">Off · nothing is planned or texted</div>
+          </div>
+          <FriendModeSwitch label="Friend Mode" checked={false} disabled={busy !== null} onChange={(v) => { if (v) setAskAgain(true); }} />
+        </div>
+      )}
+    </section>
+  ) : null;
+  const nothingPlanned = open.length === 0 && !crew.lastOneTime && !data.lastNight && weeksAhead.length === 0 ? (
+    <Card key="nothing" className="w-full">
+      <Eyebrow>Nothing being planned</Eyebrow>
+      <p className="mt-3 text-[15px] leading-relaxed text-fm-ink-2">
+        {crew.enabled === false ? "Friend Mode is off, so Leaf isn't planning anything for this crew."
+          : crew.triggerOnly
+            ? `Leaf plans a ${night} when one of this crew's triggers comes true.${crew.birthdays ? " Birthdays count too." : ""}`
+          : crew.oneTime ? `Leaf starts planning the ${night} as soon as enough people are in.`
+          : `Leaf starts the next ${night} on its own (${rhythmLabel(crew.rhythmDays).toLowerCase()}).${crew.nextTheme ? ` Next theme: ${crew.nextTheme.label}.` : ""}`}
+      </p>
+      {me.isOwner && crew.enabled !== false && !crew.oneTime && !crew.triggerOnly && crew.nextRoundAt && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <span className="text-sm text-fm-muted">
+            Next round starts around {new Date(crew.nextRoundAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.
+          </span>
+          <Button small kind="ghost" disabled={busy !== null} onClick={() => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id }))}>
+            {busy === "skip" ? "Skipping…" : "Skip the next one"}
+          </Button>
+        </div>
+      )}
+    </Card>
+  ) : null;
+  const upNext = [
+    lastOneTimeCard,
+    data.lastNight ? <LastNightMini key="last" night={data.lastNight} hasBill={Boolean(split && split.cycleId === data.lastNight.cycleId)} onOpen={() => setLastOpen(true)} /> : null,
+    ...rounds.map((c) => (
+      <RoundMini
+        key={c.cycleId}
+        c={c}
+        partyTitle={party ? crew.name : null}
+        onOpen={() => setSheetCycle(c.cycleId)}
+        onTellLeaf={!party && me.status === "in" ? () => setTellOpen(true) : undefined}
+      />
+    )),
+    ...weeksAhead.map((s) => <WeekMini key={s.date} s={s} onOpen={() => setSlotOpen(s.date)} />),
+    nothingPlanned,
+    canStart && !party && !fixedPlace ? <AddPlanTile key="add" onClick={() => { setProposeDate(""); setProposing(true); }} /> : null,
+  ].filter(Boolean);
+
+  // One ask at a time under the carousel, most pressing first.
+  const hostTurnShown = me.hostTurn && !(me.hostTurn.kind === "now" && !me.hostTurn.canPass);
+  const themeAsk = me.status === "in" && !crew.oneTime && !fixedPlace && crew.enabled !== false
+    && open.every((c) => c.state === "picking") && ((crew.themeVotes?.length ?? 0) > 0 || (crew.themeIdeas?.length ?? 0) > 0 || (crew.bookThemes?.length ?? 0) > 0 || (crew.birthdayThemes?.length ?? 0) > 0);
+  const paceAsk = me.needsPace && !paceDone && !crew.oneTime;
+  const ask = party?.keepGoing && me.isOwner ? <KeepGoingCard auth={auth} crewName={crew.name} ownerName={me.name} kinds={party.kinds || []} onDone={reload} />
+    : hostTurnShown ? <HostTurnCard turn={me.hostTurn!} busy={busy} onAct={act} auth={auth} />
+    : themeAsk ? (
+      <NextThemeCard
+        votes={crew.themeVotes || []}
+        ideas={crew.themeIdeas || []}
+        fromBook={crew.bookThemes || []}
+        birthdays={crew.birthdayThemes || []}
+        night={night}
+        busy={busy}
+        onVote={(label, on, birthdayOf) => act(`theme-${label}`, () => run("voteCrewTheme", auth, { label, on, ...(birthdayOf ? { birthdayOf } : {}) }))}
+      />
+    )
+    : me.question && me.status === "in" && !party ? <QuickQuestionCard question={me.question} auth={auth} onSaved={reload} />
+    : me.birthdayAsk ? <BirthdayPick ask={me.birthdayAsk} auth={auth} book={book} onDone={() => void reload()} />
+    : me.needsBirthday ? <AddBirthday auth={auth} onDone={() => void reload()} />
+    : paceAsk ? (
+      <section className="rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
+        <label htmlFor="first-pace" className="block font-fm-serif text-[26px] leading-tight">How often for you?</label>
+        <p className="mb-0 mt-2 text-[14px] leading-relaxed text-fm-ink-2">
+          The crew goes out {cadenceLabel(crew).toLowerCase()}. Slower works too: Leaf only asks you on your pace.
+        </p>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <select id="first-pace" value={pace} onChange={(e) => setPace(e.target.value)} className="h-11 min-w-0 flex-1 rounded-xl border px-3 text-sm">
+            <option value="">Same as the crew ({cadenceLabel(crew).toLowerCase()})</option>
+            {Object.entries(RHYTHM_LABELS)
+              .filter(([d]) => Number(d) > crew.rhythmDays)
+              .map(([d, l]) => (
+                <option key={d} value={d}>{l}</option>
+              ))}
+          </select>
+          <Button small disabled={busy !== null} onClick={() => act("pace", async () => { await run("setCrewPace", auth, { weeks: pace ? Number(pace) / 7 : null }); setPaceDone(true); })}>
+            {busy === "pace" ? "Saving…" : "Save"}
+          </Button>
+        </div>
+        <p className="mb-0 mt-2 text-xs text-fm-muted">You can change it any time in your settings.</p>
+      </section>
+    )
+    : me.tellLeafAsk && !party && !askDone ? <TellLeafAsk kind={me.tellLeafAsk} pills={pills} carry={carryPills} busy={busy} onDone={(picked) => void finishAsk(picked)} />
+    : showCalNudge ? <CalNudge slim={calStage === "slim"} ev={ev} busy={busy} onConnect={connectCalendar} onClose={hideCal} />
+    : null;
 
   return (
     <CrewShell wide topBar={<CrewTopBar auth={auth} active="crew" noTabs={partyPlanning} leafLogo={Boolean(party)} />}>
@@ -488,14 +639,13 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       )}
       {error && <p className="mb-4 rounded-2xl bg-[#3A2321] px-4 py-3 text-sm text-fm-danger">{error}</p>}
 
-      <div className="lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-[72px]">
-        {/* Who the crew is */}
-        <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1 lg:gap-8">
+      <div className="lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-x-[72px]">
+        {/* Who the crew is: the name, the faces (+ invites), how often. Tell Leaf and settings sit by the name. */}
+        <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1 lg:gap-8 lg:self-start">
           <div className="flex flex-col gap-4">
-            {/* Invite and Settings sit top right, beside the crew's name. */}
             <div className={`flex justify-between gap-3 ${inApp ? "items-center" : "items-start"}`}>
               {/* In the app the screen's own top bar already names the crew. */}
-              {inApp ? membersButton : party ? (
+              {inApp ? facesRow : party ? (
                 <div className="flex min-w-0 items-center gap-3 lg:gap-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/birthday-cake.jpg" alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover lg:h-16 lg:w-16" />
@@ -503,15 +653,15 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 </div>
               ) : <DisplayTitle italic={second && <span className="block">{second}</span>}>{first}</DisplayTitle>}
               <div className={`flex shrink-0 items-center gap-2 ${inApp ? "" : "pt-1 lg:pt-3"}`}>
-                {me.inviteLink && (
+                {!party && me.status === "in" && (
                   <button
                     type="button"
-                    onClick={openInvite}
-                    aria-label="Invite people"
-                    title="Invite"
+                    onClick={() => setTellOpen(true)}
+                    aria-label="Tell Leaf what works for you"
+                    title="Tell Leaf"
                     className="flex h-11 w-11 items-center justify-center rounded-full border border-fm-line text-fm-ink transition hover:bg-fm-card"
                   >
-                    <UserPlus size={19} aria-hidden />
+                    <SlidersHorizontal size={18} aria-hidden />
                   </button>
                 )}
                 <button
@@ -525,7 +675,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 </button>
               </div>
             </div>
-            {!inApp && membersButton}
+            {!inApp && facesRow}
             {party && <PartyCountdown party={party} cycle={open[0] || null} cycles={rounds} title={crew.name} />}
             {party && !inApp && me.status === "in" && (
               <PartyAppRow set={rounds.some((c) => c.state === "locked" || c.state === "booked")} />
@@ -566,211 +716,64 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             )}
           </div>
 
-          {me.isOwner && !party && (
-            <div className="flex items-center gap-4 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
-              <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-semibold">Friend Mode</div>
-                <div className="truncate text-[12px] text-fm-muted">
-                  {crew.enabled === false ? "Off · nothing is planned or texted" : `On · Leaf plans ${nights} for this group`}
-                </div>
-              </div>
-              <FriendModeSwitch
-                label="Friend Mode"
-                checked={crew.enabled !== false}
-                disabled={busy !== null}
-                onChange={(v) => {
-                  // A one-time crew coming back on: once more, or regularly? Ask first.
-                  if (v && crew.enabled === false && (crew.oneTime || crew.lastOneTime)) { setAskAgain(true); return; }
-                  act("fm", () => run("setFriendModeOnCalendar", auth, { calendarId: crew.id, enabled: v }));
-                }}
-              />
-            </div>
-          )}
-          {me.isOwner && askAgain && (
-            <AgainChooser
-              night={night}
-              busy={busy}
-              onPick={(params) => act("again", async () => { await run("runCrewAgain", auth, { calendarId: crew.id, ...params }); setAskAgain(false); })}
-              onCancel={() => setAskAgain(false)}
-            />
-          )}
           {crew.joinedCount < crew.quorum && (
             <p className="m-0 text-sm text-fm-ink-2">
               {party ? "Leaf sends the vote as soon as someone joins." : `Waiting on ${crew.quorum - crew.joinedCount} more to join before Leaf plans the first ${night}.`}
             </p>
           )}
+
+          {/* Wide screens: the Pulse and past nights sit under the name. */}
+          <div className="hidden flex-col gap-8 lg:flex">
+            {pulseMini}
+            {pastList}
+          </div>
         </div>
 
-        {/* What needs you */}
-        <div className="mt-7 flex min-w-0 flex-col gap-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:gap-14">
-          {party?.keepGoing && me.isOwner && <KeepGoingCard auth={auth} crewName={crew.name} ownerName={me.name} kinds={party.kinds || []} onDone={reload} />}
-          {crew.lastOneTime && !party && (
-            <section className="flex flex-col gap-3 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
-              <Eyebrow>{crew.lastOneTime.happened ? `That was the ${ev ? "night" : "day"}` : "It didn't come together"}</Eyebrow>
-              <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">
-                {me.isOwner ? "Do it again?" : ev ? "One night out" : "One get-together"}
-              </h2>
-              <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
-                {me.isOwner
-                  ? `Same people${crew.lastOneTime.venue ? `, and ${crew.lastOneTime.venue} is still in the book` : ""}. Leaf finds a new date that works.`
-                  : `${(names[crew.ownerId || ""] || "The organizer").split(" ")[0]} can plan another one.`}
-              </p>
-              {me.isOwner && (
-                <AgainChooser
-                  inline
-                  night={night}
-                  busy={busy}
-                  onPick={(params) => act("again", () => run("runCrewAgain", auth, { calendarId: crew.id, ...params }))}
-                />
-              )}
+        {/* What needs you, then the book, perks and photos */}
+        <div className="mt-7 flex min-w-0 flex-col gap-10 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:gap-12">
+          {crew.importing && <ImportingCard startedAt={crew.importing.startedAt} onTick={reload} />}
+          {(data.eventMatches || []).map((m) => (
+            <EventMatchCard
+              key={m.spotId}
+              match={m}
+              busy={busy}
+              onAnswer={(go) => act(`ev-${m.spotId}`, async () => {
+                const r = await run<{ joined?: boolean; withCrew?: string | null }>("answerCrewEventMatch", auth, { spotId: m.spotId, go });
+                if (r?.joined) setEventNote(`${m.title} is already on with ${r.withCrew || "another crew"}, so it's one night, not two. Everyone here gets that plan's invite.`);
+              })}
+            />
+          ))}
+          {eventNote && <p className="m-0 rounded-2xl border border-fm-line px-4 py-3 text-sm text-fm-ink-2">{eventNote}</p>}
+          {me.isOwner && data.meetupOffer && (
+            <MeetupOfferCard
+              offer={data.meetupOffer}
+              crewName={crew.name}
+              busy={busy}
+              onAnswer={(yes) => act("meetup", () => run("answerCrewMeetup", auth, { calendarId: crew.id, meetupId: data.meetupOffer!.id, yes }))}
+            />
+          )}
+
+          {/* One carousel of nights, in time order: last time, what's being planned, the weeks ahead. */}
+          {upNext.length > 0 && (
+            <section className="flex flex-col gap-3 lg:gap-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <SectionTitle>{party ? (weekend ? "The weekend" : "The party") : "Up next"}</SectionTitle>
+              </div>
+              <Carousel label={party ? "The plans" : "Up next"}>{upNext}</Carousel>
             </section>
           )}
-          <section className="flex flex-col gap-3 lg:gap-5">
-            {/* A party's card says what's happening: no "Up next" over it. */}
-            <div className={party ? "hidden" : "hidden items-center justify-between lg:flex"}>
-              <SectionTitle>Up next</SectionTitle>
-              {canStart && !party && !proposing && !fixedPlace && <div className="flex gap-2">{startButtons}</div>}
-            </div>
 
-            {crew.importing && <ImportingCard startedAt={crew.importing.startedAt} onTick={reload} />}
-            {me.hostTurn && <HostTurnCard turn={me.hostTurn} busy={busy} onAct={act} auth={auth} />}
-
-            {(data.eventMatches || []).map((m) => (
-              <EventMatchCard
-                key={m.spotId}
-                match={m}
-                busy={busy}
-                onAnswer={(go) => act(`ev-${m.spotId}`, async () => {
-                  const r = await run<{ joined?: boolean; withCrew?: string | null }>("answerCrewEventMatch", auth, { spotId: m.spotId, go });
-                  if (r?.joined) setEventNote(`${m.title} is already on with ${r.withCrew || "another crew"}, so it's one night, not two. Everyone here gets that plan's invite.`);
-                })}
-              />
-            ))}
-            {eventNote && <p className="m-0 rounded-2xl border border-fm-line px-4 py-3 text-sm text-fm-ink-2">{eventNote}</p>}
-            {me.isOwner && data.meetupOffer && (
-              <MeetupOfferCard
-                offer={data.meetupOffer}
-                crewName={crew.name}
-                busy={busy}
-                onAnswer={(yes) => act("meetup", () => run("answerCrewMeetup", auth, { calendarId: crew.id, meetupId: data.meetupOffer!.id, yes }))}
-              />
-            )}
-
-            {data.lastNight && (
-              <LastNightCard
-                night={data.lastNight}
-                meId={me.userId || null}
-                auth={auth}
-                split={split && split.cycleId === data.lastNight.cycleId ? split : null}
-                onSplit={setSplit}
-                nextRoundAt={crew.enabled !== false && !crew.oneTime ? crew.nextRoundAt || null : null}
-                onChanged={reload}
-              />
-            )}
-
-            {open.length === 0 && !crew.lastOneTime && !data.lastNight && (
-              <Card>
-                <Eyebrow>Nothing being planned</Eyebrow>
-                <p className="mt-3 text-[15px] leading-relaxed text-fm-ink-2">
-                  {crew.enabled === false ? "Friend Mode is off, so Leaf isn't planning anything for this crew."
-                    : crew.triggerOnly
-                      ? `Leaf plans a ${night} when one of this crew's triggers comes true.${crew.birthdays ? " Birthdays count too." : ""} Got a place and a date in mind? Say so below.`
-                    : crew.oneTime ? `Leaf starts planning the ${night} as soon as enough people are in.`
-                    : `Leaf starts the next ${night} on its own (${rhythmLabel(crew.rhythmDays).toLowerCase()}).${crew.nextTheme ? ` Next theme: ${crew.nextTheme.label}.` : ""} Got a place and a date in mind? Say so below.`}
-                </p>
-                {me.isOwner && crew.enabled !== false && !crew.oneTime && !crew.triggerOnly && crew.nextRoundAt && (
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <span className="text-sm text-fm-muted">
-                      Next round starts around {new Date(crew.nextRoundAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.
-                    </span>
-                    <Button small kind="ghost" disabled={busy !== null} onClick={() => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id }))}>
-                      {busy === "skip" ? "Skipping…" : "Skip the next one"}
-                    </Button>
-                  </div>
-                )}
-              </Card>
-            )}
-
-            {canStart && !party && !proposing && !fixedPlace && <div className="flex lg:hidden">{startButtons}</div>}
-            {proposing && (
-              <div id="add-a-plan" className="scroll-mt-6">
-              <ProposeNight
-                key={proposeDate}
-                auth={auth}
-                book={book}
-                initialDate={proposeDate}
-                onDone={async () => { setProposing(false); await reload(); }}
-                onCancel={() => setProposing(false)}
-              />
-              </div>
-            )}
-
-            {/* Before the next night's place is picked: give it a theme (ideas from
-                the crew's name and history, or your own). */}
-            {me.status === "in" && !crew.oneTime && !fixedPlace && crew.enabled !== false
-              && open.every((c) => c.state === "picking") && ((crew.themeVotes?.length ?? 0) > 0 || (crew.themeIdeas?.length ?? 0) > 0 || (crew.bookThemes?.length ?? 0) > 0 || (crew.birthdayThemes?.length ?? 0) > 0) && (
-              <NextThemeCard
-                votes={crew.themeVotes || []}
-                ideas={crew.themeIdeas || []}
-                fromBook={crew.bookThemes || []}
-                birthdays={crew.birthdayThemes || []}
-                night={night}
-                busy={busy}
-                onVote={(label, on, birthdayOf) => act(`theme-${label}`, () => run("voteCrewTheme", auth, { label, on, ...(birthdayOf ? { birthdayOf } : {}) }))}
-              />
-            )}
-
-            {weekend && rounds.length > 0 && <WeekendAgenda cycles={rounds} auth={auth} busy={busy} onAct={act} />}
-
-            {open.length > 0 && (
-              <div className={`grid grid-cols-1 gap-3 lg:gap-4 ${open.length > 1 ? "lg:grid-cols-2" : ""}`}>
-                {rounds.map((c) => (
-                  <div key={c.cycleId} id={`plan-${c.cycleId}`} className="flex min-w-0 scroll-mt-6 flex-col gap-3">
-                    {c.canPickNight && <PickNightCard cycle={c} auth={auth} onDone={reload} />}
-                    <CycleCard key={`${c.cycleId}:${c.options.length}`} cycle={c} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} book={book} canAddPlace={me.status === "in"} meId={me.userId || ""} />
-                    {costs[c.cycleId] && (
-                      <CrewMoneyCard kind="cost" split={costs[c.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [c.cycleId]: next }))} />
-                    )}
-                    {/* A party night with Make it a moment doesn't also offer Split something; one already added stays until it's settled. */}
-                    {addOnFor(c.cycleId) && !(momentsFor(c.cycleId) && addOnFor(c.cycleId)!.state === "suggested") && (
-                      <CrewAddOnCard addOn={addOnFor(c.cycleId)!} auth={auth} onChange={(next) => setAddOn(c.cycleId, next)} />
-                    )}
-                    {momentsFor(c.cycleId) && (
-                      <CrewMomentsCard moments={momentsFor(c.cycleId)!} auth={auth} meId={me.userId || ""} onChange={(next) => setMomentsFor(c.cycleId, next)} />
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* The next few nights on the crew's rhythm: what's in each, and edits ahead of time. */}
-            {crew.lineup && crew.lineup.length > 0 && me.status === "in" && !party && (
-              <CrewLineup
-                slots={crew.lineup}
-                hideCycleIds={rounds.map((r) => r.cycleId)}
-                auth={auth}
-                calendarId={crew.id}
-                isOwner={me.isOwner}
-                book={[...happenings, ...book]}
-                names={names}
-                fixedPlace={Boolean(fixedPlace)}
-                rhythmDays={crew.rhythmDays || 7}
-                onAddPlan={(date) => {
-                  setProposeDate(date);
-                  setProposing(true);
-                  setTimeout(() => document.getElementById("add-a-plan")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-                }}
-                onChanged={reload}
-              />
-            )}
-
-            {/* One quick question between nights (the server holds it back while there's something to do). */}
-            {me.question && me.status === "in" && !party && <QuickQuestionCard question={me.question} auth={auth} onSaved={reload} />}
-
-          </section>
-
-          {showCalNudge && <CalNudge slim={calStage === "slim"} ev={ev} busy={busy} onConnect={connectCalendar} onClose={hideCal} />}
-
+          {/* One ask at a time under the carousel. */}
+          {ask}
+          {askDone && askReceipt && (
+            <section className="flex flex-col gap-1 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
+              <p className="m-0 flex items-start gap-1.5 text-sm text-fm-ink"><Check size={16} aria-hidden className="mt-0.5 shrink-0" /> {askReceipt}</p>
+              {notePlace && <TellLeafPlaceCard place={notePlace} done={placeDone} busy={busy} onGo={goNotePlace} />}
+            </section>
+          )}
+          {momentNote && (
+            <p role="status" className="m-0 rounded-2xl bg-fm-accent/15 px-4 py-3 text-sm text-fm-ink">{momentNote}</p>
+          )}
           {split && (split.receipt || split.went) && split.cycleId !== data.lastNight?.cycleId && (
             <CrewMoneyCard kind="after" split={split} auth={auth} onChange={setSplit} />
           )}
@@ -780,59 +783,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           {pastMoments.map((x) => (
             <CrewMomentsCard key={`m-${x.cycleId}`} moments={x} auth={auth} meId={me.userId || ""} onChange={(next) => setMomentsFor(x.cycleId, next)} />
           ))}
-          {momentNote && (
-            <p role="status" className="m-0 rounded-2xl bg-fm-accent/15 px-4 py-3 text-sm text-fm-ink">{momentNote}</p>
-          )}
-
-          {me.birthdayAsk && (
-            <BirthdayPick ask={me.birthdayAsk} auth={auth} book={book} onDone={() => void reload()} />
-          )}
-          {me.needsBirthday && !me.birthdayAsk && (
-            <AddBirthday auth={auth} onDone={() => void reload()} />
-          )}
-
-          {me.needsPace && !paceDone && !crew.oneTime && (
-            <section className="rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
-              <label htmlFor="first-pace" className="block font-fm-serif text-[26px] leading-tight">How often for you?</label>
-              <p className="mb-0 mt-2 text-[14px] leading-relaxed text-fm-ink-2">
-                The crew goes out {cadenceLabel(crew).toLowerCase()}. Slower works too: Leaf only asks you on your pace.
-              </p>
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <select
-                  id="first-pace"
-                  value={pace}
-                  onChange={(e) => setPace(e.target.value)}
-                  className="h-11 min-w-0 flex-1 rounded-xl border px-3 text-sm"
-                >
-                  <option value="">Same as the crew ({cadenceLabel(crew).toLowerCase()})</option>
-                  {Object.entries(RHYTHM_LABELS)
-                    .filter(([d]) => Number(d) >= crew.rhythmDays)
-                    .filter(([d]) => Number(d) !== crew.rhythmDays)
-                    .map(([d, l]) => (
-                      <option key={d} value={d}>{l}</option>
-                    ))}
-                </select>
-                <Button
-                  small
-                  disabled={busy !== null}
-                  onClick={() => act("pace", async () => { await run("setCrewPace", auth, { weeks: pace ? Number(pace) / 7 : null }); setPaceDone(true); })}
-                >
-                  {busy === "pace" ? "Saving…" : "Save"}
-                </Button>
-              </div>
-              <p className="mb-0 mt-2 text-xs text-fm-muted">You can change it any time in your settings.</p>
-            </section>
-          )}
-
-          {me.tellLeafAsk && !party && !askDone && !(me.needsPace && !paceDone && !crew.oneTime) && (
-            <TellLeafAsk kind={me.tellLeafAsk} pills={pills} carry={carryPills} busy={busy} onDone={(picked) => void finishAsk(picked)} />
-          )}
-          {askDone && askReceipt && (
-            <section className="flex flex-col gap-1 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
-              <p className="m-0 flex items-start gap-1.5 text-sm text-fm-ink"><Check size={16} aria-hidden className="mt-0.5 shrink-0" /> {askReceipt}</p>
-              {notePlace && <TellLeafPlaceCard place={notePlace} done={placeDone} busy={busy} onGo={goNotePlace} />}
-            </section>
-          )}
 
           {/* A party's page is the party: no book, no Tell Leaf, no pulse (they come back once it's a crew). */}
           {partyPlanning ? null : fixedPlace ? (
@@ -842,227 +792,54 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               {fixedPlace.address && <p className="m-0 text-sm text-fm-muted">{fixedPlace.address}</p>}
               <p className="m-0 text-xs text-fm-muted">Every {night} is here. Leaf just finds the date.</p>
             </section>
-          ) : (
-            <section className="flex flex-col gap-3.5 lg:gap-5">
-              <div className="flex items-center justify-between">
-                <SectionTitle>The book</SectionTitle>
-                <Link href={crewHref(auth, "book")} className="flex min-h-11 items-center text-sm font-semibold text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">
-                  See all{(data.bookTotal ?? 0) > 0 ? ` ${data.bookTotal}` : ""}
-                </Link>
-              </div>
+          ) : book.length === 0 && happenings.length === 0 ? (
+            <section className="flex flex-col gap-3 lg:gap-4">
+              <SectionTitle>The book</SectionTitle>
               {!data.bookHappenings && (data.watching?.length ?? 0) > 0 && (
                 <WatchingStrip items={data.watching!} auth={auth} isOwner={me.isOwner} onChange={reload} />
               )}
-              {book.length === 0 && happenings.length === 0 ? (
-                <div className="flex flex-col items-start gap-4 rounded-[28px] border border-dashed border-fm-line p-6 lg:flex-row lg:items-center lg:justify-between lg:p-8">
-                  <p className="m-0 max-w-[44ch] text-[15px] leading-relaxed text-fm-ink-2 lg:text-base">
-                    No places yet. Add a few you&rsquo;ve been wanting to try and Leaf will plan {nights} around them. Or have Leaf watch for a game, a show or a tour.
-                  </p>
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Link href={`${crewHref(auth, "book")}?add=1`} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-fm-ink px-5 text-sm font-semibold text-fm-canvas">
-                      <Plus size={16} strokeWidth={2.2} aria-hidden /> Add a place
+              <div className="flex flex-col items-start gap-4 rounded-[28px] border border-dashed border-fm-line p-6 lg:flex-row lg:items-center lg:justify-between lg:p-8">
+                <p className="m-0 max-w-[44ch] text-[15px] leading-relaxed text-fm-ink-2 lg:text-base">
+                  No places yet. Add a few you&rsquo;ve been wanting to try and Leaf will plan {nights} around them. Or have Leaf watch for a game, a show or a tour.
+                </p>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Link href={`${crewHref(auth, "book")}?add=1`} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-fm-ink px-5 text-sm font-semibold text-fm-canvas">
+                    <Plus size={16} strokeWidth={2.2} aria-hidden /> Add a place
+                  </Link>
+                  {me.status === "in" && (
+                    <Link href={`${crewHref(auth, "book")}?watch=1`} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-fm-accent px-5 text-sm font-semibold text-fm-accent">
+                      <Eye size={16} strokeWidth={2.2} aria-hidden /> Watch for an event <span className="font-fm-mono text-[9px]">BETA</span>
                     </Link>
-                    {me.status === "in" && (
-                      <Link href={`${crewHref(auth, "book")}?watch=1`} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-fm-accent px-5 text-sm font-semibold text-fm-accent">
-                        <Eye size={16} strokeWidth={2.2} aria-hidden /> Watch for an event <span className="font-fm-mono text-[9px]">BETA</span>
-                      </Link>
-                    )}
-                  </div>
+                  )}
                 </div>
-              ) : book.length > 0 && (
-                <ul className="no-scrollbar -mx-5 flex snap-x gap-2.5 overflow-x-auto px-5 scroll-pl-5 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0">
-                  {/* Adding comes first: the book's search, focused. */}
-                  <li className="flex w-[148px] shrink-0 snap-start flex-col gap-2 lg:w-auto">
-                    <Link
-                      href={`${crewHref(auth, "book")}?add=1`}
-                      className="flex h-[148px] flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-fm-line text-center text-fm-ink hover:border-fm-ink-2 lg:h-[168px] lg:rounded-[22px]"
-                    >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-fm-card" aria-hidden><Plus size={18} strokeWidth={2.4} /></span>
-                      <span className="text-[15px] font-semibold">Add a place</span>
-                    </Link>
-                  </li>
-                  {book.map((s) => (
-                    <li key={s.spotId} className="flex w-[148px] shrink-0 snap-start flex-col gap-2 lg:w-auto lg:gap-2.5 lg:[&:nth-child(n+5)]:hidden">
-                     <a href={spotHref(s, inApp)} target={inApp ? undefined : "_blank"} rel="noreferrer" className="flex flex-col gap-2 lg:gap-2.5">
-                      <div className="relative h-[148px] overflow-hidden rounded-[20px] border border-fm-line bg-fm-card lg:h-[168px] lg:rounded-[22px]">
-                        <PlacePhoto
-                          src={s.photo || s.plan?.imageUrl}
-                          locationId={s.locationId}
-                          fallback={<span aria-hidden className="absolute bottom-2.5 left-3 font-fm-serif text-[44px] leading-[0.8] text-fm-line lg:text-[52px]">{s.name.charAt(0)}</span>}
-                        />
-                        <span className="absolute bottom-2.5 right-2.5 flex h-[26px] items-center gap-1 rounded-full bg-fm-canvas px-2.5 text-xs font-semibold">
-                          <ChevronUp size={13} strokeWidth={2.6} aria-hidden /> {s.upvotes}
-                          <span className="sr-only"> want to go</span>
-                        </span>
-                      </div>
-                      <div>
-                        <div className="truncate text-[15px] font-semibold lg:text-base">{s.name}</div>
-                        <div className="truncate text-[13px] text-fm-muted">{s.plan?.title || [s.neighborhood, s.triedAt ? "tried" : null].filter(Boolean).join(" · ") || s.category}</div>
-                      </div>
-                     </a>
-                    </li>
-                  ))}
-                </ul>
+              </div>
+            </section>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {!data.bookHappenings && (data.watching?.length ?? 0) > 0 && (
+                <WatchingStrip items={data.watching!} auth={auth} isOwner={me.isOwner} onChange={reload} />
               )}
-              <HappeningsCards items={happenings.slice(0, 3)} total={data.bookHappeningsTotal ?? happenings.length} auth={auth} />
+              <BookStrip book={book} happenings={happenings} total={data.bookTotal ?? 0} auth={auth} inApp={inApp} />
               {me.status === "in" && (
                 <ShareFromInstagramHint crewName={crew.name} inApp={inApp} auth={auth} hiddenTips={me.hiddenTips} />
               )}
-            </section>
+            </div>
           )}
 
           {/* Leaf perks, under the nights and the book: a party has its own perk, so not there. */}
           {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
 
-          {me.isOwner && !party && (data.crewAnswers || []).some((a) => a.answered > 0) && <CrewAnswersCard answers={data.crewAnswers!} />}
-
-          {!party && <section className="flex flex-col gap-2.5 lg:max-w-[640px] lg:gap-3">
-            <SectionTitle>Tell Leaf</SectionTitle>
-            <p className="m-0 text-sm text-fm-muted">
-              Days that never work, places to avoid, anything. Only Leaf reads what you write; the crew sees the topics below with counts, never who said what.
-            </p>
-            {pills.length > 0 && me.status === "in" && (
-              <div className="flex flex-wrap gap-2" aria-label="What the crew has told Leaf">
-                {(allPills ? pills : pills.slice(0, 6)).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={p.mine}
-                    disabled={busy !== null}
-                    title={p.mine ? "Tap to take back your +1" : "Tap to +1"}
-                    onClick={() => act("pill", () => run("toggleCrewPrefPill", auth, { pillId: p.id, on: !p.mine }))}
-                    className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition disabled:opacity-60 ${
-                      p.mine ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink hover:border-fm-ink-2"
-                    }`}
-                  >
-                    {p.mine && <Check size={14} strokeWidth={2.4} aria-hidden />}
-                    <span>{p.label}</span>
-                    <span className={p.mine ? "font-semibold" : "text-fm-muted"}>{p.count}</span>
-                  </button>
-                ))}
-                {!allPills && pills.length > 6 && (
-                  <button type="button" onClick={() => setAllPills(true)} className="inline-flex min-h-10 items-center rounded-full border border-fm-line px-3.5 text-sm text-fm-ink hover:border-fm-ink-2">
-                    +{pills.length - 6}
-                  </button>
-                )}
-              </div>
-            )}
-            {carryPills.length > 0 && me.status === "in" && (
-              <div className="flex flex-col gap-2">
-                <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-fm-muted">From your other crews</span>
-                <div className="flex flex-wrap gap-2" aria-label="What you told Leaf in your other crews">
-                  {carryPills.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      disabled={busy !== null}
-                      title={`You said this in ${p.from}. Tap to add it here.`}
-                      onClick={() => act("pill", () => run("toggleCrewPrefPill", auth, { pillId: p.id, label: p.label, fromOtherCrew: true }))}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-fm-line px-3.5 text-sm text-fm-ink transition hover:border-fm-ink-2 disabled:opacity-60"
-                    >
-                      <Plus size={14} strokeWidth={2.4} aria-hidden />
-                      <span>{p.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {noteSent ? (
-              <>
-                <p className="m-0 flex items-center gap-1.5 text-sm text-fm-ink-2"><Check size={16} aria-hidden /> {noteSent}</p>
-                {notePlace && (
-                  <TellLeafPlaceCard
-                    place={notePlace}
-                    done={placeDone}
-                    busy={busy}
-                    onGo={goNotePlace}
-                  />
-                )}
-              </>
-            ) : (
-              <form
-                className="flex h-14 items-center gap-2 rounded-full border border-fm-line bg-fm-surface pl-[18px] pr-1.5"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!note.trim()) return;
-                  act("note", async () => {
-                    const r = await run<TellLeafResult>("crewTellLeaf", auth, { text: note });
-                    // Read the days back: it's the only way someone catches
-                    // Leaf reading "Thursdays mostly" the wrong way round.
-                    setNoteSent(tellLeafReceipt(r));
-                    setNotePlace(r.place && (r.place.action || r.place.alreadyThere) ? r.place : null);
-                    setPlaceDone(null);
-                  });
-                }}
-              >
-                <label htmlFor="tell-leaf" className="sr-only">Message to Leaf</label>
-                <input
-                  id="tell-leaf"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. Mondays never work for me"
-                  className="min-w-0 flex-1 border-0 !bg-transparent text-[15px] text-fm-ink outline-none"
-                />
-                <button
-                  type="submit"
-                  aria-label="Send to Leaf"
-                  disabled={busy !== null || !note.trim()}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fm-ink text-fm-canvas disabled:opacity-40"
-                >
-                  <ArrowUp size={18} strokeWidth={2.2} aria-hidden />
-                </button>
-              </form>
-            )}
-          </section>}
-
-          {/* Always there: a new crew sees it warming up. */}
-          {!party && <CrewPulseCard
-            pulse={data.pulse && data.pulse.score == null ? { ...data.pulse, bandLabel: "Warming up" } : (data.pulse || EMPTY_PULSE)}
-            crewName={crew.name}
-            shareToken={me.token || null}
-            evening={ev}
-          />}
-
-
-          {me.status === "in" && <CrewPhotosSection auth={auth} meId={me.userId || null} title="Photos" skipCycleId={data.lastNight?.cycleId ?? null} />}
-
-          {past.length > 0 && (
-            <section>
-              <SectionTitle>{ev ? "Past nights" : "Past get-togethers"}</SectionTitle>
-              <ul className="mt-1.5 divide-y divide-fm-line-dim">
-                {past.map((p) => {
-                  const d = toDate(p.startsAt);
-                  return (
-                    <li key={p.cycleId} className="flex items-center gap-4 py-3.5">
-                      <Mono className="w-14 shrink-0 text-xs text-fm-muted">{d ? d.toLocaleDateString("en-US", { month: "short", day: "2-digit" }) : ""}</Mono>
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-base font-medium">{p.venue?.name || (eveningAt(p.startsAt) ? "A night out" : "A get-together")}</span>
-                        {/* More than one place: the rest, in order. */}
-                        {(p.stops?.length ?? 0) > 0 && <span className="truncate text-[13px] text-fm-muted">then {p.stops!.join(" → ")}</span>}
-                      </span>
-                      <span className="shrink-0 text-[13px] text-fm-muted">{p.headcount} went</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
-        </div>
-
-        {/* Members (desktop). Personal settings live in the Settings pop-up. */}
-        <div className="mt-10 lg:col-start-1 lg:row-start-2 lg:mt-8 lg:self-start">
-          <div className="hidden lg:block">
-            <Eyebrow>Members</Eyebrow>
-            {/* Two columns so a big crew doesn't push settings below the fold. */}
-            <ul className="mt-1.5 grid grid-cols-2 gap-x-6">
-              {joined.map((m) => (
-                <MemberRow key={m.membershipId} m={m} note={m.userId === crew.ownerId ? "Started it" : m.membershipId === me.membershipId ? "You" : undefined} />
-              ))}
-              {/* Invited reads from the dashed avatar; no label, so names get the room. */}
-              {invited.map((m) => <MemberRow key={m.membershipId} m={m} />)}
-            </ul>
+          {/* Phones: the Pulse and past nights, before the photos. */}
+          <div className="flex flex-col gap-10 lg:hidden">
+            {pulseMini}
+            {pastList}
           </div>
+
+          {me.status === "in" && <LatestPhotos nights={photoNights} onSeeAll={() => setPhotosOpen(true)} />}
+
+          {/* Everyone here has other groups: the way to start one for them. Not
+              inside the dashboard, which has Start a crew in its sidebar. */}
+          {!embedded && !partyPlanning && <StartCrewRow />}
         </div>
       </div>
 
@@ -1209,6 +986,26 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             <div className="mt-2 divide-y divide-fm-line-dim">
               {me.isOwner && (
                 <CrewNameRow name={crew.name} busy={busy} onSave={(name) => act("rename", () => run("setCrewName", auth, { calendarId: crew.id, name }))} />
+              )}
+              {me.isOwner && !party && (
+                <div className="flex items-center gap-4 py-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[15px] font-semibold">Friend Mode</div>
+                    <div className="text-[13px] text-fm-muted">
+                      {crew.enabled === false ? "Off · nothing is planned or texted" : `On · Leaf plans ${nights} for this group`}
+                    </div>
+                  </div>
+                  <FriendModeSwitch
+                    label="Friend Mode"
+                    checked={crew.enabled !== false}
+                    disabled={busy !== null}
+                    onChange={(v) => {
+                      // A one-time crew coming back on: once more, or regularly? Ask first.
+                      if (v && crew.enabled === false && (crew.oneTime || crew.lastOneTime)) { setSettingsOpen(false); setAskAgain(true); return; }
+                      act("fm", () => run("setFriendModeOnCalendar", auth, { calendarId: crew.id, enabled: v }));
+                    }}
+                  />
+                </div>
               )}
               {me.status === "in" && (
                 <div className="py-4">
@@ -1443,29 +1240,209 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         </div>
       )}
 
-      {/* Ideas for the book (the crew's saves, places like where it's been,
-          events nearby, popular) and Search: at the bottom, right above Start
-          your own crew. */}
-      {!partyPlanning && (data.discover?.length ?? 0) > 0 && (
-        <section className="mt-12 lg:mt-16">
-          <DiscoverRow items={data.discover!} auth={auth} canAdd={me.status === "in"} onAdded={reload} searchHref={`${crewHref(auth, "book")}?add=1`} />
-        </section>
+      {/* A round's full card: the vote, RSVP, the place and the date, what to split. */}
+      {sheetRound && (
+        <Sheet02
+          title={sheetRound.weekendPlan?.label || (sheetRound.state === "polling" ? "The vote" : sheetRound.venue?.name || (party ? crew.name : `The ${night}`))}
+          sub={cycleStatusLine(sheetRound, names)}
+          onClose={() => setSheetCycle(null)}
+        >
+          <div className="flex flex-col gap-3">
+            {sheetRound.canPickNight && <PickNightCard cycle={sheetRound} auth={auth} onDone={reload} />}
+            <CycleCard key={`${sheetRound.cycleId}:${sheetRound.options.length}`} cycle={sheetRound} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} book={book} canAddPlace={me.status === "in"} meId={me.userId || ""} />
+            {costs[sheetRound.cycleId] && (
+              <CrewMoneyCard kind="cost" split={costs[sheetRound.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [sheetRound.cycleId]: next }))} />
+            )}
+            {/* A party night with Make it a moment doesn't also offer Split something; one already added stays until it's settled. */}
+            {addOnFor(sheetRound.cycleId) && !(momentsFor(sheetRound.cycleId) && addOnFor(sheetRound.cycleId)!.state === "suggested") && (
+              <CrewAddOnCard addOn={addOnFor(sheetRound.cycleId)!} auth={auth} onChange={(next) => setAddOn(sheetRound.cycleId, next)} />
+            )}
+            {momentsFor(sheetRound.cycleId) && (
+              <CrewMomentsCard moments={momentsFor(sheetRound.cycleId)!} auth={auth} meId={me.userId || ""} onChange={(next) => setMomentsFor(sheetRound.cycleId, next)} />
+            )}
+          </div>
+        </Sheet02>
       )}
 
-      {/* Everyone here has other groups: the way to start one for them. In the
-          app, the /friends link opens its own Start a crew screen. Not inside
-          the dashboard, which has Start a crew in its sidebar. */}
-      {!embedded && (
-        <section className="mt-16 flex flex-col items-center gap-3 border-t border-fm-line-dim pt-10 text-center lg:mt-20">
-          <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-tight lg:text-[36px]">Got another group you never see enough?</h2>
-          <p className="m-0 max-w-md text-[15px] text-fm-ink-2">Start a crew for them. Leaf finds the nights that work and keeps them coming.</p>
-          <a
-            href="/friends#start"
-            className="mt-2 inline-flex h-12 items-center rounded-full bg-fm-accent px-7 text-[15px] font-bold text-fm-canvas"
-          >
-            Start your own crew
-          </a>
-        </section>
+      {/* Last time: did you make it, how was it, the bill, the photos. */}
+      {lastOpen && data.lastNight && (
+        <Sheet02 title={data.lastNight.venue?.name || `Last ${night}`} onClose={() => setLastOpen(false)}>
+          <LastNightCard
+            night={data.lastNight}
+            meId={me.userId || null}
+            auth={auth}
+            split={split && split.cycleId === data.lastNight.cycleId ? split : null}
+            onSplit={setSplit}
+            nextRoundAt={crew.enabled !== false && !crew.oneTime ? crew.nextRoundAt || null : null}
+            onChanged={reload}
+          />
+        </Sheet02>
+      )}
+
+      {/* A week ahead: skip it, pick its place from the book, or add a plan. */}
+      {slotOpen && crew.lineup?.some((s) => s.date === slotOpen) && (
+        <Sheet02 title="A week ahead" onClose={() => setSlotOpen(null)}>
+          <CrewLineup
+            slots={crew.lineup.filter((s) => s.date === slotOpen)}
+            auth={auth}
+            calendarId={crew.id}
+            isOwner={me.isOwner}
+            book={[...happenings, ...book]}
+            names={names}
+            fixedPlace={Boolean(fixedPlace)}
+            rhythmDays={crew.rhythmDays || 7}
+            onAddPlan={(date) => { setSlotOpen(null); setProposeDate(date); setProposing(true); }}
+            onChanged={reload}
+          />
+        </Sheet02>
+      )}
+
+      {proposing && (
+        <Sheet02 title="Add a plan" sub="Your place and your dates. Leaf asks the crew." onClose={() => setProposing(false)}>
+          <ProposeNight
+            key={proposeDate}
+            auth={auth}
+            book={book}
+            initialDate={proposeDate}
+            onDone={async () => { setProposing(false); await reload(); }}
+            onCancel={() => setProposing(false)}
+          />
+        </Sheet02>
+      )}
+
+      {/* A one-time crew coming back on: once more, or regularly? Friend Mode only turns on once a pace is picked. */}
+      {me.isOwner && askAgain && (
+        <Sheet02 title="Back on: once more, or regularly?" onClose={() => setAskAgain(false)}>
+          <AgainChooser
+            inline
+            night={night}
+            busy={busy}
+            onPick={(params) => act("again", async () => { await run("runCrewAgain", auth, { calendarId: crew.id, ...params }); setAskAgain(false); })}
+          />
+          <button type="button" onClick={() => setAskAgain(false)} className="mt-3 min-h-11 text-sm text-fm-muted underline underline-offset-4 hover:text-fm-ink">Not now</button>
+        </Sheet02>
+      )}
+
+      {/* Tell Leaf: from the sliders by the name, or the vote card. */}
+      {tellOpen && (
+        <Sheet02 title="Tell Leaf" sub="Only Leaf reads what you write" onClose={() => setTellOpen(false)}>
+          <div className="flex flex-col gap-4">
+            <p className="m-0 text-sm text-fm-muted">
+              Days that never work, places to avoid, anything. The crew sees the topics below with counts, never who said what.
+            </p>
+            {pills.length > 0 && me.status === "in" && (
+              <div className="flex flex-wrap gap-1.5" aria-label="What the crew has told Leaf">
+                {(allPills ? pills : pills.slice(0, 6)).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={p.mine}
+                    disabled={busy !== null}
+                    title={p.mine ? "Tap to take back your +1" : "Tap to +1"}
+                    onClick={() => act("pill", () => run("toggleCrewPrefPill", auth, { pillId: p.id, on: !p.mine }))}
+                    className={`inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-[13px] transition disabled:opacity-60 ${
+                      p.mine ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink hover:border-fm-ink-2"
+                    }`}
+                  >
+                    {p.mine && <Check size={14} strokeWidth={2.4} aria-hidden />}
+                    <span className="truncate">{p.label}</span>
+                    <span className={p.mine ? "font-semibold" : "text-fm-muted"}>{p.count}</span>
+                  </button>
+                ))}
+                {!allPills && pills.length > 6 && (
+                  <button type="button" onClick={() => setAllPills(true)} className="inline-flex h-8 items-center rounded-full border border-fm-line px-3 text-[13px] text-fm-ink hover:border-fm-ink-2">
+                    +{pills.length - 6}
+                  </button>
+                )}
+              </div>
+            )}
+            {carryPills.length > 0 && me.status === "in" && (
+              <div className="flex flex-col gap-2">
+                <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-fm-muted">From your other crews</span>
+                <div className="flex flex-wrap gap-1.5" aria-label="What you told Leaf in your other crews">
+                  {carryPills.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={busy !== null}
+                      title={`You said this in ${p.from}. Tap to add it here.`}
+                      onClick={() => act("pill", () => run("toggleCrewPrefPill", auth, { pillId: p.id, label: p.label, fromOtherCrew: true }))}
+                      className="inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-dashed border-fm-line px-3 text-[13px] text-fm-ink transition hover:border-fm-ink-2 disabled:opacity-60"
+                    >
+                      <Plus size={13} strokeWidth={2.4} aria-hidden className="shrink-0" />
+                      <span className="truncate">{p.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {noteSent ? (
+              <>
+                <p className="m-0 flex items-center gap-1.5 text-sm text-fm-ink-2"><Check size={16} aria-hidden /> {noteSent}</p>
+                {notePlace && (
+                  <TellLeafPlaceCard
+                    place={notePlace}
+                    done={placeDone}
+                    busy={busy}
+                    onGo={goNotePlace}
+                  />
+                )}
+              </>
+            ) : (
+              <form
+                className="flex h-14 items-center gap-2 rounded-full border border-fm-line bg-fm-canvas pl-[18px] pr-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!note.trim()) return;
+                  act("note", async () => {
+                    const r = await run<TellLeafResult>("crewTellLeaf", auth, { text: note });
+                    // Read the days back: it's the only way someone catches
+                    // Leaf reading "Thursdays mostly" the wrong way round.
+                    setNoteSent(tellLeafReceipt(r));
+                    setNotePlace(r.place && (r.place.action || r.place.alreadyThere) ? r.place : null);
+                    setPlaceDone(null);
+                  });
+                }}
+              >
+                <label htmlFor="tell-leaf" className="sr-only">Message to Leaf</label>
+                <input
+                  id="tell-leaf"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Mondays never work for me"
+                  className="min-w-0 flex-1 border-0 !bg-transparent text-[15px] text-fm-ink outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Send to Leaf"
+                  disabled={busy !== null || !note.trim()}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fm-ink text-fm-canvas disabled:opacity-40"
+                >
+                  <ArrowUp size={18} strokeWidth={2.2} aria-hidden />
+                </button>
+              </form>
+            )}
+            {me.isOwner && (data.crewAnswers || []).some((a) => a.answered > 0) && <CrewAnswersCard answers={data.crewAnswers!} />}
+          </div>
+        </Sheet02>
+      )}
+
+      {pulseOpen && (
+        <Sheet02 title="Crew Pulse" onClose={() => setPulseOpen(false)}>
+          <CrewPulseCard pulse={pulse} crewName={crew.name} shareToken={me.token || null} evening={ev} />
+        </Sheet02>
+      )}
+
+      {pastOpen && (
+        <Sheet02 title={ev ? "Past nights" : "Past get-togethers"} onClose={() => setPastOpen(false)}>
+          <PastNightsList past={past} nights={photoNights} ev={ev} />
+        </Sheet02>
+      )}
+
+      {photosOpen && (
+        <Sheet02 title="Photos" sub="Every night's, newest first" onClose={() => setPhotosOpen(false)}>
+          <CrewPhotosSection auth={auth} meId={me.userId || null} title="" />
+        </Sheet02>
       )}
     </CrewShell>
   );
@@ -3632,79 +3609,6 @@ function PickNightCard({ cycle: c, auth, onDone }: { cycle: CycleView; auth: Cre
       )}
       {error && <p className="m-0 text-sm text-fm-danger">{error}</p>}
       <Button onClick={pick} disabled={busy || !c.options.length}>{busy ? "Locking it in…" : "Lock it in"}</Button>
-    </section>
-  );
-}
-
-/**
- * A birthday weekend's agenda: its plans by day, where each one stands, and
- * IN / OUT per plan (the plan's own RSVP), with "I'm in for all of it".
- */
-function WeekendAgenda({ cycles, auth, busy, onAct }: { cycles: CycleView[]; auth: CrewAuth; busy: string | null; onAct: (key: string, fn: () => Promise<unknown>) => Promise<void> }) {
-  const when = (c: CycleView) => toDate(c.startsAt) || (c.options[0] ? new Date(`${c.options[0].date}T${c.options[0].time || "19:00"}:00`) : null);
-  const days = new Map<string, CycleView[]>();
-  for (const c of [...cycles].sort((a, b) => (when(a)?.getTime() ?? 0) - (when(b)?.getTime() ?? 0))) {
-    const at = when(c);
-    const key = at ? at.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "Soon";
-    days.set(key, [...(days.get(key) || []), c]);
-  }
-  const settled = (c: CycleView) => c.state === "locked" || c.state === "booked";
-  const open = cycles.filter((c) => settled(c) && c.myRsvp !== "in");
-  const allIn = cycles.every((c) => !settled(c) || c.myRsvp === "in") && cycles.some(settled);
-  const inForAll = () => onAct("weekend-all", async () => {
-    for (const c of open) await run("crewRsvp", auth, { cycleId: c.cycleId, going: true });
-  });
-  return (
-    <section className="flex flex-col gap-4 rounded-[28px] bg-fm-surface p-5 lg:p-7" aria-label="The weekend">
-      <div className="flex items-end justify-between gap-3">
-        <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-[1.05] lg:text-[36px]">The weekend</h2>
-        <span className="pb-1 text-xs text-fm-muted">{cycles.length} plans</span>
-      </div>
-      {[...days.entries()].map(([day, list]) => (
-        <div key={day} className="flex flex-col gap-2">
-          <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-[#f5c84b]">{day}</span>
-          {list.map((c) => {
-            const at = when(c);
-            const spots = c.placeOptions?.length || 0;
-            const status = settled(c) ? (c.venue?.name || "Set")
-              : c.state === "polling" && spots > 1 ? `Voting on ${spots} spots`
-              : c.waitingForQuorum ? "Set once someone's in" : "Being planned";
-            return (
-              <div key={c.cycleId} className="flex items-center gap-3 rounded-[18px] bg-fm-canvas px-3.5 py-3">
-                <a href={`#plan-${c.cycleId}`} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
-                  <span className="w-14 shrink-0 text-[13px] font-bold text-fm-ink-2">{at ? timeLabel(`${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`) : ""}</span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-[15px] font-bold text-fm-ink">{c.weekendPlan?.label || c.venue?.name || "Plan"}</span>
-                    <span className="truncate text-[12.5px] text-fm-muted">{status}</span>
-                  </span>
-                </a>
-                {settled(c) ? (
-                  <div role="group" aria-label={`Your RSVP for ${c.weekendPlan?.label || "this plan"}`} className="flex shrink-0 gap-1 rounded-full border border-fm-line-dim p-0.5">
-                    {([["in", "In", true], ["out", "Out", false]] as const).map(([key, text, going]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={c.myRsvp === key}
-                        disabled={busy !== null}
-                        onClick={() => onAct(`${key}-${c.cycleId}`, () => run("crewRsvp", auth, { cycleId: c.cycleId, going }))}
-                        className={`h-8 rounded-full px-3.5 text-[13px] font-bold transition disabled:opacity-60 ${c.myRsvp === key ? (key === "in" ? "bg-fm-accent text-fm-canvas" : "bg-fm-ink text-fm-canvas") : "text-fm-ink-2 hover:text-fm-ink"}`}
-                      >
-                        {text}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="shrink-0 text-[12px] text-fm-muted">RSVP once it&rsquo;s set</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
-      {open.length > 0 && (
-        <Button onClick={inForAll} disabled={busy !== null}>{busy === "weekend-all" ? "Saving…" : open.length === cycles.length ? "I'm in for all of it" : `I'm in for the rest (${open.length})`}</Button>
-      )}
-      {allIn && <p className="m-0 text-center text-sm font-semibold text-fm-accent">You&rsquo;re in for everything that&rsquo;s set. See you there.</p>}
     </section>
   );
 }
