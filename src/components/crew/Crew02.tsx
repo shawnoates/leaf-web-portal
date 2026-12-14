@@ -1,20 +1,20 @@
 "use client";
 
 /**
- * The crew page's 02 layout pieces: one carousel of nights (last night, the
- * rounds being planned, the weeks ahead), compact cards that open sheets with
+ * The crew page's 02 layout pieces: one carousel of what's coming (the rounds
+ * being planned, the weeks ahead), last time's rating under it, compact cards that open sheets with
  * the full card, the book as a row of what was added lately, a small Pulse
  * card, past nights as text, and the latest photos.
  */
 
-import { Children, type ReactNode } from "react";
+import { Children, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
-  crewHref, spotHref, timeLabel, toDate,
+  crewHref, run, spotHref, timeLabel, toDate,
   type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot,
 } from "@/lib/crew";
 
@@ -105,19 +105,52 @@ const shortDate = (v: Parameters<typeof toDate>[0]) => {
 };
 
 /** Last night, in the carousel: rate it and split the bill live in its sheet. */
-export function LastNightMini({ night, hasBill, onOpen }: { night: LastNight; hasBill: boolean; onOpen: () => void }) {
+/**
+ * Last time, under the carousel (the carousel is only what's coming): "How was
+ * it?" rated right on the card. It leads the asks until they rate it; the
+ * sheet (photos, the bill, did you make it) opens from its links.
+ */
+export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNight; auth: CrewAuth; hasBill: boolean; onOpen: () => void }) {
+  const [rating, setRating] = useState<"up" | "down" | null>(night.myRating);
+  const [saving, setSaving] = useState(false);
   const place = night.venue?.name || "it";
-  const rated = night.myRating === "up" ? "You said good one" : night.myRating === "down" ? "You said not again" : null;
+  const rate = async (value: "up" | "down") => {
+    const before = rating;
+    const next = rating === value ? null : value;
+    setRating(next);
+    setSaving(true);
+    try { await run("rateCrewNight", auth, { cycleId: night.cycleId, rating: next }); }
+    catch { setRating(before); }
+    finally { setSaving(false); }
+  };
+  const btn = (value: "up" | "down", label: string) => (
+    <button
+      type="button"
+      aria-pressed={rating === value}
+      disabled={saving}
+      onClick={() => void rate(value)}
+      className={`h-11 min-w-0 flex-1 rounded-full border text-[15px] font-semibold transition ${
+        rating === value ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line text-fm-ink hover:border-fm-ink-2"
+      }`}
+    >
+      {label}
+    </button>
+  );
+  const link = "flex min-h-11 items-center text-sm font-semibold text-fm-accent";
   return (
-    <MiniCard
-      id={`plan-${night.cycleId}`}
-      eyebrow={`Last time · ${shortDate(night.startsAt)}`}
-      needsYou={!night.myRating}
-      title={`How was ${place}?`}
-      sub={[rated || "Rate it and add photos", hasBill ? "split the bill" : null].filter(Boolean).join(" · ")}
-      action={night.myRating ? "Open" : "Rate it"}
-      onOpen={onOpen}
-    />
+    <section id={`plan-${night.cycleId}`} className="flex flex-col gap-3 rounded-[28px] border border-fm-accent/60 bg-fm-card p-5 lg:p-7">
+      <Mono className="block text-fm-accent">Last time · {shortDate(night.startsAt)}</Mono>
+      <h3 className="m-0 font-fm-serif text-[26px] font-normal leading-tight">How was {place}?</h3>
+      <div className="flex gap-2">
+        {btn("up", "Good one")}
+        {btn("down", "Not again")}
+      </div>
+      {rating && <p className="m-0 text-xs text-fm-muted">{rating === "up" ? "Noted. Leaf keeps it in the mix." : "Noted. If most of the crew agrees, Leaf stops suggesting it."}</p>}
+      <div className="-my-2 flex flex-wrap gap-x-5">
+        {hasBill && <button type="button" onClick={onOpen} className={link}>Split the bill</button>}
+        <button type="button" onClick={onOpen} className={link}>{night.photos?.length ? `Photos · ${night.photos.length}` : "Add photos"}</button>
+      </div>
+    </section>
   );
 }
 
@@ -283,7 +316,11 @@ export function PulseMini({ pulse, onOpen }: { pulse: CrewPulse; onOpen: () => v
 }
 
 /** Past nights as text: date, place, who went, photos. */
-export function PastNightsList({ past, nights, ev, limit, onSeeAll }: { past: CrewPage["past"]; nights: CrewNight[] | null; ev: boolean; limit?: number; onSeeAll?: () => void }) {
+export function PastNightsList({ past, nights, ev, limit, onSeeAll, openId, onOpenRow }: {
+  past: CrewPage["past"]; nights: CrewNight[] | null; ev: boolean; limit?: number; onSeeAll?: () => void;
+  /** The one night whose row opens its sheet (last time). */
+  openId?: string | null; onOpenRow?: () => void;
+}) {
   if (!past.length) return null;
   const photos = (id: string) => nights?.find((n) => n.cycleId === id)?.photos.length ?? 0;
   const shown = limit ? past.slice(0, limit) : past;
@@ -301,10 +338,22 @@ export function PastNightsList({ past, nights, ev, limit, onSeeAll }: { past: Cr
         {shown.map((p) => {
           const n = photos(p.cycleId);
           return (
-            <li key={p.cycleId} className="flex items-center gap-3 py-3">
-              <Mono className="w-[88px] shrink-0 text-[11px] uppercase text-fm-muted">{shortDate(p.startsAt)}</Mono>
-              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{p.venue?.name || (ev ? "A night out" : "A get-together")}</span>
-              <span className="shrink-0 text-[13px] text-fm-muted">{p.headcount} went{nights ? ` · ${n ? `${n} ${n === 1 ? "photo" : "photos"}` : "no photos"}` : ""}</span>
+            <li key={p.cycleId}>
+              {(() => {
+                const row = (
+                  <>
+                    <Mono className="w-[88px] shrink-0 text-[11px] uppercase text-fm-muted">{shortDate(p.startsAt)}</Mono>
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{p.venue?.name || (ev ? "A night out" : "A get-together")}</span>
+                    <span className="shrink-0 text-[13px] text-fm-muted">{p.headcount} went{nights ? ` · ${n ? `${n} ${n === 1 ? "photo" : "photos"}` : "no photos"}` : ""}</span>
+                  </>
+                );
+                return onOpenRow && openId === p.cycleId ? (
+                  <button type="button" onClick={onOpenRow} className="flex w-full items-center gap-3 py-3 text-left">
+                    {row}
+                    <ChevronRight size={16} aria-hidden className="shrink-0 text-fm-muted" />
+                  </button>
+                ) : <div className="flex items-center gap-3 py-3">{row}</div>;
+              })()}
             </li>
           );
         })}

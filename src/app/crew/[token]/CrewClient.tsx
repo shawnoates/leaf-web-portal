@@ -37,7 +37,7 @@ import WatchingStrip from "@/components/crew/WatchingStrip";
 import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, LastNightMini, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
+import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import PhoneVerificationModal from "@/components/PhoneVerificationModal";
 import { FriendModeSwitch } from "@/components/crew/FriendModeGlyphs";
@@ -505,7 +505,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const nights02 = photoNights;
   const pulse = data.pulse && data.pulse.score == null ? { ...data.pulse, bandLabel: "Warming up" } : (data.pulse || EMPTY_PULSE);
   const pulseMini = !party ? <PulseMini pulse={pulse} onOpen={() => setPulseOpen(true)} /> : null;
-  const pastList = past.length > 0 ? <PastNightsList past={past} nights={nights02} ev={ev} limit={3} onSeeAll={() => setPastOpen(true)} /> : null;
+  const pastList = past.length > 0 ? <PastNightsList past={past} nights={nights02} ev={ev} limit={3} onSeeAll={() => setPastOpen(true)} openId={data.lastNight?.cycleId} onOpenRow={() => setLastOpen(true)} /> : null;
   const sheetRound = sheetCycle ? rounds.find((c) => c.cycleId === sheetCycle) || null : null;
 
   // Up next, in time order: last time, the rounds in the works, the weeks ahead, then Add a plan.
@@ -534,7 +534,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       )}
     </section>
   ) : null;
-  const nothingPlanned = open.length === 0 && !crew.lastOneTime && !data.lastNight && weeksAhead.length === 0 ? (
+  const nothingPlanned = open.length === 0 && !crew.lastOneTime && weeksAhead.length === 0 ? (
     <Card key="nothing" className="w-full">
       <Eyebrow>Nothing being planned</Eyebrow>
       <p className="mt-3 text-[15px] leading-relaxed text-fm-ink-2">
@@ -558,7 +558,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   ) : null;
   const upNext = [
     lastOneTimeCard,
-    data.lastNight ? <LastNightMini key="last" night={data.lastNight} hasBill={Boolean(split && split.cycleId === data.lastNight.cycleId)} onOpen={() => setLastOpen(true)} /> : null,
     ...rounds.map((c) => (
       <RoundMini
         key={c.cycleId}
@@ -578,7 +577,15 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const themeAsk = me.status === "in" && !crew.oneTime && !fixedPlace && crew.enabled !== false
     && open.every((c) => c.state === "picking") && ((crew.themeVotes?.length ?? 0) > 0 || (crew.themeIdeas?.length ?? 0) > 0 || (crew.bookThemes?.length ?? 0) > 0 || (crew.birthdayThemes?.length ?? 0) > 0);
   const paceAsk = me.needsPace && !paceDone && !crew.oneTime;
-  const ask = party?.keepGoing && me.isOwner ? <KeepGoingCard auth={auth} crewName={crew.name} ownerName={me.name} kinds={party.kinds || []} onDone={reload} />
+  // Last time: "How was it?" leads the asks for a week after the night, until they rate it (only if they were there).
+  const last = data.lastNight;
+  const lastAt = last ? toDate(last.startsAt) : null;
+  const rateAsk = Boolean(last && !last.myRating && (last.myAttendance === "yes" || (last.myAttendance == null && last.iWent))
+    && lastAt && Date.now() - lastAt.getTime() < 7 * 86_400_000);
+  const keepGoingAsk = Boolean(party?.keepGoing && me.isOwner);
+  const rateShown = rateAsk && !keepGoingAsk;
+  const ask = keepGoingAsk ? <KeepGoingCard auth={auth} crewName={crew.name} ownerName={me.name} kinds={party!.kinds || []} onDone={reload} />
+    : rateShown && last ? <LastNightAsk night={last} auth={auth} hasBill={Boolean(split && split.cycleId === last.cycleId && (split.receipt || split.went))} onOpen={() => setLastOpen(true)} />
     : hostTurnShown ? <HostTurnCard turn={me.hostTurn!} busy={busy} onAct={act} auth={auth} />
     : themeAsk ? (
       <NextThemeCard
@@ -774,7 +781,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           {momentNote && (
             <p role="status" className="m-0 rounded-2xl bg-fm-accent/15 px-4 py-3 text-sm text-fm-ink">{momentNote}</p>
           )}
-          {split && (split.receipt || split.went) && split.cycleId !== data.lastNight?.cycleId && (
+          {split && (split.receipt || split.went) && !(rateShown && split.cycleId === data.lastNight?.cycleId) && (
             <CrewMoneyCard kind="after" split={split} auth={auth} onChange={setSplit} />
           )}
           {pastAddOns.map((x) => (
@@ -1435,7 +1442,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
 
       {pastOpen && (
         <Sheet02 title={ev ? "Past nights" : "Past get-togethers"} onClose={() => setPastOpen(false)}>
-          <PastNightsList past={past} nights={photoNights} ev={ev} />
+          <PastNightsList past={past} nights={photoNights} ev={ev} openId={data.lastNight?.cycleId} onOpenRow={() => { setPastOpen(false); setLastOpen(true); }} />
         </Sheet02>
       )}
 
