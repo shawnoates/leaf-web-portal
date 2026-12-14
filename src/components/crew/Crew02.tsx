@@ -188,7 +188,7 @@ export function AddPlanTile({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** The book: places and happenings in one row, newest first, + Add at the end. */
+/** The book: places and happenings in one row, newest first; the + by the title adds one. */
 export function BookStrip({ book, happenings, total, auth, inApp }: { book: BookSpot[]; happenings: BookSpot[]; total: number; auth: CrewAuth; inApp: boolean }) {
   const when = (b: BookSpot) => toDate(b.addedAt ?? null)?.getTime() ?? 0;
   const all = [...book, ...happenings.filter((h) => !book.some((b) => b.spotId === h.spotId))]
@@ -200,7 +200,17 @@ export function BookStrip({ book, happenings, total, auth, inApp }: { book: Book
   return (
     <section className="flex flex-col gap-3 lg:gap-4">
       <div className="flex items-center justify-between">
-        <SectionTitle>The book</SectionTitle>
+        <div className="flex items-center gap-2.5">
+          <SectionTitle>The book</SectionTitle>
+          <Link
+            href={`${crewHref(auth, "book")}?add=1`}
+            aria-label="Add to the book"
+            title="Add a place"
+            className="flex h-8 w-8 items-center justify-center rounded-full border-[1.5px] border-dashed border-fm-accent text-fm-accent hover:bg-fm-card"
+          >
+            <Plus size={15} strokeWidth={2.6} aria-hidden />
+          </Link>
+        </div>
         <Link href={crewHref(auth, "book")} className="flex min-h-11 items-center text-sm font-semibold text-fm-accent">
           See all{total > 0 ? ` ${total}` : ""}
         </Link>
@@ -226,15 +236,6 @@ export function BookStrip({ book, happenings, total, auth, inApp }: { book: Book
             </a>
           </li>
         ))}
-        <li className="w-[92px] shrink-0 snap-start">
-          <Link
-            href={`${crewHref(auth, "book")}?add=1`}
-            className="flex h-[100px] flex-col items-center justify-center gap-1 rounded-[18px] border border-dashed border-fm-line text-fm-accent hover:border-fm-ink-2 lg:h-[112px]"
-          >
-            <Plus size={20} strokeWidth={2.4} aria-hidden />
-            <span className="text-[13px] font-bold">Add</span>
-          </Link>
-        </li>
       </ul>
     </section>
   );
