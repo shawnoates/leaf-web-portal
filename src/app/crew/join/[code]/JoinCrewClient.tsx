@@ -8,7 +8,7 @@
  * the crew's calendar.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import Parse from "@/lib/parse-client";
@@ -18,6 +18,7 @@ import { FriendModeIcon } from "@/components/crew/FriendModeGlyphs";
 import SeedPlaces from "@/components/crew/SeedPlaces";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { cadenceLabel, isEvening } from "@/lib/crew";
+import { track } from "@/lib/track";
 
 type Invite = {
   name: string; ownerName: string; image: string | null; rhythmDays: number; oneTime?: boolean; usualTime?: string | null; joined: number; full: boolean;
@@ -185,6 +186,16 @@ export default function JoinCrewClient({ code }: { code: string }) {
   // Set once they're in: the optional tap-to-add step runs before the crew
   // page so it's asked while they're still here, not buried on a later visit.
   const [joinedCrewId, setJoinedCrewId] = useState<string | null>(null);
+  // A party invite: how far each guest gets, once per step per page load
+  // (birthday_funnel guest_*, with the code; Analytics › Ads shows it per party).
+  // Dec 13, 2026: links were opened and nobody joined, and nothing said where they stopped.
+  const logged = useRef(new Set<string>());
+  const guestStep = (step: string, extra: Record<string, unknown> = {}) => {
+    if (!invite?.party || logged.current.has(step)) return;
+    logged.current.add(step);
+    track("birthday_funnel", { step, code, ...extra });
+  };
+  const pickParty = (p: Picks) => { guestStep("guest_pick"); setPicks(p); };
 
   const load = useCallback(async () => {
     try {
@@ -214,8 +225,10 @@ export default function JoinCrewClient({ code }: { code: string }) {
     try {
       await Parse.Cloud.run("requestOTP", { phone: `+1${digits.slice(-10)}` });
       setCodeSent(true);
+      guestStep("guest_code_sent");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't send the code.");
+      guestStep("guest_code_failed", { message: err instanceof Error ? err.message.slice(0, 120) : "otp" });
     } finally { setBusy(false); }
   };
   const verify = async () => {
@@ -223,7 +236,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
     try {
       const r = (await Parse.Cloud.run("verifyOTP", { phone: `+1${digits.slice(-10)}`, code: otp, name: name.trim() })) as { sessionToken?: string } | string;
       const token = typeof r === "object" && r?.sessionToken ? r.sessionToken : null;
-      if (!token) { setError("That code didn't work. Try again."); return; }
+      if (!token) { setError("That code didn't work. Try again."); guestStep("guest_code_bad"); return; }
       await Parse.User.become(token);
       setVerifiedUserCookie(name.trim(), phone);
       const me = Parse.User.current();
@@ -245,11 +258,12 @@ export default function JoinCrewClient({ code }: { code: string }) {
       // button), same as the crew page's invite screen.
       const r = (await Parse.Cloud.run("joinCrewByCode", { code, sms: true, phone: verified || hasPhone ? null : smsPhone || null, ...(invite?.party && (picks.dates.length || picks.place) ? { picks } : {}) })) as { crewId: string };
       // A party: straight to its page (it asks for their birthday there).
-      if (invite?.party) { router.push(`/birthday/${r.crewId}`); return; }
+      if (invite?.party) { guestStep("guest_joined"); router.push(`/birthday/${r.crewId}`); return; }
       setJoinedCrewId(r.crewId);
       setBusy(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't join.");
+      guestStep("guest_error", { message: err instanceof Error ? err.message.slice(0, 120) : "join" });
       setBusy(false);
     }
   };
@@ -308,7 +322,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
 
       <Card className={party ? "relative overflow-hidden px-6 pt-7" : ""}>
         {party ? (
-          <Invitation invite={invite} party={party} picks={picks} onPicks={setPicks} />
+          <Invitation invite={invite} party={party} picks={picks} onPicks={pickParty} />
         ) : (
           <p className="text-[15px] text-zinc-700">
             Recurring plans with your crew, on your schedule. Leaf picks a place, asks everyone which dates work, and locks {isEvening(invite.usualTime ?? null) ? "the night" : "it in"}.
@@ -321,8 +335,8 @@ export default function JoinCrewClient({ code }: { code: string }) {
           <div className="mt-2">
             {needPick && <p className="m-0 mt-4 text-center text-[13px] font-semibold text-fm-accent">{needPick} first.</p>}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => setJoining(true)} disabled={Boolean(needPick)}>{party ? "I'm in" : "Join"}</Button>
-              <Button kind="ghost" onClick={() => setPassed(true)}>{party ? "Can't make it" : "No thanks"}</Button>
+              <Button onClick={() => { guestStep("guest_in"); setJoining(true); }} disabled={Boolean(needPick)}>{party ? "I'm in" : "Join"}</Button>
+              <Button kind="ghost" onClick={() => { guestStep("guest_pass"); setPassed(true); }}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
               By joining, you agree to get texts about {party ? "this party" : "this crew"}&rsquo;s plans (date polls and the night&rsquo;s details). Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
@@ -352,6 +366,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
                   ignoreExistingSession
                   onSignIn={(u) => {
                     const user = u as unknown as Parse.User;
+                    guestStep("guest_google");
                     setSignedIn(true);
                     setHasPhone(Boolean(user?.get?.("phone")));
                     setError("");
@@ -372,8 +387,8 @@ export default function JoinCrewClient({ code }: { code: string }) {
             )}
             {needPick && <p className="m-0 mt-4 text-center text-[13px] font-semibold text-fm-accent">{needPick} first.</p>}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => join()} disabled={busy || !smsOk || Boolean(needPick)}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
-              <Button kind="ghost" onClick={() => setPassed(true)} disabled={busy}>{party ? "Can't make it" : "No thanks"}</Button>
+              <Button onClick={() => { guestStep("guest_in"); void join(); }} disabled={busy || !smsOk || Boolean(needPick)}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
+              <Button kind="ghost" onClick={() => { guestStep("guest_pass"); setPassed(true); }} disabled={busy}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
               By joining, you agree to get texts about {party ? "this party" : "this crew"}&rsquo;s plans (date polls and the night&rsquo;s details). Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.

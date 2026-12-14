@@ -21,6 +21,8 @@ export type PartyInfo = {
   partySize: number | null;
   decider: "host" | "vote";
   keepGoing: boolean;
+  /** A far-off party's invites Leaf holds and sends 4 weeks before (the planner only). */
+  held?: { count: number; sendOn: string | null; pending: boolean; invited: number | null } | null;
   /** Keeping it going: the kinds of place the party went for (crew starter kinds). */
   kinds?: string[];
   /** A birthday weekend: its span and plans (each plan is a round in `open`, with `weekendPlan`). */

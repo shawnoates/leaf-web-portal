@@ -538,6 +538,15 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 <span><b className="text-fm-ink">Leaf is asking your spots for a birthday deal.</b> Our team reaches out to them for you. If one offers something, like a reserved section or a free round, it shows up here and we text you.</span>
               </p>
             )}
+            {/* A far-off party: the invites Leaf is holding for the planner (/birthday's last screen). */}
+            {party?.held && me.isOwner && !party.keepGoing && (
+              <p className="m-0 flex items-start gap-2.5 rounded-2xl bg-fm-surface px-4 py-3 text-[14px] leading-snug text-fm-ink-2">
+                <MessageCircle size={16} className="mt-0.5 shrink-0 text-fm-accent" aria-hidden />
+                <span>{party.held.pending
+                  ? <><b className="text-fm-ink">Leaf texts {party.held.count} {party.held.count === 1 ? "friend" : "friends"} the invite{party.held.sendOn ? ` on ${new Date(`${party.held.sendOn}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}` : ""}.</b> You can still send the link yourself below.</>
+                  : <><b className="text-fm-ink">Leaf sent your invite to {party.held.invited ?? party.held.count} {(party.held.invited ?? party.held.count) === 1 ? "friend" : "friends"}.</b> Send the link to anyone else below.</>}</span>
+              </p>
+            )}
             {/* The invite link lives here, so it's never lost after the first share. */}
             {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">

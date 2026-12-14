@@ -32,6 +32,7 @@ import {
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
 import PartyPicksMap from "./PartyPicksMap";
+import HoldInvites, { FAR_PARTY_DAYS } from "./HoldInvites";
 
 type Step = "landing" | "about" | "vibe" | "size" | "picks" | "dates" | "weekend" | "invite" | "signin" | "sent";
 const NIGHT_FLOW: Step[] = ["about", "vibe", "size", "picks", "dates"];
@@ -570,7 +571,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
   // The first night on offer, for the Sent screen's "send it by when".
   const firstNight = weekendMode && weekend ? weekend.start : [...dates].sort((a, b) => a.date.localeCompare(b.date))[0]?.date || "";
   // What the planner did with the invite, tied to the party (Analytics › Ads lists it per party).
-  const inviteEvent = (step: "invite_sms" | "invite_share" | "invite_share_closed" | "invite_copied" | "party_page") => {
+  const inviteEvent = (step: "invite_sms" | "invite_share" | "invite_share_closed" | "invite_copied" | "party_page" | "invite_held" | "far_crew") => {
     if (created) funnel(step, variant, undefined, { crewId: created.crewId });
   };
   // A new message in Messages with the invite typed in; they pick the group chat.
@@ -1254,7 +1255,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} forOther={forOther} bdayAt={bdayAt} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} decider={decider} weekend={weekendMode} onShare={share} onSms={() => inviteEvent("invite_sms")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
+            <Sent first={first} forOther={forOther} bdayAt={bdayAt} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} decider={decider} weekend={weekendMode} onShare={share} onSms={() => inviteEvent("invite_sms")} onHeld={() => inviteEvent("invite_held")} onCrew={() => inviteEvent("far_crew")} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1576,7 +1577,9 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
  * then the party's four steps with the planner's one left to do (send the
  * link) open in the middle, and a confetti burst.
  */
-function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, firstNight, decider, weekend, onShare, onSms, onOpen }: { first: string; forOther?: boolean; bdayAt: Date | null; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; onShare: () => void; onSms: () => void; onOpen: () => void }) {
+function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, firstNight, decider, weekend, onShare, onSms, onHeld, onCrew, onOpen }: { first: string; forOther?: boolean; bdayAt: Date | null; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; onShare: () => void; onSms: () => void; onHeld: () => void; onCrew: () => void; onOpen: () => void }) {
+  // Far off (Dec 13, 2026): nobody sends a link for a birthday months away, so Leaf holds the invites and sends them 4 weeks before.
+  const far = Boolean(firstNight) && daysUntil(new Date(`${firstNight}T00:00:00`)) > FAR_PARTY_DAYS;
   // Only phones have Messages to open.
   const [phone, setPhone] = useState(false);
   useEffect(() => { queueMicrotask(() => setPhone(/iPhone|iPad|Android/i.test(navigator.userAgent))); }, []);
@@ -1584,7 +1587,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
   if (intro && first) return <MadeIt first={first} onDone={() => setIntro(false)} />;
   const ghost = "flex h-11 w-full items-center justify-center gap-2 rounded-full border border-fm-line text-[14px] font-bold text-fm-ink transition hover:bg-fm-surface";
   const shareBtn = (
-    <button type="button" onClick={onShare} className={phone ? ghost : primary}>
+    <button type="button" onClick={onShare} className={phone || far ? ghost : primary}>
       {copied ? <><Check size={16} aria-hidden /> Link copied</> : <>{typeof navigator !== "undefined" && "share" in navigator ? <Share size={16} aria-hidden /> : <Copy size={16} aria-hidden />} Share the invite link</>}
     </button>
   );
@@ -1598,7 +1601,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
       <Burst />
       {/* Phones: the countdown desktop shows in the live preview. */}
       <div className="flex flex-col items-center gap-3 text-center">
-        <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">Party saved. Now invite your people.</h1>
+        <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">{far ? "Party saved. Who should Leaf invite?" : "Party saved. Now invite your people."}</h1>
         {/* Phones: the countdown desktop shows in the live preview. */}
         {bdayAt && <PhoneCountdown bdayAt={bdayAt} />}
       </div>
@@ -1610,14 +1613,16 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
         <li className="flex gap-3">
           {dot(2, "now")}
           <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-[20px] border bg-fm-surface p-4" style={{ borderColor: "#3a3115" }}>
-            <span className="-mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>Send the save-the-date</span>
+            <span className="-mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>{far ? "Leaf sends the invites" : "Send the save-the-date"}</span>
             <b className="font-fm-serif text-[30px] font-normal leading-none">Who&apos;s invited?</b>
-            <span className="text-[14px] leading-snug text-fm-ink-2">
+            {far && <HoldInvites crewId={created.crewId} firstNight={firstNight} onHeld={onHeld} />}
+            {far && <span className="mt-1 text-center text-[12px] font-semibold uppercase tracking-[0.12em] text-fm-muted">Or send the link yourself</span>}
+            {!far && <span className="text-[14px] leading-snug text-fm-ink-2">
               {created.invited > 0
                 ? `Leaf texted ${created.invited} already. Send the link to the rest of your people; they pick nights and spots from it.`
                 : "Text the link to your friends or the group chat. They pick nights and spots from it, no app."}
-            </span>
-            {firstNight && <SendBy firstNight={firstNight} texted={created.invited > 0} small />}
+            </span>}
+            {firstNight && !far && <SendBy firstNight={firstNight} texted={created.invited > 0} small />}
             {created.textYourself.length > 0 && (
               <p className="m-0 text-[13px] text-fm-muted">
                 Leaf couldn&apos;t text {created.textYourself.map((p) => prettyPhone(p.replace(/\D/g, "").slice(-10))).join(", ")}. Send them the link yourself.
@@ -1625,7 +1630,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
             )}
             {forOther && <PlannerName honoree={first} />}
             {phone && (
-              <a href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={primary}>
+              <a href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={far ? ghost : primary}>
                 <MessageCircle size={16} aria-hidden /> Invite via Messages
               </a>
             )}
@@ -1647,6 +1652,14 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
           </div>
         </li>
       </ol>
+      {/* Months to wait: get the same people together before then (a crew, from /friends). */}
+      {far && !forOther && (
+        <Link href="/friends?utm_source=leaf&utm_campaign=bday_far" onClick={onCrew} className="flex flex-col gap-1 rounded-[20px] border border-fm-line bg-fm-surface p-4 no-underline transition hover:border-fm-accent">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-fm-accent">Before then</span>
+          <b className="text-[15px] text-fm-ink">Get your people together this month too</b>
+          <span className="text-[13.5px] leading-snug text-fm-muted">Start a crew and Leaf plans a night out for the group every month, free. <span className="font-bold text-fm-ink">Start a crew →</span></span>
+        </Link>
+      )}
       <button type="button" onClick={onOpen} className="mx-auto mt-auto inline-flex h-11 items-center gap-1.5 text-[14px] font-bold text-fm-ink-2 hover:text-fm-ink">
         {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"} <ArrowRight size={16} aria-hidden />
       </button>
