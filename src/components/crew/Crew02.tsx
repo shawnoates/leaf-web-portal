@@ -59,16 +59,17 @@ export function Carousel({ children, label }: { children: ReactNode; label: stri
 }
 
 /** A compact card in the carousel: what it is, one line, and one button. The card itself opens the full one. */
-export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, badge, title, sub, action, footer, onOpen }: {
+export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, badge, title, sub, detail, action, footer, onOpen }: {
   id?: string; eyebrow: string; needsYou?: boolean;
   /** confirmed: a set night (photo, check, solid); tentative: a week Leaf hasn't planned yet (dashed, quiet); open: in the works. */
   tone?: "open" | "confirmed" | "tentative";
-  photo?: ReactNode; badge?: ReactNode; title: string; sub?: ReactNode; action?: string; footer?: ReactNode; onOpen: () => void;
+  photo?: ReactNode; badge?: ReactNode; title: string; sub?: ReactNode;
+  /** More under the line (a week ahead: what Leaf does next). */
+  detail?: ReactNode; action?: string; footer?: ReactNode; onOpen: () => void;
 }) {
   const frame = needsYou ? "border-fm-accent/60 bg-fm-card"
     : tone === "confirmed" ? "border-fm-line bg-fm-card"
-    // A week ahead keeps its own height: stretched to a set night's (photo and all) it was mostly empty.
-    : tone === "tentative" ? "self-start border-dashed border-fm-line bg-transparent"
+    : tone === "tentative" ? "border-dashed border-fm-line bg-transparent"
     : "border-fm-line bg-fm-surface";
   return (
     <div
@@ -87,6 +88,7 @@ export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, 
         </span>
         <span className={`font-fm-serif leading-[1.08] ${tone === "tentative" ? "text-[20px] text-fm-ink-2" : "text-[24px]"}`}>{title}</span>
         {sub && <span className={`text-[13px] leading-snug ${tone === "tentative" ? "text-fm-muted" : "text-fm-ink-2"}`}>{sub}</span>}
+        {detail}
         <span className="mt-auto flex flex-col gap-2 pt-1">
           {action && (tone === "tentative" && !needsYou ? (
             <span className="text-sm font-semibold text-fm-accent">{action} →</span>
@@ -223,16 +225,55 @@ export function WeekMini({ s, onOpen }: { s: LineupSlot; onOpen: () => void }) {
   const d = new Date(`${s.date}T12:00:00`);
   const monday = new Date(d);
   monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  const day = `Week of ${monday.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
-  const title = s.skipped ? "Skipped" : s.place ? (s.place.title || s.place.name) : "Leaf plans this one";
-  const start = new Date(`${s.roundStartsOn}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const md = (x: Date) => x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const day = `Week of ${md(monday)}`;
+  const place = s.place ? (s.place.title || s.place.name) : null;
+  if (s.skipped) {
+    return (
+      <MiniCard
+        tone="tentative"
+        eyebrow={day}
+        title="Skipped"
+        sub="No night this week. Leaf picks up again the week after."
+        action="Undo or add a plan"
+        onOpen={onOpen}
+      />
+    );
+  }
+  // What Leaf does next, so a week with nothing to do yet still says something:
+  // the round starts (its place and a few nights to vote on), the vote runs
+  // about two days (POLL_WINDOW_HOURS), then the night is set.
+  const start = new Date(`${s.roundStartsOn}T12:00:00`);
+  const closes = new Date(start);
+  closes.setDate(start.getDate() + 2);
+  const steps: [string, string][] = [
+    [md(start), place ? `Leaf sends a vote on nights at ${s.place?.name || place}` : "Leaf picks a place and sends a vote on nights"],
+    [md(closes), "The vote closes and the night is set"],
+    ["That week", "You go"],
+  ];
   return (
     <MiniCard
       tone="tentative"
       eyebrow={day}
-      title={title}
-      sub={s.skipped ? "No night this week" : s.place?.title ? s.place.name : `Planning starts around ${start}`}
-      action={s.skipped ? "Undo or add a plan" : s.place ? "Change it" : "Pick or skip"}
+      title={place || "Leaf plans this one"}
+      sub={place ? "Picked from the book. Nothing to do yet:" : "Nothing to do yet. Here's how it goes:"}
+      detail={
+        <ol className="m-0 flex list-none flex-col p-0 pt-1">
+          {steps.map(([when, what], i) => (
+            <li key={i} className="flex gap-2.5">
+              <span className="flex w-3 flex-col items-center" aria-hidden>
+                <span className="mt-[3px] h-2.5 w-2.5 shrink-0 rounded-full border-2 border-fm-line" />
+                {i < steps.length - 1 && <span className="w-0.5 flex-1 bg-fm-line-dim" />}
+              </span>
+              <span className={`flex flex-col ${i < steps.length - 1 ? "pb-2.5" : ""}`}>
+                <span className="font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{when}</span>
+                <span className="text-[13px] leading-snug text-fm-ink-2">{what}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      }
+      action={place ? "Change the place, or skip" : "Pick the place yourself, or skip"}
       onOpen={onOpen}
     />
   );
