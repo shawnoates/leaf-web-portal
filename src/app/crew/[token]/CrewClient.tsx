@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import CountdownPill from "@/components/crew/CountdownPill";
 import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, SlidersHorizontal, Smartphone, Tag, Users, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlaces";
@@ -3566,8 +3567,6 @@ function PartyCountdown({ party, cycle: first, cycles = [], title }: { party: No
     if (at.getTime() < new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()) at = new Date(n.getFullYear() + 1, mo - 1, d);
     return at;
   })();
-  const ms = target && now !== null ? Math.max(0, target.getTime() - now) : null;
-  const parts = ms === null ? null : [[Math.floor(ms / 86_400_000), "Days"], [Math.floor(ms / 3_600_000) % 24, "Hrs"], [Math.floor(ms / 60_000) % 60, "Min"]] as const;
   const label = target ? target.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null;
   const ics = () => {
     if (!locked && !set.length) return;
@@ -3594,16 +3593,7 @@ function PartyCountdown({ party, cycle: first, cycles = [], title }: { party: No
           : locked ? `It's on · ${label}` : label ? `Birthday · ${label}` : "Birthday"}
         {party.partySize ? ` · about ${party.partySize} people` : ""}
       </span>
-      {parts && (
-        <div className="grid w-full grid-cols-3 gap-2" aria-label={`${parts[0][0]} days to go`}>
-          {parts.map(([n, l]) => (
-            <span key={l} className="flex flex-col items-center rounded-2xl bg-fm-surface py-2.5">
-              <span className="font-fm-serif text-[30px] leading-none">{l === "Days" ? n : String(n).padStart(2, "0")}</span>
-              <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
-            </span>
-          ))}
-        </div>
-      )}
+      {target && <CountdownPill target={target} today={locked || weekend ? "IT'S ON TODAY" : "IT'S TODAY"} className="self-start" />}
       {weekend && set.length > 0 && (
         <button type="button" onClick={ics} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
           <CalendarDays size={15} aria-hidden /> {weekend ? `Add the weekend to calendar (${set.length} ${set.length === 1 ? "plan" : "plans"})` : "Add to calendar"}

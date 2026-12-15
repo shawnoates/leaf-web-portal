@@ -31,6 +31,7 @@ import {
   possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
+import CountdownPill from "@/components/crew/CountdownPill";
 import PartyPicksMap from "./PartyPicksMap";
 import AreaSuggest from "./AreaSuggest";
 import HoldInvites, { FAR_PARTY_DAYS } from "./HoldInvites";
@@ -1440,11 +1441,10 @@ function SamplePartyStage() {
       <div className={`absolute left-[60px] top-2 flex h-[590px] w-[300px] flex-col gap-3 rounded-[40px] border-8 border-[#0b0f0d] bg-fm-canvas px-[18px] py-10 shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${s.bob}`} style={{ ["--r" as string]: "-4deg" }}>
         <span className="font-fm-mono text-[10px] tracking-[0.12em]" style={{ color: GOLD }}>SAT · BIRTHDAY</span>
         <span className="font-fm-serif text-[42px] leading-[0.95]">Maya&apos;s Birthday</span>
-        <div className="flex gap-1.5">
-          {[["43", "DAYS"], ["22", "HRS"], ["10", "MIN"]].map(([n, l]) => (
-            <span key={l} className="flex flex-1 flex-col items-center rounded-xl bg-fm-surface py-2"><span className="font-fm-serif text-[24px]">{n}</span><span className="text-[9px] text-fm-muted">{l}</span></span>
-          ))}
-        </div>
+        {/* The party page's countdown, as it looks 6 weeks out. */}
+        <span className="inline-flex items-center gap-2 font-bold" style={{ color: GOLD }}>
+          <Cake size={17} aria-hidden /><span className="font-fm-mono text-[14px] tabular-nums">43d 22h 10m 08s</span><span className="text-[14px] opacity-80">to go</span>
+        </span>
         <img src="/photo-row/restaurant-dinner.jpg" alt="" className="h-[150px] w-full rounded-2xl object-cover" />
         <span className="text-[15px] font-bold">Dinner, then karaoke</span>
         <span className="-mt-2 text-[12px] text-fm-muted">Guests are voting · 5 to 3</span>
@@ -1502,28 +1502,15 @@ function LivePreview({ first, forOther = false, bdayAt, areaLabel, size, picked,
   first: string; forOther?: boolean; bdayAt: Date | null; areaLabel: string; size: number;
   picked: PartyPlace[]; dates: { date: string; time: string }[]; guests: number; step: Step;
 }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
-  const ms = bdayAt ? Math.max(0, bdayAt.getTime() - now.getTime()) : 0;
-  // Days, hours and minutes from the same clock, as the party page counts them
-  // (calendar days, "That's in 16 days", read one more until midnight).
-  const days = Math.floor(ms / 86_400_000);
-  const hrs = Math.floor(ms / 3_600_000) % 24;
-  const mins = Math.floor(ms / 60_000) % 60;
   return (
     <>
       <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: GOLD }}>Live preview · {forOther ? (first ? `${possessive(first)} birthday page` : "their birthday page") : "your birthday page"}</span>
       <h2 className="m-0 font-fm-serif text-[84px] font-normal leading-[0.9] xl:text-[96px]">
         {first ? <>{possessive(first)}<br />Birthday</> : <span className="text-fm-line">{forOther ? "Their" : "Your"}<br />Birthday</span>}
       </h2>
-      <div className="flex max-w-[420px] gap-2.5">
-        {[[bdayAt ? days : "–", "Days"], [bdayAt ? String(hrs).padStart(2, "0") : "–", "Hrs"], [bdayAt ? String(mins).padStart(2, "0") : "–", "Min"]].map(([n, l], i) => (
-          <span key={String(l)} className="flex flex-1 flex-col items-center rounded-2xl bg-fm-surface py-3">
-            <span className={`font-fm-serif text-[38px] leading-none ${i === 2 && bdayAt ? s.blink : ""}`}>{n}</span>
-            <span className="mt-1 font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{l}</span>
-          </span>
-        ))}
-      </div>
+      {bdayAt
+        ? <CountdownPill target={bdayAt} big className="self-start" />
+        : <span className="font-fm-mono text-[20px] text-fm-muted">–d –h –m to go</span>}
       <span className="text-[15px] text-fm-ink-2">
         {[bdayAt ? bdayAt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null, areaLabel || null, step !== "about" && step !== "vibe" ? `about ${size} people` : null].filter(Boolean).join(" · ") || "Answer on the right and watch it come together."}
       </span>
@@ -1622,7 +1609,7 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, first
       <div className="flex flex-col items-center gap-3 text-center">
         <h1 className="m-0 font-fm-serif text-[38px] font-normal leading-[1.02] lg:text-[52px]">{far ? "Party saved. Who should Leaf invite?" : "Party saved. Now invite your people."}</h1>
         {/* Phones: the countdown desktop shows in the live preview. */}
-        {bdayAt && <PhoneCountdown bdayAt={bdayAt} />}
+        {bdayAt && <CountdownPill target={bdayAt} center className="lg:hidden" />}
       </div>
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         <li className="flex gap-3">
@@ -1719,36 +1706,6 @@ function PlannerName({ honoree }: { honoree: string }) {
         <button type="submit" disabled={busy || !name.trim()} className="h-11 shrink-0 rounded-full border border-fm-line px-4 text-[14px] font-bold text-fm-ink transition hover:bg-fm-surface disabled:opacity-50">{busy ? "Saving…" : "Add"}</button>
       </div>
     </form>
-  );
-}
-
-/**
- * Phones only: the birthday's countdown as one line of text, seconds ticking.
- * It gets louder as the day nears: gold, then pink (3 weeks), then bigger
- * orange with a beat (this week), then red (tomorrow).
- */
-function PhoneCountdown({ bdayAt }: { bdayAt: Date }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
-  const ms = Math.max(0, bdayAt.getTime() - now.getTime());
-  const days = daysUntil(bdayAt, now);
-  const two = (n: number) => String(n).padStart(2, "0");
-  const d = Math.floor(ms / 86_400_000);
-  const h = Math.floor(ms / 3_600_000) % 24;
-  const m = Math.floor(ms / 60_000) % 60;
-  const sec = Math.floor(ms / 1000) % 60;
-  const clock = `${two(h)}:${two(m)}:${two(sec)}`;
-  const [color, text, loud, beat] =
-    days <= 0 ? ["#ff5a4a", "IT'S TODAY", true, "0.9s"]
-    : days === 1 ? ["#ff5a4a", `TOMORROW · ${two(Math.floor(ms / 3_600_000))}:${two(m)}:${two(sec)}`, true, "0.9s"]
-    : days <= 7 ? ["#ff9f4a", `${days} DAYS · ${clock}`, true, "1.4s"]
-    : [days <= 21 ? "#ff7ab6" : GOLD, `${d}d ${two(h)}h ${two(m)}m ${two(sec)}s`, false, ""];
-  return (
-    <span className={`inline-flex items-center gap-2 font-bold lg:hidden ${beat ? s.thump : ""}`} style={{ color, animationDuration: beat || undefined }} role="timer" aria-label={`Birthday countdown: ${text}`}>
-      <Cake size={loud ? 20 : 17} aria-hidden />
-      <span className={`font-fm-mono tabular-nums ${loud ? "text-[20px]" : "text-[14px]"}`}>{text}</span>
-      {!loud && <span className="text-[14px] opacity-80">to go</span>}
-    </span>
   );
 }
 

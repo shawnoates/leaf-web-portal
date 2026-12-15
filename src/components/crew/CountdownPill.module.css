@@ -1,0 +1,12 @@
+/* The countdown's beat when the day is close. */
+@keyframes thump {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.06); }
+  24% { transform: scale(1); }
+}
+.thump { animation: thump 1.4s ease-in-out infinite; transform-origin: left center; }
+.center { transform-origin: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .thump { animation: none !important; }
+}
