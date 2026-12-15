@@ -38,7 +38,6 @@ import FriendModeIntro, { friendModeIntroDue, stampFriendModeIntro, type FriendM
 import FriendModeSetup from "@/components/dashboard/FriendModeSetup";
 import StartCrewModal from "@/components/crew/StartCrewModal";
 import type { CrewPerson } from "@/components/crew/StartCrewForm";
-import FriendModeCalendarPicker from "@/components/crew/FriendModeCalendarPicker";
 import { useInApp } from "@/components/crew/CrewShell";
 import PointsChip from "@/components/PointsChip";
 import CheckInPill from "@/components/CheckInPill";
@@ -1130,9 +1129,9 @@ function DashboardView({
     return first ? `${first}'s crew` : "My crew";
   };
   const [fmIntro, setFmIntro] = useState(() => !fmStart && !recapLink && (data.crews || []).length === 0 && friendModeIntroDue());
-  const [fmPick, setFmPick] = useState(() => Boolean(fmStart && data.person.ownsCalendars));
+  // A crew is always its own new group, never one of the person's calendars.
   const [fmSetup, setFmSetup] = useState<{ calendarId: string | null; name: string } | null>(
-    () => (fmStart && !data.person.ownsCalendars ? { calendarId: null, name: newCrewName() } : null),
+    () => (fmStart ? { calendarId: null, name: newCrewName() } : null),
   );
   useEffect(() => { if (fmIntro) stampFriendModeIntro(); }, [fmIntro]);
 
@@ -1193,7 +1192,7 @@ function DashboardView({
   );
   useEffect(() => { if (dealsPopup) stampDealsOffer(); }, [dealsPopup]);
 
-  const otherPopupOpen = dealsPopup || !!popupRecap || !!goAgainPopup || createOpen || fmPick || !!fmSetup;
+  const otherPopupOpen = dealsPopup || !!popupRecap || !!goAgainPopup || createOpen || !!fmSetup;
   useEffect(() => {
     if (pillsPopupShown.current || otherPopupOpen) return;
     const next = data.person.interestPills?.calendars.find((c) => c.prompted === false);
@@ -1514,15 +1513,8 @@ function DashboardView({
           startLabel="Set up Friend Mode"
           onStart={() => {
             setFmIntro(false);
-            if (data.person.ownsCalendars) setFmPick(true);
-            else setFmSetup({ calendarId: null, name: newCrewName() });
+            setFmSetup({ calendarId: null, name: newCrewName() });
           }}
-        />
-      )}
-      {fmPick && (
-        <FriendModeCalendarPicker
-          onClose={() => setFmPick(false)}
-          onPick={(c) => { setFmPick(false); setFmSetup({ calendarId: c.id, name: c.name }); }}
         />
       )}
       {fmSetup && (

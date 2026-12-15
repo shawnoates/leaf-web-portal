@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import CrewNudgeCard from "@/components/crew/CrewNudgeCard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Parse from "@/lib/parse-client";
@@ -607,12 +606,6 @@ export default function MemoryClient({
         <CalendarPromoBanner calendarId={info.calendar.objectId} className="pt-8" />
       )}
 
-      {/* Do this again with the people you went with: a crew. */}
-      {info.viewerRole !== "staff_host" && (
-        <div className="pt-8">
-          <CrewNudgeCard calendarId={info.calendar?.objectId || null} calendarName={info.calendar?.name || null} notificationId={notificationId} source="recap" />
-        </div>
-      )}
 
       {/* Host the next one — prefers a real plan idea, falls back to a
           repeat of this plan when custom plans are enabled. */}
