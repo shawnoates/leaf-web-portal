@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, SlidersHorizontal, Smartphone, Tag, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, MessageCircle, Phone, Play, Plus, Search, Settings, SlidersHorizontal, Smartphone, Tag, Users, X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlaces";
 import Parse from "@/lib/parse-client";
@@ -707,6 +707,19 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                   : <><b className="text-fm-ink">Leaf sent your invite to {party.held.invited ?? party.held.count} {(party.held.invited ?? party.held.count) === 1 ? "friend" : "friends"}.</b> Send the link to anyone else below.</>}</span>
               </p>
             )}
+            {/* Guests who tapped I'm in and left before the phone code: what they wanted, so it isn't lost. */}
+            {(party?.interest?.length ?? 0) > 0 && me.isOwner && !party!.keepGoing && (() => {
+              const list = party!.interest!;
+              const count = (key: string, get: (x: { dates: string[]; place: string | null }) => string[]) => list.reduce((n, x) => n + (get(x).includes(key) ? 1 : 0), 0);
+              const nights = [...new Set(list.flatMap((x) => x.dates))].sort().map((d) => `${new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} (${count(d, (x) => x.dates)})`);
+              const spots = [...new Set(list.map((x) => x.place).filter((x): x is string => Boolean(x)))].map((p) => `${p} (${count(p, (x) => (x.place ? [x.place] : []))})`);
+              return (
+                <p className="m-0 flex items-start gap-2.5 rounded-2xl bg-fm-surface px-4 py-3 text-[14px] leading-snug text-fm-ink-2">
+                  <Users size={16} className="mt-0.5 shrink-0 text-fm-accent" aria-hidden />
+                  <span><b className="text-fm-ink">{list.length} more {list.length === 1 ? "friend" : "friends"} tapped I&rsquo;m in but didn&rsquo;t finish joining.</b>{nights.length ? ` Nights: ${nights.join(", ")}.` : ""}{spots.length ? ` Spots: ${spots.join(", ")}.` : ""} Nudge them to finish so their votes count.</span>
+                </p>
+              );
+            })()}
             {/* The invite link lives here, so it's never lost after the first share. */}
             {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">

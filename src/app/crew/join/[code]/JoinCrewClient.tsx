@@ -41,6 +41,8 @@ const timeFmt = (t: string | null) => {
 const bdayFmt = (mmdd: string) => new Date(`2000-${mmdd}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 const iso = (v: string | { iso: string } | null) => (v ? (typeof v === "string" ? v : v.iso) : null);
+// This browser's id (lib/track sets the cookie on the page's first event): keys a guest's picks before they sign in.
+const browserId = () => (typeof document === "undefined" ? "" : document.cookie.match(/leaf_anon_id=([^;]+)/)?.[1] || "");
 
 const CONFETTI = ["#c8f25a", "#f472b6", "#fb923c", "#60a5fa", "#a78bfa", "#f5c84b"];
 const fullDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -196,6 +198,13 @@ export default function JoinCrewClient({ code }: { code: string }) {
     track("birthday_funnel", { step, code, ...extra });
   };
   const pickParty = (p: Picks) => { guestStep("guest_pick"); setPicks(p); };
+  // I'm in, before signing in: the party keeps their picks now, so the planner
+  // sees what they want even if they leave at the phone step. Best effort.
+  const keepPicks = () => {
+    const id = browserId();
+    if (!invite?.party || !id || (!picks.dates.length && !picks.place)) return;
+    void Parse.Cloud.run("notePartyInterest", { code, anonId: id, picks }).catch(() => {});
+  };
 
   const load = useCallback(async () => {
     try {
@@ -219,7 +228,6 @@ export default function JoinCrewClient({ code }: { code: string }) {
 
   const digits = phone.replace(/\D/g, "");
   const sendCode = async () => {
-    if (!name.trim()) { setError("Your name, so the group knows who joined."); return; }
     if (digits.length < 10) { setError("Enter a 10-digit phone number."); return; }
     setBusy(true); setError("");
     try {
@@ -232,6 +240,8 @@ export default function JoinCrewClient({ code }: { code: string }) {
     } finally { setBusy(false); }
   };
   const verify = async () => {
+    // Asked with the code, not before it: one field fewer before Leaf texts them.
+    if (!name.trim()) { setError("Your name, so the group knows who joined."); return; }
     setBusy(true); setError("");
     try {
       const r = (await Parse.Cloud.run("verifyOTP", { phone: `+1${digits.slice(-10)}`, code: otp, name: name.trim() })) as { sessionToken?: string } | string;
@@ -256,7 +266,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
     try {
       // Joining turns on texts about the crew (the terms sit under the
       // button), same as the crew page's invite screen.
-      const r = (await Parse.Cloud.run("joinCrewByCode", { code, sms: true, phone: verified || hasPhone ? null : smsPhone || null, ...(invite?.party && (picks.dates.length || picks.place) ? { picks } : {}) })) as { crewId: string };
+      const r = (await Parse.Cloud.run("joinCrewByCode", { code, sms: true, phone: verified || hasPhone ? null : smsPhone || null, anonId: browserId() || null, ...(invite?.party && (picks.dates.length || picks.place) ? { picks } : {}) })) as { crewId: string };
       // A party: straight to its page (it asks for their birthday there).
       if (invite?.party) { guestStep("guest_joined"); router.push(`/birthday/${r.crewId}`); return; }
       setJoinedCrewId(r.crewId);
@@ -335,7 +345,7 @@ export default function JoinCrewClient({ code }: { code: string }) {
           <div className="mt-2">
             {needPick && <p className="m-0 mt-4 text-center text-[13px] font-semibold text-fm-accent">{needPick} first.</p>}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => { guestStep("guest_in"); setJoining(true); }} disabled={Boolean(needPick)}>{party ? "I'm in" : "Join"}</Button>
+              <Button onClick={() => { guestStep("guest_in"); setJoining(true); keepPicks(); }} disabled={Boolean(needPick)}>{party ? "I'm in" : "Join"}</Button>
               <Button kind="ghost" onClick={() => { guestStep("guest_pass"); setPassed(true); }}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
@@ -344,10 +354,10 @@ export default function JoinCrewClient({ code }: { code: string }) {
           </div>
         ) : !signedIn ? (
           <div className="mt-4 space-y-2">
-            <p className="text-[14px] text-zinc-600">{codeSent ? "Enter the code we just texted you." : party ? "Your name and number, so the party knows who\u2019s coming. We\u2019ll text a code to confirm it." : "Your name and number, so the crew knows who joined. We\u2019ll text a code to confirm it."}</p>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" disabled={codeSent} />
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Your phone" inputMode="tel" autoComplete="tel" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" disabled={codeSent} />
+            <p className="text-[14px] text-zinc-600">{codeSent ? "Last step: the code we just texted you, and your name." : party ? "One more step to be in: your number. Leaf texts you a code to confirm it, then the party plans." : "One more step: your number. We\u2019ll text a code to confirm it."}</p>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Your phone" inputMode="tel" autoComplete="tel" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" disabled={codeSent} autoFocus={!codeSent} />
             {codeSent && <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" autoFocus />}
+            {codeSent && <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" />}
             <div className="flex items-center gap-3 pt-2">
               {codeSent
                 ? <Button onClick={verify} disabled={busy || otp.length < 4}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
