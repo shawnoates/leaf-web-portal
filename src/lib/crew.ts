@@ -199,6 +199,10 @@ export type CycleView = {
     spotId: string | null; locationId: string; name: string; neighborhood: string | null; category: string | null; photo: string | null; votes: number; addedBy?: string | null;
     /** Street address (votes from 2026-12-15 on): shown when there's no neighborhood. */
     address?: string | null;
+    /** From the crew's book, or new (found nearby; it joins the book if it wins). Votes from 2026-12-15 on. */
+    source?: "book" | "new";
+    /** Who added it to the book (a user id; not Leaf's own picks). */
+    bookBy?: string | null;
     /** A happening from the book: its title and dates (YYYY-MM-DD). */
     event?: { title: string | null; start: string; end: string } | null;
   }[];

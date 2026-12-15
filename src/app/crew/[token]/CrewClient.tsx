@@ -3197,10 +3197,28 @@ function PlaceVote({ c, auth, decidedBy = null, names, meId, book, canAdd, busy,
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[15px] font-semibold text-fm-ink">{o.name}</span>
                     {/* What it is ("Italian Restaurant", or the happening), then where (neighborhood, else the street). */}
-                    {(o.event || o.category || o.addedBy) && (
-                      <span className="truncate text-xs text-fm-ink-2">{[o.event ? `${o.event.title || "Happening"} · ${ymdRange(o.event.start, o.event.end)}` : o.category, o.addedBy ? `Added by ${o.addedBy === meId ? "you" : (names[o.addedBy] || "a member").split(" ")[0]}` : null].filter(Boolean).join(" · ")}</span>
-                    )}
-                    {(o.neighborhood || o.address) && <span className="truncate text-xs text-fm-muted">{o.neighborhood || o.address!.split(",")[0]}</span>}
+                    {(() => {
+                      // Where it came from: added to this vote by someone, the crew's book (whose pick), or new (Leaf found it nearby).
+                      const first = (id: string) => (id === meId ? "Your" : `${(names[id] || "").split(" ")[0]}'s`);
+                      const from = o.addedBy ? `Added by ${o.addedBy === meId ? "you" : (names[o.addedBy] || "a member").split(" ")[0]}`
+                        : o.source === "book" ? (o.bookBy && (o.bookBy === meId || names[o.bookBy]) ? `${first(o.bookBy)} pick` : "From the book")
+                        : null;
+                      const what = o.event ? `${o.event.title || "Happening"} · ${ymdRange(o.event.start, o.event.end)}` : o.category;
+                      const isNew = !o.addedBy && o.source === "new";
+                      // What it is on one line; whose it is, then where, on the next (whose first, so a long neighborhood doesn't cut it).
+                      const where = o.neighborhood || o.address?.split(",")[0] || null;
+                      return (
+                        <>
+                          {(what || isNew) && (
+                            <span className="flex min-w-0 items-center gap-1.5 text-xs text-fm-ink-2">
+                              {isNew && <span className="shrink-0 rounded-full bg-fm-accent/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-fm-accent">New</span>}
+                              {what && <span className="truncate">{what}</span>}
+                            </span>
+                          )}
+                          {(where || from) && <span className="truncate text-xs text-fm-muted">{[from, where].filter(Boolean).join(" · ")}</span>}
+                        </>
+                      );
+                    })()}
                   </span>
                   {count > 0 && <span className="shrink-0 text-xs text-fm-ink-2">{count} {count === 1 ? "vote" : "votes"}</span>}
                   <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${on ? "border-fm-accent bg-fm-accent text-fm-canvas" : "border-fm-line"}`}>{on && <Check size={14} strokeWidth={3} />}</span>
