@@ -14,7 +14,7 @@ import { Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
-  crewHref, run, spotHref, timeLabel, toDate,
+  crewHref, cycleIsEvening, run, spotHref, timeLabel, toDate,
   type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot,
 } from "@/lib/crew";
 
@@ -160,6 +160,8 @@ export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNigh
 /** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
 export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void }) {
   const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
+  // Brunch is a plan, not a night.
+  const evening = cycleIsEvening(c);
   const label = c.weekendPlan?.label || partyTitle || null;
   if (c.state === "polling") {
     const voted = (c.myVotes?.length ?? 0) > 0;
@@ -200,9 +202,9 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf }: { c:
             <Check size={12} strokeWidth={3} aria-hidden /> {c.state === "booked" ? "Booked" : "Confirmed"}
           </span>
         }
-        title={label || c.venue?.name || c.planTitle || "The night"}
+        title={label || c.venue?.name || c.planTitle || (evening ? "The night" : "The plan")}
         sub={`${c.chosenOption?.time ? `${timeLabel(c.chosenOption.time)} · ` : ""}${label && c.venue?.name ? `${c.venue.name} · ` : ""}${going} going${c.myRsvp === "in" ? " · you're in" : c.myRsvp === "out" ? " · you're out" : ""}`}
-        action={needsYou ? "Are you in?" : "See the night"}
+        action={needsYou ? "Are you in?" : evening ? "See the night" : "See the plan"}
         onOpen={onOpen}
       />
     );

@@ -126,6 +126,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     setMoments((list) => (next ? list.map((x) => (x.cycleId === cycleId ? next : x)) : list.filter((x) => x.cycleId !== cycleId)));
   const momentsFor = (cycleId: string) => moments.find((x) => x.cycleId === cycleId) || null;
   const pastMoments = moments.filter((x) => !open.some((c) => c.cycleId === x.cycleId));
+  // A birthday crew before the party: gifts and moments sit on the page, not only in the night's sheet.
+  const partyMoments = party ? moments.filter((x) => open.some((c) => c.cycleId === x.cycleId)) : [];
   // Back from Stripe: the webhook may land a moment after the page does.
   const [momentNote, setMomentNote] = useState<string | null>(null);
   useEffect(() => {
@@ -788,7 +790,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           {pastAddOns.map((x) => (
             <CrewAddOnCard key={x.cycleId} addOn={x} auth={auth} onChange={(next) => setAddOn(x.cycleId, next)} />
           ))}
-          {pastMoments.map((x) => (
+          {[...partyMoments, ...pastMoments].map((x) => (
             <CrewMomentsCard key={`m-${x.cycleId}`} moments={x} auth={auth} meId={me.userId || ""} onChange={(next) => setMomentsFor(x.cycleId, next)} />
           ))}
 
@@ -1265,7 +1267,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {addOnFor(sheetRound.cycleId) && !(momentsFor(sheetRound.cycleId) && addOnFor(sheetRound.cycleId)!.state === "suggested") && (
               <CrewAddOnCard addOn={addOnFor(sheetRound.cycleId)!} auth={auth} onChange={(next) => setAddOn(sheetRound.cycleId, next)} />
             )}
-            {momentsFor(sheetRound.cycleId) && (
+            {momentsFor(sheetRound.cycleId) && !party && (
               <CrewMomentsCard moments={momentsFor(sheetRound.cycleId)!} auth={auth} meId={me.userId || ""} onChange={(next) => setMomentsFor(sheetRound.cycleId, next)} />
             )}
           </div>

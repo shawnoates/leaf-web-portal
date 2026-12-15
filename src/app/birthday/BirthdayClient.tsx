@@ -1246,7 +1246,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                 knownName={forOther ? undefined : first}
                 onEvent={(event, message) => {
                   if (event === "switch_phone" || event === "switch_email" || event === "switch_google") setSigninBy(event === "switch_phone" ? "phone" : event === "switch_email" ? "email" : "google");
-                  // Signed in by email or Google: next may be "Want a text when friends answer?".
+                  // Signed in by email or Google: next is the phone step ("Last step: your phone").
                   if (event === "with_email" || event === "with_google") setSigninBy("in");
                   funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined);
                 }}
@@ -1254,11 +1254,12 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                 phoneButton={forOther ? (first ? `Save ${possessive(first)} party` : "Save their party") : "Save my party"}
                 phoneLead="No app, no password. Just a code so you can come back to your party."
                 emailButton
+                // Required: the app signs in by phone, so a party on an email-only
+                // account never shows up there.
                 askPhone={{
-                  title: "Want a text when friends answer?",
-                  note: "Leaf texts you as people pick nights and spots. Only about this party.",
+                  title: "Last step: your phone",
+                  note: "Leaf texts you as people pick nights and spots, and it's how the party shows up in the Leaf app. Only about this party.",
                   button: "Text me a code",
-                  skip: "Skip, I'll check the party page",
                 }}
                 onSignedIn={async () => { await create(); }}
               />

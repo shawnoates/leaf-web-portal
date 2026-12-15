@@ -30,8 +30,8 @@ export type SignInEvent =
   | "tapped_phone" // tapped the button under the number (once), sent or not
   | "bad_phone"; // tapped it with a number too short to send
 
-/** After an email or Google sign-in with no phone on the account: ask for one, skippable. */
-export type AskPhone = { title: string; note?: string; button?: string; skip: string };
+/** After an email or Google sign-in with no phone on the account: ask for one. No `skip`: the phone is required. */
+export type AskPhone = { title: string; note?: string; button?: string; skip?: string };
 
 type Tone = "light" | "dark";
 
@@ -243,7 +243,9 @@ export default function LeafSignIn({
           </>
         )}
         {error && <p role="alert" className={`m-0 ${st.error}`}>{error}</p>}
-        <button type="button" className={`self-start ${st.link}`} disabled={busy} onClick={() => { setError(""); if (askPhone) onEvent?.("phone_skipped"); void finishEmail(); }}>{askPhone ? askPhone.skip : <>I don&rsquo;t use the app</>}</button>
+        {!(askPhone && !askPhone.skip) && (
+          <button type="button" className={`self-start ${st.link}`} disabled={busy} onClick={() => { setError(""); if (askPhone) onEvent?.("phone_skipped"); void finishEmail(); }}>{askPhone ? askPhone.skip : <>I don&rsquo;t use the app</>}</button>
+        )}
       </div>
     );
   }
