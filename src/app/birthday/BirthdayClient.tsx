@@ -430,11 +430,14 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
       const phones: string[] = [];
       const placeArg = (p: PartyPlace) => ({ placeId: p.placeId, name: p.name, address: p.address, lat: p.lat, lng: p.lng });
       const byId = new Map([...(places || []), ...picked].map((p) => [p.placeId, p]));
+      // "Not sure yet" with picks on screen: Leaf's top ones go to the vote, so the party never starts empty.
+      const leafOnes = !weekendMode && picked.length === 0 && placesLater ? leafSpots : [];
       const r = await createBirthdayParty({
         name: first,
         birthday: bday,
-        places: weekendMode ? [] : picked.map(placeArg),
-        placesLater: !weekendMode && picked.length === 0 && placesLater,
+        places: weekendMode ? [] : (picked.length ? picked : leafOnes).map(placeArg),
+        placesLater: !weekendMode && picked.length === 0 && placesLater && !leafOnes.length,
+        spotsByLeaf: leafOnes.length > 0,
         options: weekendMode ? [] : dates,
         weekend: weekendMode && weekend ? {
           start: weekend.start,
@@ -507,6 +510,8 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
   };
 
   // The picks step's cards: spots picked in an earlier search first (they stay picked), then what Leaf found here.
+  // "Not sure yet": the top 3 of Leaf's picks (nearby first) go to the guests' vote; the planner can swap them from the party page.
+  const leafSpots = (places || []).filter((p) => p.nearby !== false).concat((places || []).filter((p) => p.nearby === false)).slice(0, 3);
   const shown = places === null ? [] : [...picked.filter((p) => !places.some((x) => x.placeId === p.placeId)), ...places];
 
   // ── The weekend's plans ──
@@ -897,7 +902,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                       <Search size={15} aria-hidden /> Search for your spot
                     </button>
                     <button type="button" onClick={pickLater} className="h-10 rounded-full border border-fm-line px-4 text-[13.5px] font-bold text-fm-ink">
-                      Not sure yet, pick it later
+                      Not sure yet, let Leaf pick
                     </button>
                   </div>
                 </div>
@@ -947,7 +952,10 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
             <>
               <h1 className={question}>{weekendMode ? "Which weekend?" : "Which nights could work?"}</h1>
               {picked.length === 0 && placesLater && (
-                <p className="-mt-2 m-0 text-[14px] text-fm-ink-2">No spot yet, that&apos;s fine. You&apos;ll pick it on your party page, and Leaf&apos;s team will ask it for a birthday deal.</p>
+                <p className="-mt-2 m-0 text-[14px] text-fm-ink-2">{leafSpots.length === 1
+                    ? <>No problem. Leaf will go with its top pick, {leafSpots[0].name}. Swap it for your own on your party page any time before anyone votes.</>
+                    : leafSpots.length > 1 ? <>No problem. Your friends will vote on Leaf&apos;s top {leafSpots.length}: {leafSpots.slice(0, -1).map((p) => p.name).join(", ")} and {leafSpots[leafSpots.length - 1].name}. Swap them for your own on your party page any time before anyone votes.</>
+                    : <>No spot yet, that&apos;s fine. You&apos;ll pick it on your party page, and Leaf&apos;s team will ask it for a birthday deal.</>}</p>
               )}
               {(weekends?.length ?? 0) > 0 && picked.length > 0 && <div className="grid grid-cols-2 gap-1 rounded-full bg-[#16231e] p-1" role="radiogroup" aria-label="One night or a weekend">
                 {([{ v: false, t: "One night" }, { v: true, t: "A whole weekend" }] as const).map((o) => (

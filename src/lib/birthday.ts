@@ -150,6 +150,8 @@ export async function createBirthdayParty(params: {
   places: { placeId: string; name: string; address: string | null; lat: number | null; lng: number | null }[];
   /** "Not sure yet": no places now; the planner adds them from the party page (setPartyPlaces). */
   placesLater?: boolean;
+  /** "Not sure yet" with Leaf's picks on screen: `places` are Leaf's, for the vote; the planner can swap them. */
+  spotsByLeaf?: boolean;
   options: { date: string; time: string }[];
   decider: "host" | "vote";
   partySize: number;

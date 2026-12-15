@@ -112,6 +112,8 @@ export type LineupSlot = {
 export type CycleView = {
   /** A party started without a spot ("Not sure yet" on /birthday): the planner adds it (setPartyPlaces). */
   placesLater?: boolean;
+  /** Its spots are Leaf's picks ("Not sure yet" on /birthday): the planner may swap them (setPartyPlaces) until the vote opens. */
+  spotsByLeaf?: boolean;
   /** A party round before its vote opens: the places on the table (names). */
   proposedPlaces?: (string | PartyPlaceInfo)[] | null;
   /** A set night at a time its place is closed (its opening hours). */

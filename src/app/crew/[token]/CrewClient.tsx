@@ -1996,6 +1996,8 @@ function CycleCard({
   const started = settled && !!startAt && startAt <= new Date();
   // Asked on the page itself: the app's web view has no confirm() dialog.
   const [confirmCancel, setConfirmCancel] = useState(false);
+  // A party on Leaf's picks: the planner opened "Choose your own".
+  const [swapSpots, setSwapSpots] = useState(false);
   const [confirmSkip, setConfirmSkip] = useState(false);
   const stateWord = started ? "Happening now" : { picking: "Picking", polling: "Voting", locked: "Locked in", booked: "Booked" }[c.state as string];
   const who = c.trigger === "member_proposal" ? `${names[c.hostId || ""] || "A member"}'s idea`
@@ -2165,10 +2167,16 @@ function CycleCard({
               );
             })}
           </div>
-          {c.placesLater && <PartyAddSpots isOwner={isOwner} busy={busy === "partyPlaces"} onSave={(list) => onAct("partyPlaces", () => run("setPartyPlaces", auth, { places: list }))} />}
+          {(c.placesLater || (c.spotsByLeaf && isOwner && swapSpots)) && <PartyAddSpots isOwner={isOwner} busy={busy === "partyPlaces"} onSave={(list) => onAct("partyPlaces", () => run("setPartyPlaces", auth, { places: list }))} />}
           {(c.proposedPlaces?.length ?? 0) > 0 && (
             <>
-              <Mono className="text-[10px] text-fm-muted">{(c.proposedPlaces?.length ?? 0) > 1 ? "The spots on the vote" : "The spot"}</Mono>
+              <div className="flex items-baseline justify-between gap-3">
+                <Mono className="text-[10px] text-fm-muted">{c.spotsByLeaf ? ((c.proposedPlaces?.length ?? 0) > 1 ? "Leaf\u2019s picks on the vote" : "Leaf\u2019s pick") : (c.proposedPlaces?.length ?? 0) > 1 ? "The spots on the vote" : "The spot"}</Mono>
+                {/* "Not sure yet" on /birthday: Leaf picked these; the planner can put their own in until the vote opens. */}
+                {c.spotsByLeaf && isOwner && !swapSpots && (
+                  <button type="button" onClick={() => setSwapSpots(true)} className="text-[13px] font-bold text-fm-accent underline-offset-4 hover:underline">Choose your own</button>
+                )}
+              </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {c.proposedPlaces!.map((p) => {
                   const info = typeof p === "string" ? { name: p, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`, photo: null, category: null } : p;
