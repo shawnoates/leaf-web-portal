@@ -32,6 +32,7 @@ import {
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
 import PartyPicksMap from "./PartyPicksMap";
+import AreaSuggest from "./AreaSuggest";
 import HoldInvites, { FAR_PARTY_DAYS } from "./HoldInvites";
 
 type Step = "landing" | "about" | "vibe" | "size" | "picks" | "dates" | "weekend" | "invite" | "signin" | "sent";
@@ -699,13 +700,17 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   </p>
                 </div>
               )}
-              <label className="flex flex-col gap-2">
-                <span className={label}>Where do you want to celebrate?</span>
-                <span className="relative block">
-                  <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
-                  <input ref={areaRef} className={`${field} pl-11`} value={areaText} onChange={(e) => { setAreaText(e.target.value); setCenter(null); setFoundCenter(null); }} placeholder="Neighborhood or city, like Park Slope" autoComplete="address-level2" enterKeyHint="next" />
-                </span>
-              </label>
+              <div className="flex flex-col gap-2">
+                <span className={label} id="area-label">Where do you want to celebrate?</span>
+                <AreaSuggest
+                  inputRef={areaRef}
+                  className={`${field} pl-11`}
+                  value={areaText}
+                  onType={(t) => { setAreaText(t); setCenter(null); setFoundCenter(null); }}
+                  onPick={(p) => { setAreaText(p.label); setCenter({ lat: p.lat, lng: p.lng, label: p.label }); setError(""); }}
+                  placeholder="Neighborhood or city, like Park Slope"
+                />
+              </div>
               <button type="button" onClick={locate} className="inline-flex items-center gap-2 self-start text-sm font-semibold text-fm-ink-2 underline-offset-4 hover:text-fm-ink hover:underline">
                 <LocateFixed size={15} aria-hidden /> {locating ? "Finding you…" : "Use my location"}
               </button>
