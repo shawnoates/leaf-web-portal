@@ -195,7 +195,13 @@ export type CycleView = {
   myVotes: number[] | null;
   /** While voting: the places on the vote, Leaf's pick first (it counts for anyone who doesn't pick), with counts. */
   /** `addedBy`: the member who added it to the vote (userId); none for Leaf's. */
-  placeOptions?: { spotId: string | null; locationId: string; name: string; neighborhood: string | null; category: string | null; photo: string | null; votes: number; addedBy?: string | null }[];
+  placeOptions?: {
+    spotId: string | null; locationId: string; name: string; neighborhood: string | null; category: string | null; photo: string | null; votes: number; addedBy?: string | null;
+    /** Street address (votes from 2026-12-15 on): shown when there's no neighborhood. */
+    address?: string | null;
+    /** A happening from the book: its title and dates (YYYY-MM-DD). */
+    event?: { title: string | null; start: string; end: string } | null;
+  }[];
   /** This member's place pick (index), or null for Leaf's pick by default. */
   myPlaceVote?: number | null;
   /** Dates this person looks free for (synced calendar / Leaf plans); pre-selected, never auto-voted. */

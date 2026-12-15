@@ -3196,7 +3196,11 @@ function PlaceVote({ c, auth, decidedBy = null, names, meId, book, canAdd, busy,
                 <button type="button" aria-pressed={on} onClick={() => pick(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[15px] font-semibold text-fm-ink">{o.name}</span>
-                    <span className="truncate text-xs text-fm-muted">{[o.addedBy ? `Added by ${o.addedBy === meId ? "you" : (names[o.addedBy] || "a member").split(" ")[0]}` : null, o.neighborhood || o.category].filter(Boolean).join(" · ")}</span>
+                    {/* What it is ("Italian Restaurant", or the happening), then where (neighborhood, else the street). */}
+                    {(o.event || o.category || o.addedBy) && (
+                      <span className="truncate text-xs text-fm-ink-2">{[o.event ? `${o.event.title || "Happening"} · ${ymdRange(o.event.start, o.event.end)}` : o.category, o.addedBy ? `Added by ${o.addedBy === meId ? "you" : (names[o.addedBy] || "a member").split(" ")[0]}` : null].filter(Boolean).join(" · ")}</span>
+                    )}
+                    {(o.neighborhood || o.address) && <span className="truncate text-xs text-fm-muted">{o.neighborhood || o.address!.split(",")[0]}</span>}
                   </span>
                   {count > 0 && <span className="shrink-0 text-xs text-fm-ink-2">{count} {count === 1 ? "vote" : "votes"}</span>}
                   <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${on ? "border-fm-accent bg-fm-accent text-fm-canvas" : "border-fm-line"}`}>{on && <Check size={14} strokeWidth={3} />}</span>
@@ -3576,6 +3580,15 @@ function PartyCountdown({ party, cycle: first, cycles = [], title }: { party: No
       )}
     </div>
   );
+}
+
+/** A happening's days, short: "Sat, Jan 16", "Jan 14–16", "Jan 30 – Feb 2" (noon, so no zone moves a day). */
+function ymdRange(start: string, end: string) {
+  const d = (ymd: string) => new Date(`${ymd}T12:00:00`);
+  if (start === end) return d(start).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const a = d(start), b = d(end);
+  const from = a.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return a.getMonth() === b.getMonth() ? `${from}–${b.getDate()}` : `${from} – ${b.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 
 /** The birthday person decides ("I'll decide"): pick the night, and the place when there's a choice. */
