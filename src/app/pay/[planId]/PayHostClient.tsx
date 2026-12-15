@@ -448,7 +448,11 @@ export default function PayHostClient({
                   <p className={`ph-st ${g.status}`}>{statusLine(g)}</p>
                 </div>
                 <div className="ph-row-actions">
-                  {/* A swapped seat pays the guest who left; they confirm it. */}
+                  {/* A swapped seat pays the guest who left; they confirm it. The
+                      host can still mark it paid if that guest says they got it. */}
+                  {g.paysTo && (g.status === "unpaid" || g.status === "claimed") && (
+                    <button className="ph-btn ghost sm" title={`${g.paysTo} got the money`} disabled={busyId === g.eventNotificationId} onClick={() => act("confirmP2pPayment", g)}>Mark paid</button>
+                  )}
                   {!g.paysTo && g.status === "claimed" && (
                     <>
                       <button className="ph-btn primary sm" disabled={busyId === g.eventNotificationId} onClick={() => act("confirmP2pPayment", g)}>Confirm</button>
