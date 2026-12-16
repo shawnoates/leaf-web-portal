@@ -158,7 +158,9 @@ export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNigh
 }
 
 /** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
-export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void }) {
+export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, skipping = false }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; skipping?: boolean }) {
+  // The organizer can skip a round from the card, after a confirm.
+  const [confirmSkip, setConfirmSkip] = useState(false);
   const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
   // Brunch is a plan, not a night.
   const evening = cycleIsEvening(c);
@@ -177,10 +179,25 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf }: { c:
         title={label || "Vote on the next night"}
         sub={[`${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
         action={voted ? "Change your vote" : "Vote now"}
-        footer={onTellLeaf && (
-          <button type="button" onClick={(e) => { e.stopPropagation(); onTellLeaf(); }} className="self-start text-[13px] text-fm-muted">
-            Days never work? <span className="font-semibold text-fm-accent">Tell Leaf</span>
-          </button>
+        footer={confirmSkip && onSkip ? (
+          <div onClick={(e) => e.stopPropagation()} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+            <span className="text-fm-ink">Skip this round? Leaf tells the crew.</span>
+            <button type="button" disabled={skipping} onClick={onSkip} className="min-h-9 font-semibold text-fm-accent disabled:opacity-50">{skipping ? "Skipping…" : "Yes, skip it"}</button>
+            <button type="button" disabled={skipping} onClick={() => setConfirmSkip(false)} className="min-h-9 text-fm-muted">Keep it</button>
+          </div>
+        ) : (onTellLeaf || onSkip) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            {onTellLeaf && (
+              <button type="button" onClick={(e) => { e.stopPropagation(); onTellLeaf(); }} className="min-h-9 text-[13px] text-fm-muted">
+                Days never work? <span className="font-semibold text-fm-accent">Tell Leaf</span>
+              </button>
+            )}
+            {onSkip && (
+              <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmSkip(true); }} className="min-h-9 text-[13px] text-fm-muted underline underline-offset-4">
+                Skip this one
+              </button>
+            )}
+          </div>
         )}
         onOpen={onOpen}
       />

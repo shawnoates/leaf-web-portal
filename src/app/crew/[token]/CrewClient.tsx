@@ -569,6 +569,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         bookPhoto={c.venueLocationId ? [...book, ...happenings].find((b) => b.locationId === c.venueLocationId && b.photo)?.photo : null}
         onOpen={() => setSheetCycle(c.cycleId)}
         onTellLeaf={!party && me.status === "in" ? () => setTellOpen(true) : undefined}
+        onSkip={me.isOwner && !crew.oneTime && crew.enabled !== false ? () => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id })) : undefined}
+        skipping={busy === "skip"}
       />
     )),
     ...weeksAhead.map((s) => <WeekMini key={s.date} s={s} onOpen={() => setSlotOpen(s.date)} />),
