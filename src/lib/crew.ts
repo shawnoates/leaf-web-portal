@@ -36,7 +36,8 @@ export type PartyInfo = {
 /** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
 export type PartyDeal = {
   place: string;
-  night: string;
+  /** null for a deal the spot always has: good whichever night they go. */
+  night: string | null;
   offer: string;
   expiresAt: string;
   /** The fine print (a minimum, a deposit), shown under the offer. */

@@ -65,7 +65,7 @@ export default function PartyDealCard({ deal, auth, onDone }: { deal: PartyDeal;
       )}
       {unlocked ? (
         <>
-          <span className="text-[14px] leading-snug text-fm-ink-2">On {nightLabel(deal.night)}. {leafBooks ? (deal.taken ? `Leaf is booking it for ${deal.arrival ? timeLabel(deal.arrival) : "your time"} and texts you the details.` : "Take it and pick a time, and Leaf books it.") : deal.claim === "code" && deal.code ? "Give them this code when you book:" : "Mention Leaf when you book."}</span>
+          <span className="text-[14px] leading-snug text-fm-ink-2">{deal.night ? `On ${nightLabel(deal.night)}. ` : ""}{leafBooks ? (deal.taken ? `Leaf is booking it for ${deal.arrival ? timeLabel(deal.arrival) : "your time"} and texts you the details.` : "Take it and pick a time, and Leaf books it.") : deal.claim === "code" && deal.code ? "Give them this code when you book:" : "Mention Leaf when you book."}</span>
           {deal.claim === "code" && deal.code && (
             <span className="self-start rounded-xl border px-4 py-2 font-mono text-[20px] font-bold tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }}>{deal.code}</span>
           )}
@@ -73,7 +73,7 @@ export default function PartyDealCard({ deal, auth, onDone }: { deal: PartyDeal;
       ) : (
         <>
           <span className="text-[14px] leading-snug text-fm-ink-2">
-            On {nightLabel(deal.night)}, if {need} more {need === 1 ? "friend joins" : "friends join"} by {ends}.
+            {deal.night ? `On ${nightLabel(deal.night)}, if` : "If"} {need} more {need === 1 ? "friend joins" : "friends join"} by {ends}.
           </span>
           <span className="flex gap-1.5" aria-label={`${deal.count} of ${deal.goal} friends in`}>
             {Array.from({ length: deal.goal }, (_, i) => (
