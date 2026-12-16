@@ -2846,12 +2846,17 @@ type MoveOption = { date: string; time: string; free: number | null; known: numb
  * A set night's "Change the date" (host or organizer): the best dates in the
  * next two weeks at the night's time, by who's free, with the forecast at the
  * place. Tap one, confirm, and the plan moves; the crew hears about it.
+ * "Or any date" moves it to a day and time of the host's own (moveCrewNight
+ * takes any day that hasn't passed).
  */
 function ChangeDate({ cycle: c, auth, busy, onAct }: { cycle: CycleView; auth: CrewAuth; busy: string | null; onAct: (key: string, fn: () => Promise<unknown>) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<MoveOption[] | null>(null);
   const [failed, setFailed] = useState("");
   const [picked, setPicked] = useState<MoveOption | null>(null);
+  const [anyDate, setAnyDate] = useState("");
+  const [anyTime, setAnyTime] = useState(c.chosenOption?.time || "19:00");
+  const today = new Date().toLocaleDateString("en-CA");
   const show = async () => {
     setOpen(true);
     setFailed("");
@@ -2862,7 +2867,7 @@ function ChangeDate({ cycle: c, auth, busy, onAct }: { cycle: CycleView; auth: C
       setOptions([]);
     }
   };
-  const close = () => { setOpen(false); setPicked(null); setOptions(null); };
+  const close = () => { setOpen(false); setPicked(null); setOptions(null); setAnyDate(""); };
   const label = (o: MoveOption) => { const p = dayParts(o.date); return `${p.dow}, ${p.month} ${p.day} · ${timeLabel(o.time)}`; };
   if (!open) return <div><Button small kind="ghost" onClick={() => void show()}>Change the date</Button></div>;
   return (
@@ -2894,6 +2899,24 @@ function ChangeDate({ cycle: c, auth, busy, onAct }: { cycle: CycleView; auth: C
             </li>
           ))}
         </ul>
+      )}
+      {!picked && options !== null && (
+        <div className="flex flex-col gap-2 px-1">
+          <Mono className="text-fm-muted">Or any date</Mono>
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (anyDate && anyTime) setPicked({ date: anyDate, time: anyTime, free: null, known: null, clash: null, weather: null });
+            }}
+          >
+            <input type="date" min={today} value={anyDate} onChange={(e) => setAnyDate(e.target.value)} aria-label="New date"
+              className="h-11 rounded-xl border border-fm-line bg-fm-canvas px-3 text-[16px] text-fm-ink [color-scheme:dark] focus:border-fm-accent focus:outline-none" />
+            <input type="time" value={anyTime} onChange={(e) => setAnyTime(e.target.value)} aria-label="New time"
+              className="h-11 rounded-xl border border-fm-line bg-fm-canvas px-3 text-[16px] text-fm-ink [color-scheme:dark] focus:border-fm-accent focus:outline-none" />
+            <Button small type="submit" disabled={busy !== null || !anyDate || !anyTime}>Use it</Button>
+          </form>
+        </div>
       )}
       {!picked && (
         <div className="flex flex-col gap-1 border-t border-fm-line-dim px-1 pt-2.5">
