@@ -70,6 +70,8 @@ export default function LeafSignIn({
   onEvent,
   phoneButton,
   emailButton = false,
+  phoneAutoFocus = false,
+  phoneLabel = "Your phone",
   askPhone,
 }: {
   /** Fires once there's a session, with how they got in. */
@@ -92,6 +94,10 @@ export default function LeafSignIn({
   phoneButton?: string;
   /** Phone first: "Use email instead" as a full button under it, not a small link. */
   emailButton?: boolean;
+  /** The phone box gets the cursor when the form opens (the page already asked the question). */
+  phoneAutoFocus?: boolean;
+  /** The phone box's label; null leaves it out (the page's heading asks for the number). */
+  phoneLabel?: string | null;
   /** Ask for a phone after an email or Google sign-in (instead of the app-account check). */
   askPhone?: AskPhone;
 }) {
@@ -102,6 +108,11 @@ export default function LeafSignIn({
   const [phone, setPhone] = useState("");
   const [phoneCode, setPhoneCode] = useState("");
   const [phoneStep, setPhoneStep] = useState<"phone" | "code">("phone");
+  // phoneAutoFocus: focus without scrolling (a page wider than the screen, e.g. Maps' font probe, would slide sideways).
+  const phoneRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (phoneAutoFocus && method === "phone" && phoneStep === "phone") phoneRef.current?.focus({ preventScroll: true });
+  }, [phoneAutoFocus, method, phoneStep]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const digits = phone.replace(/\D/g, "");
@@ -294,9 +305,9 @@ export default function LeafSignIn({
           <>
             {nameField}
             <div className="flex flex-col gap-2">
-              <label htmlFor="signin-phone" className={st.label}>Your phone</label>
+              {phoneLabel !== null ? <label htmlFor="signin-phone" className={st.label}>{phoneLabel}</label> : null}
               {phoneLead && <p id="signin-phone-lead" className={`m-0 ${st.muted}`}>{phoneLead}</p>}
-              <input id="signin-phone" aria-describedby={phoneLead ? "signin-phone-lead" : undefined} className={st.field} value={phone} onChange={(e) => { setPhone(e.target.value); if (e.target.value.trim()) once("typed_phone"); }} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
+              <input ref={phoneRef} id="signin-phone" aria-label={phoneLabel === null ? "Your phone" : undefined} aria-describedby={phoneLead ? "signin-phone-lead" : undefined} className={st.field} value={phone} onChange={(e) => { setPhone(e.target.value); if (e.target.value.trim()) once("typed_phone"); }} placeholder="(555) 123-4567" inputMode="tel" autoComplete="tel-national" />
             </div>
             <button type="button" className={st.primary} onClick={() => void sendPhoneCode()} disabled={busy}>{busy ? "Sending…" : phoneButton || "Text me a code"}</button>
             {phoneNote && <p className={`m-0 ${st.muted}`}>{phoneNote}</p>}

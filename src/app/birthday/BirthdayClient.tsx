@@ -20,7 +20,7 @@ import VenueSearch from "@/components/VenueSearch";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Cake, CalendarCheck, Check, Receipt, Copy, Gamepad2, LocateFixed, MapPin, Martini, Mic, Music, Plus, Share, Smile, Sparkles, Star, Users, UtensilsCrossed, X, Coffee, CircleDot,
-  MessageCircle, Search, Send, Gift, Tag,
+  MessageCircle, Search, Gift, Tag,
 } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import LeafSignIn from "@/components/LeafSignIn";
@@ -295,6 +295,24 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
+  // Reached sign-in and left: their answers stay in this browser for 3 days, and
+  // the landing offers to pick up there (most who left sign-in came from an ad
+  // and would otherwise start over). One night only; a weekend starts fresh.
+  const [draft, setDraft] = useState<BirthdayDraft | null>(null);
+  useEffect(() => { setDraft(readDraft()); }, []);
+  useEffect(() => {
+    if (step !== "signin" || weekendMode) return;
+    writeDraft({ at: Date.now(), name, month, day, forOther, theirPhone, surprise, areaText, center, foundCenter, kinds, vibeText, size, places: (places || []).slice(0, 8), picked, placesLater, dates, decider, textMe });
+  }, [step, weekendMode, name, month, day, forOther, theirPhone, surprise, areaText, center, foundCenter, kinds, vibeText, size, places, picked, placesLater, dates, decider, textMe]);
+  const resumeDraft = (d: BirthdayDraft) => {
+    setName(d.name); setMonth(d.month); setDay(d.day); setForOther(d.forOther); setTheirPhone(d.theirPhone); setSurprise(d.surprise);
+    setAreaText(d.areaText); setCenter(d.center); setFoundCenter(d.foundCenter); setKinds(d.kinds); setVibeText(d.vibeText); setSize(d.size);
+    setPlaces(d.places); setPicked(d.picked); setPlacesLater(d.placesLater); setDates(d.dates); setDecider(d.decider); setTextMe(d.textMe);
+    setWeekendMode(false);
+    funnel("resume", variant);
+    go("signin");
+  };
+
   const go = (next: Step, back = false) => { setError(""); setDir(back ? "back" : "forward"); setStep(next); };
   const back = () => {
     if (step === "signin") {
@@ -454,6 +472,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
         area: (() => { const c = center || foundCenter; return c ? { lat: c.lat, lng: c.lng, label: (c.label && c.label !== "Near you" ? c.label : null) || areaText.trim() || null } : null; })(),
       });
       setCreated(r);
+      clearDraft();
       funnel("created", variant);
       trackMarketingEvent("birthday_party_created", { whose: forOther ? "someone_else" : "mine", places: picked.length, dates: weekendMode ? plans.length : dates.length, guests: phones.length, decider, variant, weekend: weekendMode });
       go("sent");
@@ -518,25 +537,14 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
   // ── The weekend's plans ──
   // The sign-in step's checklist: what they've told Leaf so far, in their words.
   const anyOf = (items: string[]) => items.length <= 1 ? items[0] || "" : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
-  const allOf = (items: string[]) => items.length <= 1 ? items[0] || "" : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
   // `note`: what saving gets them for that row (Leaf goes after a deal at their spots: a try, not a promise).
-  const doneRows: { label: string; value: string; note?: string }[] = (() => {
-    const rows: { label: string; value: string; note?: string }[] = [];
-    if (bdayYmd) rows.push({ label: forOther ? "Their birthday" : "Birthday", value: `${first ? `${first} · ` : ""}${shortDay(bdayYmd)}` });
-    const vibe = allOf(kinds.map((k) => PARTY_KINDS.find((x) => x.key === k)?.label || k).map((l, i) => (i ? l.toLowerCase() : l)));
-    const people = `${SIZES.find((b) => b.value === size)?.label || size} people`;
-    const typed = vibeText.trim();
-    rows.push({ label: "The vibe", value: [vibe, typed, people].filter(Boolean).join(" · ") });
-    if (weekendMode) {
-      rows.push({ label: "The weekend", value: weekendLine(sortedPlansFor(plans)), note: "Leaf looks for group deals at your spots" });
-    } else {
-      const names = picked.map((p) => p.name);
-      if (names.length) rows.push({ label: names.length > 1 ? "Spots friends vote on" : "The spot", value: anyOf(names), note: names.length > 1 ? "Leaf looks for a group deal at these" : "Leaf looks for a group deal here" });
-      const nights = dates.map((d) => shortDay(d.date));
-      if (nights.length) rows.push({ label: nights.length > 1 ? "Nights friends vote on" : "The night", value: anyOf(nights) });
-    }
-    return rows;
-  })();
+  // The sign-in screen's page card, and the button that leads to it.
+  const pageCta = forOther && first ? `See ${possessive(first)} birthday page` : "See my birthday page";
+  const pageSpotNames = weekendMode ? [] : (picked.length ? picked : placesLater ? leafSpots : []).map((p) => p.name);
+  const pageSpotCount = pageSpotNames.length;
+  const pageSpots = pageSpotCount ? anyOf(pageSpotNames) : "";
+  const pageNights = weekendMode ? weekendLine(sortedPlansFor(plans))
+    : [...dates].sort((a, b) => a.date.localeCompare(b.date)).map((d) => shortDay(d.date)).join(" or ");
   const sortedPlans = [...plans].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   // The spots a plan can go to: its kind's first (picked ones before the rest), then everything else Leaf found.
   const spotsFor = (kind: string) => {
@@ -618,6 +626,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
         month={month} day={day}
         onMonth={(m) => { setMonth(m); if (day > daysInMonth(m)) setDay(0); }} onDay={setDay}
         onStart={() => { trackStartOnce(variant); go("about"); }}
+        resume={draft ? { label: `${draft.forOther && draft.name.trim() ? `${possessive(draft.name.trim().split(/\s+/)[0])} birthday page` : "Your birthday page"} is waiting`, onResume: () => resumeDraft(draft) } : null}
         onSeen={(what) => funnel(`landing_${what}`, variant)}
       />
     );
@@ -1215,28 +1224,28 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
 
           {step === "signin" && (
             <>
-              <h1 className={question}>{signinBy === "in" ? `${forOther && first ? `${possessive(first)} party is` : "Your party is"} saved. One more thing.` : "Save it, then send it."}</h1>
-              {/* What they've done, ticked, with saving as the open step and sending the invite after it:
-                  most people who reached this screen left at the phone box when it read as a sign-up. */}
-              {signinBy !== "in" && (
-                <ol className="-mt-1 m-0 flex list-none flex-col gap-3 p-0">
-                  {doneRows.map((r) => (
-                    <li key={r.label} className="flex items-start gap-3">
-                      <span className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas"><Check size={13} strokeWidth={3} aria-hidden /></span>
-                      <span className="flex min-w-0 flex-col">
-                        <span className="text-[12px] font-semibold text-fm-muted">{r.label}</span>
-                        <span className="text-[15px] font-semibold leading-snug text-fm-ink">{r.value}</span>
-                        {r.note && <span className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: GOLD }}><Tag size={12} strokeWidth={2.5} aria-hidden />{r.note}</span>}
-                      </span>
-                    </li>
-                  ))}
-                  <li className="flex items-center gap-3">
-                    <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 border-fm-accent"><span className="h-2 w-2 animate-pulse rounded-full bg-fm-accent motion-reduce:animate-none" /></span>
-                    <span className="text-[16px] font-extrabold text-fm-ink">{forOther && first ? `Save ${possessive(first)} party` : "Save your party"}</span>
-                  </li>
-                </ol>
+              {signinBy === "in" ? (
+                <h1 className={question}>{forOther && first ? `${possessive(first)} party is` : "Your party is"} saved. One more thing.</h1>
+              ) : (
+                // Dec 16, 2026: most who reached sign-in left in ~11s without typing. The button before
+                // said "Save my party" and this read as a sign-up wall; now it shows the page they made,
+                // says friends get nothing yet, and asks one question with the keyboard already up.
+                <>
+                  <span className="-mb-2 font-fm-mono text-[11px] uppercase tracking-[0.16em]" style={{ color: GOLD }}>{forOther && first ? `${possessive(first)} birthday page` : "Your birthday page"} · just for you so far</span>
+                  <div className="flex items-center gap-3.5 rounded-[22px] border border-fm-line bg-fm-surface p-4">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/birthday-cake.jpg" alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-fm-serif text-[26px] leading-none">{first ? `${possessive(first)} Birthday` : "Your Birthday"}</span>
+                      {pageNights && <span className="mt-1.5 text-[13.5px] text-fm-ink-2">{pageNights}</span>}
+                      {pageSpots && <span className="truncate text-[13px] text-fm-muted">{pageSpots}</span>}
+                      {pageSpots && <span className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-bold" style={{ color: GOLD }}><Tag size={12} strokeWidth={2.5} aria-hidden />Leaf asks {pageSpotCount > 1 ? "them" : "it"} for a group deal</span>}
+                    </span>
+                  </div>
+                  <h1 className={`${question} mt-1`}>{forOther ? "Where should Leaf text you the birthday page?" : "Where should Leaf text your birthday page?"}</h1>
+                  <p className="-mt-2 m-0 text-[15px] leading-snug text-fm-ink-2">Nothing goes to your friends. You&apos;ll share it when you&apos;re ready, or change it first.</p>
+                </>
               )}
-              <div className={signinBy !== "in" ? "-mt-2 ml-[10px] border-l-2 border-fm-accent pl-[21px]" : ""}>
               <LeafSignIn
                 tone="dark"
                 firstMethod="phone"
@@ -1251,10 +1260,10 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   if (event === "with_email" || event === "with_google") setSigninBy("in");
                   funnel(event === "error" ? "error" : `signin_${event}`, variant, event === "error" ? `signin: ${message || ""}` : undefined);
                 }}
-                phoneNote="Leaf texts you a code, then when friends answer. Only about this party. Reply STOP any time."
-                phoneButton={forOther ? (first ? `Save ${possessive(first)} party` : "Save their party") : "Save my party"}
-                phoneLead="No app, no password. Just a code so you can come back to your party."
-                emailButton
+                phoneLabel={null}
+                phoneAutoFocus
+                phoneButton="Text me a code"
+                phoneNote="One code saves your page so you can come back to it. Leaf only texts about this party. Reply STOP any time."
                 // Required: the app signs in by phone, so a party on an email-only
                 // account never shows up there.
                 askPhone={{
@@ -1264,13 +1273,6 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                 }}
                 onSignedIn={async () => { await create(); }}
               />
-              </div>
-              {signinBy !== "in" && (
-                <p className="m-0 flex items-center gap-3 text-[15px] font-bold text-fm-ink-2 opacity-60">
-                  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-fm-muted"><Send size={11} aria-hidden /></span>
-                  Send the invite to your friends
-                </p>
-              )}
             </>
           )}
 
@@ -1294,8 +1296,8 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                   : step === "picks" ? (!picked.length ? "Pick at least one"
                     : leafPicked ? `Keep ${leafPicked === 1 ? "this one" : "these two"}, pick the ${weekendMode ? "weekend" : "nights"}`
                     : `Next with ${picked.length} spot${picked.length === 1 ? "" : "s"}`)
-                  : step === "dates" ? (weekendMode ? "Next · build the weekend" : forOther ? (first ? `Save ${possessive(first)} party` : "Save their party") : "Save my party")
-                  : step === "weekend" ? `Next · ${plans.length} plans, invite people`
+                  : step === "dates" ? (weekendMode ? "Next · build the weekend" : pageCta)
+                  : step === "weekend" ? pageCta
                   : "Next"}
                 {!busy && <ArrowRight size={17} aria-hidden />}
               </button>
@@ -1315,7 +1317,9 @@ function monthLabel(ymd: string) {
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
-function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen }: {
+function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, resume = null }: {
+  /** They made it to sign-in before and left: one tap back there. */
+  resume?: { label: string; onResume: () => void } | null;
   hero: (typeof HEROES)[string]; forOther: boolean; month: number; day: number;
   onMonth: (m: number) => void; onDay: (d: number) => void; onStart: () => void;
   /** Once each: still here after 10s, scrolled down, touched the birthday. Says why the landing loses people. */
@@ -1376,6 +1380,15 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen }
                 </p>
               )}
             </fieldset>
+            {resume && (
+              <button type="button" onClick={resume.onResume} className="flex items-center justify-between gap-3 rounded-2xl border border-fm-accent bg-fm-surface px-4 py-3 text-left">
+                <span className="flex flex-col">
+                  <span className="text-[15px] font-extrabold text-fm-ink">{resume.label}</span>
+                  <span className="text-[13px] text-fm-ink-2">Pick up where you left off</span>
+                </span>
+                <ArrowRight size={18} className="shrink-0 text-fm-accent" aria-hidden />
+              </button>
+            )}
             <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5 ${s.rise}`} style={{ animationDelay: "240ms" }}>
               <button ref={ctaRef} type="button" onClick={onStart} className="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
                 {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
@@ -1803,3 +1816,25 @@ function Burst() {
   }, []);
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }
+
+/** /birthday answers kept in this browser at sign-in, for "Pick up where you left off". */
+type BirthdayDraft = {
+  at: number; name: string; month: number; day: number; forOther: boolean; theirPhone: string; surprise: boolean;
+  areaText: string; center: { lat: number; lng: number; label: string | null } | null; foundCenter: { lat: number; lng: number; label: string | null } | null;
+  kinds: string[]; vibeText: string; size: number; places: PartyPlace[]; picked: PartyPlace[]; placesLater: boolean;
+  dates: { date: string; time: string }[]; decider: "host" | "vote"; textMe: boolean;
+};
+const DRAFT_KEY = "leaf_birthday_draft_v1";
+const DRAFT_DAYS = 3;
+function readDraft(): BirthdayDraft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null") as BirthdayDraft | null;
+    if (!d || Date.now() - d.at > DRAFT_DAYS * 86400000 || !d.month || !d.day || !d.dates?.length) return null;
+    // A night that's already passed: start over rather than offer a stale page.
+    const today = new Date().toISOString().slice(0, 10);
+    if (d.dates.every((x) => x.date < today)) return null;
+    return d;
+  } catch { return null; }
+}
+function writeDraft(d: BirthdayDraft) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* private mode */ } }
+function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch { /* private mode */ } }
