@@ -10,6 +10,7 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
 import { CalendarCheck, Check, Copy, MapPin, Share, X } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
@@ -223,6 +224,22 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               ))}
             </div>
           </fieldset>
+          {pace === 0 && (
+            // A one-time night for a birthday has its own setup (/birthday): whose day, a vote or the host decides, the guests' perks.
+            <Link
+              href="/birthday?utm_source=crew_setup"
+              onClick={() => trackMarketingEvent("crew_setup_birthday_tapped", { surface: source })}
+              className="flex items-center gap-3 rounded-2xl border border-fm-line bg-fm-surface p-3 text-left hover:border-fm-ink-2"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/birthday-cake.jpg" alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-semibold text-fm-ink">For a birthday?</span>
+                <span className="text-xs text-fm-muted">Plan a birthday party instead: guests vote, Leaf handles the rest.</span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-fm-accent">Plan it &rarr;</span>
+            </Link>
+          )}
           {pace === TRIGGER && (
             <div className="flex flex-col gap-4 rounded-2xl border border-fm-line bg-fm-surface p-4">
               <div className="flex flex-col gap-1">
