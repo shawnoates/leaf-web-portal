@@ -136,7 +136,7 @@ function Card({ p, onUse, onClaim, onInvite, onDrop }: { p: PerkCard; onUse: () 
         <Mono className="text-[10px] text-fm-muted">{p.label}{p.goal !== "first" && p.need ? ` · ${p.have} of ${p.need}` : ""}</Mono>
         {ICONS.has(p.goal)
           // eslint-disable-next-line @next/next/no-img-element -- 160px clay icons, already sized
-          ? <img src={`/friend-mode/perks/${p.goal}.webp`} alt="" width={36} height={36} className="-my-2 size-9 shrink-0 object-contain" />
+          ? <img src={`/friend-mode/perks/${p.goal}.webp`} alt="" width={22} height={22} className="-my-1 size-[22px] shrink-0 object-contain" />
           : <Lock size={14} aria-hidden />}
       </div>
       <b className="text-[16px] leading-tight text-fm-ink/80">{p.perk}</b>
