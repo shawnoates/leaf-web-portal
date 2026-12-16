@@ -36,7 +36,8 @@ const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}
 const total = (p: { capCents: number; maxCents?: number }) => money(p.maxCents ?? p.capCents * 5);
 /** "$5 each, $25 total": a perk pays per person who checks in, up to a total. */
 const upTo = (p: { capCents: number; maxCents?: number }) => `${money(p.capCents)} each, ${total(p)} total`;
-const ICONS: Record<string, string> = { first: "👋", nights: "🌙", checkins: "✓", new_spots: "📍", new_people: "➕", streak: "🔥" };
+/** Goals with a clay icon in public/friend-mode/perks/<goal>.webp. */
+const ICONS = new Set(["first", "nights", "checkins", "new_spots", "new_people", "streak"]);
 const nightLabel = (n: { date: string | null; time: string | null }) => (n.date ? `${dayLabel(n.date)}${n.time ? `, ${timeLabel(n.time)}` : ""}` : "Date being picked");
 const todayYmd = () => {
   const d = new Date();
@@ -133,7 +134,10 @@ function Card({ p, onUse, onClaim, onInvite, onDrop }: { p: PerkCard; onUse: () 
     <div className="flex w-full flex-col gap-2 rounded-[18px] border border-fm-line bg-fm-surface p-3.5">
       <div className="flex items-center justify-between">
         <Mono className="text-[10px] text-fm-muted">{p.label}{p.goal !== "first" && p.need ? ` · ${p.have} of ${p.need}` : ""}</Mono>
-        <span className="text-[14px]" aria-hidden>{ICONS[p.goal] || <Lock size={14} />}</span>
+        {ICONS.has(p.goal)
+          // eslint-disable-next-line @next/next/no-img-element -- 160px clay icons, already sized
+          ? <img src={`/friend-mode/perks/${p.goal}.webp`} alt="" width={36} height={36} className="-my-2 size-9 shrink-0 object-contain" />
+          : <Lock size={14} aria-hidden />}
       </div>
       <b className="text-[16px] leading-tight text-fm-ink/80">{p.perk}</b>
       <div className="h-[5px] overflow-hidden rounded bg-fm-line"><div className="h-full bg-[#f5c84b]" style={{ width: `${pct}%` }} /></div>
