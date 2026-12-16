@@ -559,9 +559,21 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       )}
     </Card>
   ) : null;
+  // Rounds and weeks share one timeline: a round by its night (the chosen date,
+  // else its earliest option; one with no dates yet comes first), a week by its date.
+  // A weekend's plans keep their own order.
+  const roundDay = (c: CycleView) => c.chosenOption?.date || c.options.map((o) => o.date).sort()[0] || "";
+  const timeline: ({ day: string; round: CycleView } | { day: string; week: (typeof weeksAhead)[number] })[] = [
+    ...rounds.map((c) => ({ day: roundDay(c), round: c })),
+    ...weeksAhead.map((w) => ({ day: w.date, week: w })),
+  ];
+  if (!weekend) timeline.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
   const upNext = [
     lastOneTimeCard,
-    ...rounds.map((c) => (
+    ...timeline.map((t) => {
+      if ("week" in t) return <WeekMini key={t.week.date} s={t.week} onOpen={() => setSlotOpen(t.week.date)} />;
+      const c = t.round;
+      return (
       <RoundMini
         key={c.cycleId}
         c={c}
@@ -572,8 +584,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         onSkip={me.isOwner && !crew.oneTime && crew.enabled !== false ? () => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id })) : undefined}
         skipping={busy === "skip"}
       />
-    )),
-    ...weeksAhead.map((s) => <WeekMini key={s.date} s={s} onOpen={() => setSlotOpen(s.date)} />),
+      );
+    }),
     nothingPlanned,
     canStart && !party && !fixedPlace ? <AddPlanTile key="add" onClick={() => { setProposeDate(""); setProposing(true); }} /> : null,
   ].filter(Boolean);
