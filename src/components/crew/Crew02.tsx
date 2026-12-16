@@ -158,15 +158,18 @@ export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNigh
 }
 
 /** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
-export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, skipping = false }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; skipping?: boolean }) {
-  // The organizer can skip a round from the card, after a confirm.
+export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean }) {
+  // Skip this one, after a confirm: the organizer's calls the round off for
+  // everyone (onSkip); a member's sits them out (onSitOut), and only calls it
+  // off when fewer than 2 people are left.
   const [confirmSkip, setConfirmSkip] = useState(false);
   const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
   // Brunch is a plan, not a night.
   const evening = cycleIsEvening(c);
   const label = c.weekendPlan?.label || partyTitle || null;
   if (c.state === "polling") {
-    const voted = (c.myVotes?.length ?? 0) > 0;
+    const satOut = Boolean(c.satOut);
+    const voted = (c.myVotes?.length ?? 0) > 0 || satOut;
     const answered = c.votes ? Object.keys(c.votes).length : 0;
     const closes = c.pollClosesAt ? shortDate(c.pollClosesAt) : "";
     const places = c.placeOptions?.length ?? 0;
@@ -174,25 +177,30 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
     return (
       <MiniCard
         id={`plan-${c.cycleId}`}
-        eyebrow={needsYou ? "Needs you · the vote" : "Voting"}
+        eyebrow={needsYou ? "Needs you · the vote" : satOut ? "Voting · you're sitting out" : "Voting"}
         needsYou={needsYou}
         title={label || "Vote on the next night"}
         sub={[`${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
-        action={voted ? "Change your vote" : "Vote now"}
-        footer={confirmSkip && onSkip ? (
+        action={satOut ? "See the vote" : voted ? "Change your vote" : "Vote now"}
+        footer={satOut && onSitOut ? (
           <div onClick={(e) => e.stopPropagation()} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-            <span className="text-fm-ink">Skip this round? Leaf tells the crew.</span>
-            <button type="button" disabled={skipping} onClick={onSkip} className="min-h-9 font-semibold text-fm-accent disabled:opacity-50">{skipping ? "Skipping…" : "Yes, skip it"}</button>
+            <span className="text-fm-muted">You&apos;re sitting this one out.</span>
+            <button type="button" disabled={skipping} onClick={() => onSitOut(false)} className="min-h-9 font-semibold text-fm-accent disabled:opacity-50">Undo</button>
+          </div>
+        ) : confirmSkip && (onSkip || onSitOut) ? (
+          <div onClick={(e) => e.stopPropagation()} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+            <span className="text-fm-ink">{onSkip ? "Skip this round? Leaf tells the crew." : "Sit this one out? With fewer than 2 left, the night's off."}</span>
+            <button type="button" disabled={skipping} onClick={() => { setConfirmSkip(false); if (onSkip) onSkip(); else onSitOut?.(true); }} className="min-h-9 font-semibold text-fm-accent disabled:opacity-50">{skipping ? "Skipping…" : "Yes, skip it"}</button>
             <button type="button" disabled={skipping} onClick={() => setConfirmSkip(false)} className="min-h-9 text-fm-muted">Keep it</button>
           </div>
-        ) : (onTellLeaf || onSkip) && (
+        ) : (onTellLeaf || onSkip || onSitOut) && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             {onTellLeaf && (
               <button type="button" onClick={(e) => { e.stopPropagation(); onTellLeaf(); }} className="min-h-9 text-[13px] text-fm-muted">
                 Days never work? <span className="font-semibold text-fm-accent">Tell Leaf</span>
               </button>
             )}
-            {onSkip && (
+            {(onSkip || onSitOut) && (
               <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmSkip(true); }} className="min-h-9 text-[13px] text-fm-muted underline underline-offset-4">
                 Skip this one
               </button>

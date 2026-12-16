@@ -582,6 +582,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         onOpen={() => setSheetCycle(c.cycleId)}
         onTellLeaf={!party && me.status === "in" ? () => setTellOpen(true) : undefined}
         onSkip={me.isOwner && !crew.oneTime && crew.enabled !== false ? () => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id })) : undefined}
+        onSitOut={!me.isOwner && me.status === "in" && !party ? (out) => act("skip", () => run("sitOutCrewRound", auth, { cycleId: c.cycleId, out })) : undefined}
         skipping={busy === "skip"}
       />
       );
@@ -2368,9 +2369,11 @@ function CycleCard({
             <button
               type="button"
               className="w-fit text-sm text-fm-muted underline underline-offset-4 hover:text-fm-ink"
-              onClick={() => { setPicked(new Set()); saveVotes(new Set()); }}
+              // Same as Skip this one: it sits them out (and calls the round off
+              // when fewer than 2 are left). Unticking every date doesn't.
+              onClick={() => { setPicked(new Set()); onAct("skip", () => run("sitOutCrewRound", auth, { cycleId: c.cycleId, out: true })); }}
             >
-              {c.myVotes !== null && c.myVotes.length === 0 ? "You said none of these work" : "None of these work for me"}
+              {c.satOut ? "You're sitting this one out" : c.myVotes !== null && c.myVotes.length === 0 ? "You said none of these work" : "None of these work for me"}
             </button>
           )}
           {c.options.length < 5 && <SuggestDate cycle={c} auth={auth} busy={busy} onAct={onAct} />}

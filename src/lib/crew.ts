@@ -196,6 +196,8 @@ export type CycleView = {
   weather?: Record<string, { temp: string | null; text: string | null; icon: string | null; rain: number | null }>;
   votes: Record<string, number[]> | null;
   myVotes: number[] | null;
+  /** I tapped "Skip this one" (sitOutCrewRound): sitting this round out. */
+  satOut?: boolean;
   /** While voting: the places on the vote, Leaf's pick first (it counts for anyone who doesn't pick), with counts. */
   /** `addedBy`: the member who added it to the vote (userId); none for Leaf's. */
   placeOptions?: {
