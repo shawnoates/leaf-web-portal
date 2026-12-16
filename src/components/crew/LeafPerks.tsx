@@ -18,6 +18,8 @@ type PerkCard = {
   perk: string;
   why?: string | null;
   capCents: number;
+  /** The most it pays, all told (5 people's worth); older servers don't send it. */
+  maxCents?: number;
   state: null | "unlocked" | "attached" | "approved" | "flagged" | "paid";
   night?: PerkNight | null;
   nightDate?: string | null;
@@ -30,6 +32,10 @@ type PayTo = { venmo: string | null; zelle: string | null; zelleName: string | n
 type PerksData = { perks: PerkCard[]; nights: PerkNight[]; usedMonths?: string[]; off?: string; payTo?: PayTo };
 
 const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+/** The most a perk pays, all told: 5 people's worth. */
+const total = (p: { capCents: number; maxCents?: number }) => money(p.maxCents ?? p.capCents * 5);
+/** "$5 each, $25 total": a perk pays per person who checks in, up to a total. */
+const upTo = (p: { capCents: number; maxCents?: number }) => `${money(p.capCents)} each, ${total(p)} total`;
 const ICONS: Record<string, string> = { first: "👋", nights: "🌙", checkins: "✓", new_spots: "📍", new_people: "➕", streak: "🔥" };
 const nightLabel = (n: { date: string | null; time: string | null }) => (n.date ? `${dayLabel(n.date)}${n.time ? `, ${timeLabel(n.time)}` : ""}` : "Date being picked");
 const todayYmd = () => {
@@ -83,7 +89,7 @@ function Card({ p, onUse, onClaim, onInvite, onDrop }: { p: PerkCard; onUse: () 
       <div className="flex w-full flex-col gap-2 rounded-[18px] bg-fm-accent p-3.5 text-fm-canvas">
         <div className="flex items-center justify-between"><Mono className="text-[10px]">{p.label} · ready</Mono><Unlock size={14} /></div>
         <b className="text-[16px] leading-tight">{p.perk}</b>
-        <span className="text-xs">Up to {money(p.capCents)} each{p.why ? `, ${p.why}` : ""}, at any place you pick</span>
+        <span className="text-xs">Up to {upTo(p)}{p.why ? `, ${p.why}` : ""}, at any place you pick</span>
         <button type="button" onClick={onUse} className={`${pill} mt-auto bg-fm-canvas text-fm-accent`}>Use it</button>
       </div>
     );
@@ -99,7 +105,7 @@ function Card({ p, onUse, onClaim, onInvite, onDrop }: { p: PerkCard; onUse: () 
         <b className="text-[15.5px] leading-tight">{p.perk}{n?.place ? ` at ${n.place}` : ""}</b>
         {p.state === "attached" && !past && (
           <>
-            <span className="text-xs text-fm-ink-2">{n ? nightLabel(n) : ""}. Up to {money(p.capCents)} each. Check in when you get there: Leaf pays back everyone who does.</span>
+            <span className="text-xs text-fm-ink-2">{n ? nightLabel(n) : ""}. Up to {upTo(p)}. Check in when you get there: Leaf pays back the people who do.</span>
             <div className="mt-auto flex gap-3 text-xs">
               <button type="button" onClick={onUse} className="text-fm-muted underline">Move it</button>
               <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await onDrop(); } finally { setBusy(false); } }} className="text-fm-muted underline">Take it off</button>
@@ -108,7 +114,7 @@ function Card({ p, onUse, onClaim, onInvite, onDrop }: { p: PerkCard; onUse: () 
         )}
         {p.state === "attached" && past && (
           <>
-            <span className="text-xs text-fm-ink-2">Send the receipt and Leaf pays back up to {money(p.capCents)} for each person who checked in.</span>
+            <span className="text-xs text-fm-ink-2">Send the receipt and Leaf pays back up to {money(p.capCents)} for each person who checked in, {total(p)} at most.</span>
             <button type="button" onClick={onClaim} className={`${pill} mt-auto bg-fm-accent text-fm-canvas`}>Send the receipt</button>
           </>
         )}
@@ -227,7 +233,7 @@ function ClaimSheet({ auth, perk, payTo, onClose, onDone }: { auth: CrewAuth; pe
   const m = METHODS.find((x) => x[0] === method)!;
   return (
     <Sheet title={`Get your ${perk.perk.toLowerCase()} back`} onClose={onClose}>
-      <p className="m-0 text-sm text-fm-ink-2">Leaf pays back the receipt, up to {money(perk.capCents)} for each person who checked in{perk.night?.place ? ` at ${perk.night.place}` : ""}.</p>
+      <p className="m-0 text-sm text-fm-ink-2">Leaf pays back the receipt, up to {money(perk.capCents)} for each person who checked in{perk.night?.place ? ` at ${perk.night.place}` : ""}, {total(perk)} at most.</p>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
       <button type="button" onClick={() => fileRef.current?.click()} className="flex h-12 items-center justify-center rounded-xl border border-dashed border-fm-line text-sm text-fm-ink-2">
         {photo ? `🧾 ${photo.name}` : "📷 Add the receipt"}
