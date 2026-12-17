@@ -38,9 +38,14 @@ export type CrewVenueOffer = {
   place: string;
   offer: string;
   terms: string | null;
-  claim: "mention" | "code";
+  /** How they redeem it: mention Leaf, a code, the place's own page (`url`), an email to the place (`email`), or tell Leaf, who sets it up. */
+  claim: "mention" | "code" | "link" | "email" | "leaf";
   code: string | null;
+  url?: string | null;
+  email?: string | null;
   validUntil: string | null;
+  /** A "leaf" offer someone in the crew asked for (wantCrewOffer). */
+  wantedAt?: string | null;
 };
 
 /** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
