@@ -38,6 +38,7 @@ import ShareFromInstagramHint from "@/components/crew/ShareFromInstagramHint";
 import WatchingStrip from "@/components/crew/WatchingStrip";
 import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
+import CrewVenueOfferCard from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
 import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
 import PlacePhoto from "@/components/crew/PlacePhoto";
@@ -898,6 +899,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
 
           {/* Leaf perks, under the nights and the book: a party has its own perk, so not there. */}
+          {!party && crew.venueOffer && me.status === "in" && <CrewVenueOfferCard offer={crew.venueOffer} />}
           {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
 
           {/* Phones: the Pulse and past nights, before the photos. */}

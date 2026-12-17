@@ -33,6 +33,16 @@ export type PartyInfo = {
   deal?: PartyDeal | null;
 };
 
+/** A venue's offer for a regular crew: nothing to unlock, shown until `validUntil` (null: no end). */
+export type CrewVenueOffer = {
+  place: string;
+  offer: string;
+  terms: string | null;
+  claim: "mention" | "code";
+  code: string | null;
+  validUntil: string | null;
+};
+
 /** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
 export type PartyDeal = {
   place: string;
@@ -364,6 +374,8 @@ export type CrewPage = {
     lineup?: LineupSlot[] | null;
     /** A one-time crew after its night: offer "Do it again?". */
     lastOneTime?: { happened: boolean; venue: string | null; at: string | { iso: string } | null } | null;
+    /** A venue's offer for this crew (admin sends it), while it lasts: everyone who's in sees it. */
+    venueOffer?: CrewVenueOffer | null;
     /**
      * A birthday party (/birthday): the page shows the party, not a crew.
      * `keepGoing`: the night happened and the birthday person can make it a
