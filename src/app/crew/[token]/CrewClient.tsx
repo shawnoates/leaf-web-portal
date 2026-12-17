@@ -899,7 +899,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
 
           {/* Leaf perks, under the nights and the book: a party has its own perk, so not there. */}
-          {!party && crew.venueOffer && me.status === "in" && <CrewVenueOfferCard offer={crew.venueOffer} crewName={crew.name} auth={auth} onDone={() => reload()} />}
+          {!party && crew.venueOffer && me.status === "in" && <CrewVenueOfferCard offer={crew.venueOffer} crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!me.hasPhone} onDone={() => reload()} />}
           {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
 
           {/* Phones: the Pulse and past nights, before the photos. */}

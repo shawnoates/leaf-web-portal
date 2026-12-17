@@ -12,9 +12,27 @@ const cta = "flex h-11 w-full items-center justify-center rounded-full px-5 text
  * the places in their book agreed to give them something. Everyone who's in
  * sees it until it ends or the place leaves the book; nothing has to be
  * unlocked. How they get it depends on the offer: mention Leaf, a code, the
- * place's own page, an email to the place, or Leaf sets it up (I want this).
+ * place's own page, an email to the place, or Leaf books it (Book this for
+ * us): they give the night, how many, and an email and phone when Leaf has
+ * none; Leaf confirms with the place, then this card shows what was confirmed
+ * and the place's own page to pay on. Leaf never takes card details.
  */
-export default function CrewVenueOfferCard({ offer, crewName, auth, onDone }: { offer: CrewVenueOffer; crewName: string; auth: CrewAuth; onDone: () => void | Promise<void> }) {
+const field = "h-11 w-full rounded-xl border border-fm-line-dim bg-transparent px-3 text-[15px] text-fm-ink placeholder:text-fm-ink-2/60";
+const lbl = "flex flex-col gap-1 text-[12px] font-semibold text-fm-ink-2";
+const nightOf = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEmail, needPhone, onDone }: {
+  offer: CrewVenueOffer; crewName: string; auth: CrewAuth; meId: string | null;
+  /** Leaf has no email / phone for this member, so the booking asks for one. */
+  needEmail: boolean; needPhone: boolean;
+  onDone: () => void | Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [when, setWhen] = useState("");
+  const [size, setSize] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const until = offer.validUntil
@@ -22,10 +40,15 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, onDone }: { 
     : null;
   const want = async () => {
     setBusy(true); setError("");
-    try { await run("wantCrewOffer", auth); await onDone(); }
+    try { await run("wantCrewOffer", auth, { when, size: Number(size), note: note.trim() || null, email: email.trim() || null, phone: phone.trim() || null }); await onDone(); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't send that. Try again."); }
     finally { setBusy(false); }
   };
+  const ready = Boolean(when) && Number(size) >= 1
+    && (!needEmail || /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email.trim()))
+    && (!needPhone || phone.replace(/\D/g, "").length >= 10);
+  const asked = offer.request;
+  const who = asked ? (asked.by === meId ? "you" : asked.name || "your crew") : "";
   const mailto = offer.email
     ? `mailto:${offer.email}?subject=${encodeURIComponent(`${crewName}: ${offer.offer} (Leaf group)`)}&body=${encodeURIComponent(`Hi ${offer.place} team,\n\nWe're ${crewName}, a group planning with Leaf, and we'd like to book: ${offer.offer}.\n\nDate and time:\nHow many of us:\n\nThanks!`)}`
     : null;
@@ -53,14 +76,60 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, onDone }: { 
           <span className="break-all text-[13px] text-fm-ink-2">{offer.email}</span>
         </>
       ) : offer.claim === "leaf" ? (
-        offer.wantedAt ? (
-          <span className="text-[14px] font-semibold leading-snug" style={{ color: GOLD }}>Leaf is setting this up with {offer.place} and will text your crew the details.</span>
-        ) : (
+        offer.handoff ? (
           <>
-            <span className="text-[14px] leading-snug text-fm-ink-2">Want it? Tell Leaf and our team sets it up with {offer.place} for you.</span>
-            <button type="button" disabled={busy} onClick={() => void want()} className={cta} style={{ background: GOLD }}>{busy ? "Sending…" : "I want this"}</button>
-            {error && <span className="text-[13px] text-[#ff8a8a]">{error}</span>}
+            <span className="text-[14px] font-semibold leading-snug" style={{ color: GOLD }}>Confirmed with {offer.place}</span>
+            <span className="text-[15px] leading-snug text-fm-ink">{offer.handoff.note}</span>
+            {offer.handoff.payUrl && (
+              <>
+                <a href={offer.handoff.payUrl} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>Pay {offer.place}</a>
+                <span className="text-[12.5px] leading-snug text-fm-ink-2">You pay {offer.place} on their own page. Leaf never takes your card.</span>
+              </>
+            )}
+            {offer.handoff.contact && (
+              <span className="text-[13px] leading-snug text-fm-ink-2">Questions for them? <a className="underline" href={`mailto:${offer.handoff.contact}`}>{offer.handoff.contact}</a></span>
+            )}
           </>
+        ) : asked ? (
+          <span className="text-[14px] font-semibold leading-snug" style={{ color: GOLD }}>
+            Leaf is confirming {nightOf(asked.when)} for {asked.size} with {offer.place} and will text {who} once it&rsquo;s set.
+          </span>
+        ) : !open ? (
+          <>
+            <span className="text-[14px] leading-snug text-fm-ink-2">Tell Leaf the night and how many, and our team books it with {offer.place} for you.</span>
+            <button type="button" onClick={() => setOpen(true)} className={cta} style={{ background: GOLD }}>Book this for us</button>
+          </>
+        ) : (
+          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void want(); }}>
+            <div className="grid grid-cols-2 gap-3">
+              <label className={lbl}>Which night
+                <input type="date" required className={field} value={when} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => setWhen(e.target.value)} />
+              </label>
+              <label className={lbl}>How many of you
+                <input type="number" required inputMode="numeric" min={1} max={500} className={field} value={size} onChange={(e) => setSize(e.target.value)} placeholder="10" />
+              </label>
+            </div>
+            {needEmail && (
+              <label className={lbl}>Your email
+                <input type="email" required autoComplete="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" />
+              </label>
+            )}
+            {needPhone && (
+              <label className={lbl}>Your phone
+                <input type="tel" required autoComplete="tel" inputMode="tel" className={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 555-0100" />
+              </label>
+            )}
+            <label className={lbl}>Anything they should know (optional)
+              <input className={field} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A time, a birthday, kids coming" />
+            </label>
+            {(needEmail || needPhone) && <span className="text-[12.5px] leading-snug text-fm-ink-2">Leaf and {offer.place} use {needEmail && needPhone ? "these" : "this"} only to set up this booking.</span>}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={busy || !ready} className={cta} style={{ background: GOLD }}>{busy ? "Sending…" : "Ask Leaf to book it"}</button>
+              <button type="button" className="text-[13px] font-semibold text-fm-ink-2 underline" onClick={() => setOpen(false)}>Not now</button>
+            </div>
+            <span className="text-[12.5px] leading-snug text-fm-ink-2">Nothing is charged here. Leaf confirms the night and price with {offer.place}, then texts you how to pay them.</span>
+            {error && <span className="text-[13px] text-[#ff8a8a]">{error}</span>}
+          </form>
         )
       ) : (
         <>

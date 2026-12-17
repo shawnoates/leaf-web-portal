@@ -46,6 +46,10 @@ export type CrewVenueOffer = {
   validUntil: string | null;
   /** A "leaf" offer someone in the crew asked for (wantCrewOffer). */
   wantedAt?: string | null;
+  /** Who asked Leaf to book it, for which night (YYYY-MM-DD) and how many. */
+  request?: { when: string; size: number; note: string | null; by: string | null; name: string | null; at: string | null } | null;
+  /** The place confirmed: what they agreed, their own page to pay on, and who to write to there. */
+  handoff?: { note: string; payUrl: string | null; contact: string | null; at: string | null } | null;
 };
 
 /** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
@@ -388,7 +392,7 @@ export type CrewPage = {
      */
     party?: PartyInfo | null;
   };
-  me: Member & { isOwner: boolean; token: string; rhythmDays?: number | null; smsOptIn?: boolean; hasPhone?: boolean; phoneLast4?: string | null; calendarSynced?: boolean; inviteLink?: string | null; needsSeed?: boolean; needsPace?: boolean; tellLeafAsk?: "member" | "organizer" | null; question?: QuickQuestion | null; hostTurn?: { kind: "now"; cycleId: string; canPass: boolean } | { kind: "next" } | { kind: "skipped" } | null; hiddenTips?: string[]; bookNudges?: boolean;
+  me: Member & { isOwner: boolean; token: string; rhythmDays?: number | null; smsOptIn?: boolean; hasPhone?: boolean; hasEmail?: boolean; phoneLast4?: string | null; calendarSynced?: boolean; inviteLink?: string | null; needsSeed?: boolean; needsPace?: boolean; tellLeafAsk?: "member" | "organizer" | null; question?: QuickQuestion | null; hostTurn?: { kind: "now"; cycleId: string; canPass: boolean } | { kind: "next" } | { kind: "skipped" } | null; hiddenTips?: string[]; bookNudges?: boolean;
     /** Birthdays on: their own "where do you want to go?" (pickBirthdayPlace), and whether Leaf knows their birthday. */
     birthdayAsk?: { date: string } | null; needsBirthday?: boolean };
   members: Member[];
