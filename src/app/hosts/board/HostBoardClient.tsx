@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Parse from "@/lib/parse-client";
 import PitchSection, { type Pitch, type PitchOption } from "./PitchSection";
+import KitPitches, { type KitPitch } from "./KitPitches";
 
 type BoardRow = {
   key: string;
@@ -54,6 +55,8 @@ type Board = {
   /** Neighborhoods this host may pitch their own event in. */
   pitchOptions?: PitchOption[];
   pitches?: Pitch[];
+  /** Ideas Leaf pitched this host (Plan Kits) that they have not answered. */
+  kitPitches?: KitPitch[];
 };
 
 const STORAGE_KEY = "leaf.hostBoardToken";
@@ -297,10 +300,13 @@ function GetLink({ lost }: { lost: boolean }) {
 export default function HostBoardClient({
   linkToken,
   focusKey = null,
+  focusKitId = null,
 }: {
   linkToken: string | null;
   /** A plan to open on (`kind:objectId`), from that plan's link in the digest. */
   focusKey?: string | null;
+  /** An idea we pitched them, from its link in the digest. */
+  focusKitId?: string | null;
 }) {
   // Cleared by "See all plans", so the board can go back to the plain grid.
   const [focus, setFocus] = useState<string | null>(focusKey);
@@ -421,6 +427,13 @@ export default function HostBoardClient({
 
   return (
     <Shell wide>
+      <KitPitches
+        token={token}
+        kits={board.kitPitches ?? []}
+        busyHosting={busyHosting}
+        focusKitId={focusKitId}
+        onChanged={() => load(token)}
+      />
       <div>
         <h1 className="text-2xl font-semibold text-leaf-900">
           {board.host?.firstName ? `Hi ${board.host.firstName}, ` : ""}

@@ -10,14 +10,16 @@ export const metadata: Metadata = {
 export default async function HostBoardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ t?: string; plan?: string }>;
+  searchParams: Promise<{ t?: string; plan?: string; kit?: string }>;
 }) {
-  const { t, plan } = await searchParams;
+  const { t, plan, kit } = await searchParams;
   // `plan` comes from a plan's link in the digest: the board opens on it.
   return (
     <HostBoardClient
       linkToken={typeof t === "string" ? t : null}
       focusKey={typeof plan === "string" && plan ? plan : null}
+      // `kit` comes from an idea we pitched them in the digest.
+      focusKitId={typeof kit === "string" && kit ? kit : null}
     />
   );
 }
