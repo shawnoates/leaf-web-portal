@@ -67,7 +67,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
       {offer.claim === "link" && offer.url ? (
         <>
           <span className="text-[14px] leading-snug text-fm-ink-2">Book it on {offer.place}&rsquo;s site, and mention you&rsquo;re a Leaf group.</span>
-          <a href={offer.url} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>Book on their site</a>
+          <a href={offer.url} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>Book this</a>
         </>
       ) : offer.claim === "email" && mailto ? (
         <>
