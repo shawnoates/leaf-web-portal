@@ -63,9 +63,12 @@ export type PartyDeal = {
   terms?: string | null;
   goal: number;
   count: number;
-  claim: "code" | "mention" | "leaf_books";
+  /** link: book on the spot's page (`url`); email: email the spot (`email`). */
+  claim: "code" | "mention" | "leaf_books" | "link" | "email";
   /** Only once it's unlocked. */
   code: string | null;
+  url?: string | null;
+  email?: string | null;
   state: "open" | "unlocked" | "expired";
   /** A deal Leaf books: the planner took it (takePartyDeal), and when they'll get there ("20:30"). */
   taken?: boolean;

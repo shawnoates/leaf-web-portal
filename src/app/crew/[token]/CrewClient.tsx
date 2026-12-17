@@ -741,7 +741,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {party && !inApp && me.status === "in" && (
               <PartyAppRow set={rounds.some((c) => c.state === "locked" || c.state === "booked")} />
             )}
-            {party?.deal && me.isOwner && !party.keepGoing && <PartyDealCard deal={party.deal} auth={auth} onDone={() => reload()} />}
+            {party?.deal && me.isOwner && !party.keepGoing && <PartyDealCard deal={party.deal} auth={auth} crewName={crew.name} onDone={() => reload()} />}
             {/* No deal yet: say that Leaf's team is out asking (they are, by hand: Analytics › Ads › Needs a nudge). */}
             {party && !party.deal && me.isOwner && !party.keepGoing && open.some((c) => c.state === "picking" || c.state === "polling") && (
               <p className="m-0 flex items-start gap-2.5 rounded-2xl bg-fm-surface px-4 py-3 text-[14px] leading-snug text-fm-ink-2">

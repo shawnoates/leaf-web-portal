@@ -5,6 +5,7 @@ import { Gift } from "lucide-react";
 import { run, type CrewAuth, type PartyDeal } from "@/lib/crew";
 
 const GOLD = "#f5c84c";
+const cta = "flex h-11 w-full items-center justify-center rounded-full px-5 text-[14px] font-extrabold text-fm-canvas disabled:opacity-60 sm:w-auto sm:self-start";
 
 /** "Sat, Jan 16" from "2027-01-16". */
 function nightLabel(ymd: string) {
@@ -28,14 +29,16 @@ function left(iso: string, now: number) {
 }
 
 /**
- * The planner's deal on a stalled party (set by hand in admin): one of their
- * spots and nights, unlocked when enough friends join before it ends. Gone
- * once it ends; unlocked, it says how to claim it. A deal Leaf books waits
- * on the planner: they take it and pick when they'll get there.
+ * The planner's deal at one of their spots (set by hand in admin › Venue
+ * Deals). The spot's name leads, then the offer. How they get it, as on a
+ * crew's venue deal: Book this (the spot's own page, or an email to them),
+ * Book this for us (Leaf books it: they pick when they'll get there), a code,
+ * or mention Leaf. No friends have to join first (Dec 17, 2026).
  */
-export default function PartyDealCard({ deal, auth, onDone }: { deal: PartyDeal; auth: CrewAuth; onDone: () => void | Promise<void> }) {
+export default function PartyDealCard({ deal, auth, crewName = "Our party", onDone }: { deal: PartyDeal; auth: CrewAuth; crewName?: string; onDone: () => void | Promise<void> }) {
   const [now, setNow] = useState(() => Date.now());
   const [time, setTime] = useState("20:00");
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const take = async () => {
@@ -48,56 +51,66 @@ export default function PartyDealCard({ deal, auth, onDone }: { deal: PartyDeal;
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   const ended = deal.state === "expired" || (deal.state === "open" && new Date(deal.expiresAt).getTime() <= now);
   if (ended) return null;
-  const unlocked = deal.state === "unlocked";
-  const need = Math.max(0, deal.goal - deal.count);
-  const ends = new Date(deal.expiresAt).toLocaleString("en-US", { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "").replace(":00", "").replace(" AM", "am").replace(" PM", "pm");
+  const night = deal.night ? nightLabel(deal.night) : null;
+  const mailto = deal.claim === "email" && deal.email
+    ? `mailto:${deal.email}?subject=${encodeURIComponent(`${crewName}: ${deal.offer} (Leaf group)`)}&body=${encodeURIComponent(`Hi ${deal.place} team,\n\nWe're planning ${crewName} with Leaf and we'd like to book: ${deal.offer}.\n\nDate and time:${night ? ` ${night}, ` : " "}\nHow many of us:\n\nThanks!`)}`
+    : null;
   return (
     <section className="flex flex-col gap-3 rounded-[20px] border border-dashed px-4 py-4" style={{ borderColor: GOLD, background: "#1e1a0e" }} aria-label="Birthday deal">
       <div className="flex items-center gap-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fm-canvas" style={{ background: GOLD }}><Gift size={14} aria-hidden /></span>
         <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>
-          {unlocked ? "Birthday deal · unlocked" : `Birthday deal · ends in ${left(deal.expiresAt, now)}`}
+          Birthday deal{night ? ` · ${night}` : ""}{deal.state === "unlocked" ? "" : ` · ends in ${left(deal.expiresAt, now)}`}
         </span>
       </div>
-      <b className="font-fm-serif text-[26px] font-normal leading-[1.08] text-fm-ink">{deal.offer} at {deal.place}</b>
+      <div className="flex flex-col gap-1.5">
+        <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{deal.place}</b>
+        <span className="text-[15px] leading-snug text-fm-ink">{deal.offer.charAt(0).toUpperCase() + deal.offer.slice(1)}</span>
+      </div>
       {deal.terms && (
         <p className="m-0 rounded-xl border border-fm-line-dim px-3 py-2 text-[13px] leading-snug text-fm-ink-2"><span className="font-bold" style={{ color: GOLD }}>Fine print · </span>{deal.terms}</p>
       )}
-      {unlocked ? (
+      {deal.claim === "link" && deal.url ? (
         <>
-          <span className="text-[14px] leading-snug text-fm-ink-2">{deal.night ? `On ${nightLabel(deal.night)}. ` : ""}{leafBooks ? (deal.taken ? `Leaf is booking it for ${deal.arrival ? timeLabel(deal.arrival) : "your time"} and texts you the details.` : "Take it and pick a time, and Leaf books it.") : deal.claim === "code" && deal.code ? "Give them this code when you book:" : "Mention Leaf when you book."}</span>
+          <span className="text-[14px] leading-snug text-fm-ink-2">Book it on {deal.place}&rsquo;s site, and mention you&rsquo;re a Leaf group.</span>
+          <a href={deal.url} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>Book this</a>
+        </>
+      ) : mailto ? (
+        <>
+          <span className="text-[14px] leading-snug text-fm-ink-2">Email {deal.place} to book it. We&rsquo;ve started the message for you.</span>
+          <a href={mailto} className={cta} style={{ background: GOLD }}>Book this</a>
+          <span className="break-all text-[13px] text-fm-ink-2">{deal.email}</span>
+        </>
+      ) : leafBooks ? (
+        deal.taken ? (
+          <span className="text-[14px] font-semibold leading-snug" style={{ color: GOLD }}>Leaf is booking it for {deal.arrival ? timeLabel(deal.arrival) : "your time"}{night ? ` on ${night}` : ""} and texts you the details.</span>
+        ) : !open ? (
+          <>
+            <span className="text-[14px] leading-snug text-fm-ink-2">Tell Leaf when you&rsquo;ll get there, and our team books it with {deal.place} for you.</span>
+            <button type="button" onClick={() => setOpen(true)} className={cta} style={{ background: GOLD }}>Book this for us</button>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-fm-line bg-fm-canvas px-4 py-2 text-[14px] text-fm-ink-2">
+                Arriving
+                <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-fm-ink focus:outline-none" />
+              </label>
+              <button type="button" disabled={busy || !time} onClick={() => void take()} className="h-11 w-full shrink-0 rounded-full px-5 text-[14px] font-extrabold text-fm-canvas disabled:opacity-60 sm:w-auto" style={{ background: GOLD }}>
+                {busy ? "Sending…" : "Ask Leaf to book it"}
+              </button>
+            </div>
+            <button type="button" className="self-start text-[13px] font-semibold text-fm-ink-2 underline" onClick={() => setOpen(false)}>Not now</button>
+            {error && <span className="text-[13px] text-[#ff8a8a]">{error}</span>}
+          </div>
+        )
+      ) : (
+        <>
+          <span className="text-[14px] leading-snug text-fm-ink-2">{deal.claim === "code" && deal.code ? "Give them this code when you book:" : "Mention Leaf when you book."}</span>
           {deal.claim === "code" && deal.code && (
             <span className="self-start rounded-xl border px-4 py-2 font-mono text-[20px] font-bold tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }}>{deal.code}</span>
           )}
         </>
-      ) : (
-        <>
-          <span className="text-[14px] leading-snug text-fm-ink-2">
-            {deal.night ? `On ${nightLabel(deal.night)}, if` : "If"} {need} more {need === 1 ? "friend joins" : "friends join"} by {ends}.
-          </span>
-          <span className="flex gap-1.5" aria-label={`${deal.count} of ${deal.goal} friends in`}>
-            {Array.from({ length: deal.goal }, (_, i) => (
-              <span key={i} className={`h-7 w-7 rounded-full ${i < deal.count ? "" : "border-[1.5px] border-dashed border-fm-muted"}`} style={i < deal.count ? { background: GOLD } : undefined} />
-            ))}
-          </span>
-          {leafBooks && deal.taken && (
-            <span className="text-[13px] font-semibold" style={{ color: GOLD }}>You took it · arriving {deal.arrival ? timeLabel(deal.arrival) : "—"}. Leaf books it once they&rsquo;re in.</span>
-          )}
-        </>
-      )}
-      {leafBooks && !deal.taken && (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-fm-line bg-fm-canvas px-4 py-2 text-[14px] text-fm-ink-2">
-              Arriving
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-fm-ink focus:outline-none" />
-            </label>
-            <button type="button" disabled={busy || !time} onClick={() => void take()} className="h-11 w-full shrink-0 rounded-full px-5 sm:w-auto text-[14px] font-extrabold text-fm-canvas disabled:opacity-60" style={{ background: GOLD }}>
-              {busy ? "Taking it…" : "Take this deal"}
-            </button>
-          </div>
-          {error && <span className="text-[13px] text-[#ff8a8a]">{error}</span>}
-        </div>
       )}
     </section>
   );
