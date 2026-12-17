@@ -1,22 +1,21 @@
 "use client";
 
 /**
- * Join a crew from its invite link. Shows the crew, signs the person in with
- * a one-time code if needed (the code they ask for is a sign-in message, not
- * a Friend Mode text), then Join — with the optional, unticked text opt-in
- * and its number on the same form (10DLC). Joining makes them a follower of
- * the crew's calendar.
+ * Join a crew from its invite link. Shows the crew; signed out, Join (I'm in
+ * on a party) opens a sign-in popup (phone, email or Google, and a phone is
+ * required) and they're joined the moment they're signed in. Nothing is kept
+ * until then: closing the popup clears a party guest's picks. Joining makes
+ * them a follower of the crew's calendar.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
 import Parse from "@/lib/parse-client";
-import { setVerifiedUserCookie, getVerifiedUserCookie } from "@/lib/verified-user";
 import { CrewShell, Card, Button } from "@/components/crew/CrewShell";
 import { FriendModeIcon } from "@/components/crew/FriendModeGlyphs";
 import SeedPlaces from "@/components/crew/SeedPlaces";
-import GoogleSignInButton from "@/components/GoogleSignInButton";
+import LeafSignIn, { type SignInEvent } from "@/components/LeafSignIn";
 import { cadenceLabel, isEvening } from "@/lib/crew";
 import { track } from "@/lib/track";
 
@@ -170,10 +169,6 @@ export default function JoinCrewClient({ code }: { code: string }) {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [loadError, setLoadError] = useState("");
   const [signedIn, setSignedIn] = useState(false);
-  const [name, setName] = useState(() => getVerifiedUserCookie()?.name || "");
-  const [phone, setPhone] = useState(() => getVerifiedUserCookie()?.phone || "");
-  const [codeSent, setCodeSent] = useState(false);
-  const [otp, setOtp] = useState("");
   const [smsPhone, setSmsPhone] = useState("");
   // Signed in with a number on file: no need to ask for one.
   const [hasPhone, setHasPhone] = useState(false);
@@ -198,12 +193,22 @@ export default function JoinCrewClient({ code }: { code: string }) {
     track("birthday_funnel", { step, code, ...extra });
   };
   const pickParty = (p: Picks) => { guestStep("guest_pick"); setPicks(p); };
-  // I'm in, before signing in: the party keeps their picks now, so the planner
-  // sees what they want even if they leave at the phone step. Best effort.
-  const keepPicks = () => {
-    const id = browserId();
-    if (!invite?.party || !id || (!picks.dates.length && !picks.place)) return;
-    void Parse.Cloud.run("notePartyInterest", { code, anonId: id, picks }).catch(() => {});
+  // Signed out and tapped I'm in: the sign-in popup. Closing it clears a party
+  // guest's picks (nothing was saved, so they start over).
+  const closeSignIn = () => {
+    guestStep("guest_signin_closed");
+    setJoining(false);
+    setError("");
+    setPicks({ dates: [], place: null });
+  };
+  // The popup's sign-in steps, as guest_* funnel steps (a party only).
+  const onSignInEvent = (event: SignInEvent, message?: string) => {
+    if (event === "code_sent") guestStep("guest_code_sent");
+    else if (event === "error") guestStep("guest_code_failed", { message: (message || "").slice(0, 120) });
+    else if (event === "with_google") guestStep("guest_google");
+    else if (event === "switch_email") guestStep("guest_email");
+    else if (event === "with_email") guestStep("guest_with_email");
+    else if (event === "phone_added") guestStep("guest_phone_added");
   };
 
   const load = useCallback(async () => {
@@ -226,41 +231,6 @@ export default function JoinCrewClient({ code }: { code: string }) {
     void load();
   }, [load]);
 
-  const digits = phone.replace(/\D/g, "");
-  const sendCode = async () => {
-    if (digits.length < 10) { setError("Enter a 10-digit phone number."); return; }
-    setBusy(true); setError("");
-    try {
-      await Parse.Cloud.run("requestOTP", { phone: `+1${digits.slice(-10)}` });
-      setCodeSent(true);
-      guestStep("guest_code_sent");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't send the code.");
-      guestStep("guest_code_failed", { message: err instanceof Error ? err.message.slice(0, 120) : "otp" });
-    } finally { setBusy(false); }
-  };
-  const verify = async () => {
-    // Asked with the code, not before it: one field fewer before Leaf texts them.
-    if (!name.trim()) { setError("Your name, so the group knows who joined."); return; }
-    setBusy(true); setError("");
-    try {
-      const r = (await Parse.Cloud.run("verifyOTP", { phone: `+1${digits.slice(-10)}`, code: otp, name: name.trim() })) as { sessionToken?: string } | string;
-      const token = typeof r === "object" && r?.sessionToken ? r.sessionToken : null;
-      if (!token) { setError("That code didn't work. Try again."); guestStep("guest_code_bad"); return; }
-      await Parse.User.become(token);
-      setVerifiedUserCookie(name.trim(), phone);
-      const me = Parse.User.current();
-      if (me && !me.get("full_name")) { me.set("full_name", name.trim()); me.set("name", name.trim()); await me.save().catch(() => {}); }
-      setSignedIn(true);
-      setHasPhone(true);
-      setSmsPhone(phone);
-      // They already chose Join — finish it, with the number they just verified.
-      if (joining) { setBusy(false); await join({ verified: true }); return; }
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't verify that code.");
-    } finally { setBusy(false); }
-  };
   const join = async ({ verified = false }: { verified?: boolean } = {}) => {
     setBusy(true); setError("");
     try {
@@ -341,51 +311,16 @@ export default function JoinCrewClient({ code }: { code: string }) {
 
         {invite.full ? (
           <p className="mt-4 text-[15px] text-zinc-700">This crew is full.</p>
-        ) : !signedIn && !joining ? (
+        ) : !signedIn ? (
           <div className="mt-2">
             {needPick && <p className="m-0 mt-4 text-center text-[13px] font-semibold text-fm-accent">{needPick} first.</p>}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button onClick={() => { guestStep("guest_in"); setJoining(true); keepPicks(); }} disabled={Boolean(needPick)}>{party ? "I'm in" : "Join"}</Button>
+              <Button onClick={() => { guestStep("guest_in"); setError(""); setJoining(true); }} disabled={Boolean(needPick)}>{party ? "I'm in" : "Join"}</Button>
               <Button kind="ghost" onClick={() => { guestStep("guest_pass"); setPassed(true); }}>{party ? "Can't make it" : "No thanks"}</Button>
             </div>
             <p className="mb-0 mt-3 text-[11px] leading-snug text-zinc-500">
               By joining, you agree to get texts about {party ? "this party" : "this crew"}&rsquo;s plans (date polls and the night&rsquo;s details). Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
             </p>
-          </div>
-        ) : !signedIn ? (
-          <div className="mt-4 space-y-2">
-            <p className="text-[14px] text-zinc-600">{codeSent ? "Last step: the code we just texted you, and your name." : party ? "One more step to be in: your number. Leaf texts you a code to confirm it, then the party plans." : "One more step: your number. We\u2019ll text a code to confirm it."}</p>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Your phone" inputMode="tel" autoComplete="tel" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" disabled={codeSent} autoFocus={!codeSent} />
-            {codeSent && <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" autoFocus />}
-            {codeSent && <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className="h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px]" />}
-            <div className="flex items-center gap-3 pt-2">
-              {codeSent
-                ? <Button onClick={verify} disabled={busy || otp.length < 4}>{busy ? "Joining…" : party ? "I'm in" : "Join"}</Button>
-                : <Button onClick={sendCode} disabled={busy}>{busy ? "Sending…" : "Text me a code"}</Button>}
-              <button type="button" className="text-sm text-zinc-500 underline underline-offset-4" onClick={() => { setJoining(false); setError(""); }} disabled={busy}>Back</button>
-            </div>
-            <p className="mb-0 pt-1 text-[11px] leading-snug text-zinc-500">
-              By joining, you agree to get texts about {party ? "this party" : "this crew"}&rsquo;s plans. Up to 5 msgs/wk. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.
-            </p>
-            {!codeSent && (
-              <div className="border-t border-zinc-200 pt-3">
-                <p className="mb-2 mt-0 text-xs text-zinc-500">Already on Leaf? Sign in with Google instead.</p>
-                {/* Same Leaf account as the app and calendars. Joining then asks for a number only if the account has none. */}
-                <GoogleSignInButton
-                  fullWidth
-                  ignoreExistingSession
-                  onSignIn={(u) => {
-                    const user = u as unknown as Parse.User;
-                    guestStep("guest_google");
-                    setSignedIn(true);
-                    setHasPhone(Boolean(user?.get?.("phone")));
-                    setError("");
-                    void load();
-                  }}
-                  onError={(e) => setError(e)}
-                />
-              </div>
-            )}
           </div>
         ) : (
           <div className="mt-2">
@@ -405,8 +340,49 @@ export default function JoinCrewClient({ code }: { code: string }) {
             </p>
           </div>
         )}
-        {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+        {error && !joining && <p className="mt-3 text-sm text-red-700">{error}</p>}
       </Card>
+      {joining && !signedIn && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={closeSignIn}>
+          <div role="dialog" aria-modal="true" aria-label={party ? "Sign in to say you're in" : "Sign in to join"} onClick={(e) => e.stopPropagation()}
+            className="fm max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-fm-surface p-6 pb-8 text-fm-ink sm:rounded-[28px]">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="m-0 font-fm-serif text-[28px] leading-tight">{party ? "Sign in to say you're in" : `Sign in to join ${invite.name}`}</p>
+                <p className="m-0 mt-1 text-[14px] text-fm-ink-2">
+                  {party ? `So ${firstOf(invite.ownerName)} knows it's you, and Leaf can text you the plan.` : "Leaf texts you the crew's plans."}
+                </p>
+              </div>
+              <button type="button" onClick={closeSignIn} aria-label="Close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-fm-line text-fm-ink-2 hover:text-fm-ink">
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+            <LeafSignIn
+              tone="dark"
+              firstMethod="phone"
+              emailButton
+              askName
+              phoneAutoFocus
+              phoneButton="Text me a code"
+              phoneNote={`By joining, you agree to get texts about ${party ? "this party" : "this crew"}'s plans. Up to 5 msgs/wk. Msg & data rates may apply. Reply HELP for help, STOP to opt out.`}
+              // Required: Leaf runs it over text, so an email-only guest would never hear the plan.
+              askPhone={{
+                title: "Last step: your phone",
+                note: party ? "Leaf texts you the vote and the plan. Only about this party." : "Leaf texts you the crew's plans.",
+                button: "Text me a code",
+              }}
+              onEvent={onSignInEvent}
+              onSignedIn={async () => {
+                setSignedIn(true);
+                setHasPhone(true);
+                // They already said I'm in: join now, with their picks.
+                await join({ verified: true });
+              }}
+            />
+            {error && <p className="mt-3 text-sm text-fm-danger">{error}</p>}
+          </div>
+        </div>
+      )}
     </CrewShell>
   );
 }
