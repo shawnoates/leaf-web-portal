@@ -20,6 +20,7 @@ import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronUp, Eye, MapPin, Mes
 import VenueSearch from "@/components/VenueSearch";
 import StarterPlaces, { type StarterPlace } from "@/components/crew/StarterPlaces";
 import Parse from "@/lib/parse-client";
+import { track } from "@/lib/track";
 import { useCrewAuth } from "@/components/crew/useCrewAuth";
 import {
   Avatar, Button, Card, CrewShell, MoreFaces, CrewTopBar, DeadState, DisplayTitle, Eyebrow, Mono, SectionTitle, Spinner, useInApp, useCrewEmbedded,
@@ -342,6 +343,13 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const showCalNudge = !party && me.status === "in" && !me.calendarSynced && calStage !== "hidden" && !open.some((c) => c.state === "polling");
 
   const joined = members.filter((m) => m.status === "in");
+  // A party nobody else has joined yet: the host's page asks for the invite
+  // first (Dec 17, 2026: 12 of 16 hosts opened this page instead of sending it).
+  const inviteFirst = Boolean(party && me.isOwner && !party.keepGoing && me.status === "in" && me.inviteLink && joined.length <= 1);
+  // The host's invite taps here, as birthday_funnel rows (scripts/birthday-invite-funnel.js).
+  const logInvite = (how: "text" | "share" | "copy") => {
+    if (party && me.isOwner) track("birthday_funnel", { step: `party_page_${how}`, crewId: crew.id, first: inviteFirst ? 1 : 0 });
+  };
   const invited = members.filter((m) => m.status === "invited");
   // Nothing new starts while Friend Mode is off (the toggle, or Do it again).
   // Otherwise a member can always add a plan: one for a later week sits
@@ -703,6 +711,30 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </div>
             {!inApp && facesRow}
             {party && <PartyCountdown party={party} cycle={open[0] || null} cycles={rounds} title={crew.name} />}
+            {inviteFirst && (
+              <section className="flex flex-col gap-3 rounded-[24px] border-2 bg-fm-card p-5" style={{ borderColor: "#f5c84b" }}>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: "#f5c84b" }}>Step 2 of 3 · Nobody&rsquo;s in yet</span>
+                <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-none">Send the invite</h2>
+                <p className="m-0 text-[14px] leading-snug text-fm-ink-2">Friends pick nights and spots from the link, no app. Leaf sends the vote as soon as one joins.</p>
+                {/* The text Messages opens with. */}
+                <p className="m-0 max-w-[92%] self-end rounded-[18px] rounded-br-[6px] bg-[#2b6cf0] px-3.5 py-2.5 text-[13px] leading-snug text-white">{inviteText}</p>
+                {onPhone && (
+                  <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} onClick={() => logInvite("text")} className="flex h-12 items-center justify-center gap-2 rounded-full bg-fm-accent text-[15px] font-bold text-fm-canvas">
+                    <MessageCircle size={16} aria-hidden /> Text the invite
+                  </a>
+                )}
+                <div className="flex gap-2">
+                  {onPhone && (
+                    <button type="button" onClick={() => { logInvite("share"); void shareInviteLink(); }} className="flex h-11 flex-1 items-center justify-center rounded-full border border-fm-line text-[14px] font-bold text-fm-ink">
+                      {linkDone === "Shared" ? "Shared" : "Share"}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => { logInvite("copy"); void copyInviteLink(); }} className={`flex flex-1 items-center justify-center rounded-full text-[14px] font-bold ${onPhone ? "h-11 border border-fm-line text-fm-ink" : "h-12 bg-fm-accent text-fm-canvas"}`}>
+                    {linkDone === "Link copied" ? "Copied" : "Copy link"}
+                  </button>
+                </div>
+              </section>
+            )}
             {party && !inApp && me.status === "in" && (
               <PartyAppRow set={rounds.some((c) => c.state === "locked" || c.state === "booked")} />
             )}
@@ -737,18 +769,18 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               );
             })()}
             {/* The invite link lives here, so it's never lost after the first share. */}
-            {party && !party.keepGoing && me.status === "in" && me.inviteLink && (
+            {party && !party.keepGoing && me.status === "in" && me.inviteLink && !inviteFirst && (
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] font-semibold">Invite people</div>
                   <div className="text-[12px] leading-snug text-fm-muted">Anyone with the link</div>
                 </div>
                 {onPhone && (
-                  <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} aria-label="Text the invite" className="flex h-10 items-center gap-1.5 rounded-full bg-fm-accent px-4 text-[13px] font-bold text-fm-canvas">
+                  <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} onClick={() => logInvite("text")} aria-label="Text the invite" className="flex h-10 items-center gap-1.5 rounded-full bg-fm-accent px-4 text-[13px] font-bold text-fm-canvas">
                     <MessageCircle size={14} aria-hidden /> Text
                   </a>
                 )}
-                <button type="button" onClick={onPhone ? shareInviteLink : copyInviteLink} className="flex h-10 items-center rounded-full border border-fm-line px-4 text-[13px] font-bold text-fm-ink">
+                <button type="button" onClick={() => { logInvite(onPhone ? "share" : "copy"); void (onPhone ? shareInviteLink() : copyInviteLink()); }} className="flex h-10 items-center rounded-full border border-fm-line px-4 text-[13px] font-bold text-fm-ink">
                   {onPhone ? (linkDone === "Shared" ? "Shared" : "Share") : linkDone === "Link copied" ? "Copied" : "Copy link"}
                 </button>
               </div>
