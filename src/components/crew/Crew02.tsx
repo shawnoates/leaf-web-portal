@@ -7,14 +7,14 @@
  * card, past nights as text, and the latest photos.
  */
 
-import { Children, useState, type ReactNode } from "react";
+import { Children, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
-  crewHref, cycleIsEvening, run, spotHref, timeLabel, toDate,
+  crewHref, cycleIsEvening, dayParts, run, spotHref, timeLabel, toDate,
   type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot,
 } from "@/lib/crew";
 
@@ -158,7 +158,151 @@ export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNigh
 }
 
 /** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
-export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null }) {
+/**
+ * The vote on the card itself: tap the nights that work and the spot you'd
+ * like, saved as you tap (crewVote / crewPlaceVote, as in the sheet). More
+ * (add a night, connect a calendar, none of these) stays in the sheet.
+ */
+function InlineVote({ c, onVoteDates, onVotePlace, onSaved }: {
+  c: CycleView;
+  onVoteDates: (options: number[]) => Promise<unknown>;
+  onVotePlace: (index: number | null) => Promise<unknown>;
+  onSaved?: () => void;
+}) {
+  const [picked, setPicked] = useState<Set<number>>(() => new Set(c.myVotes || []));
+  const [place, setPlace] = useState<number | null>(c.myPlaceVote ?? null);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  // Each save sends the whole set, so only the latest goes out, one at a time.
+  const queued = useRef<Set<number> | null>(null);
+  const saving = useRef(false);
+  const save = (next: Set<number>) => {
+    queued.current = next;
+    if (saving.current) return;
+    saving.current = true;
+    setState("saving");
+    void (async () => {
+      let failed = false;
+      while (queued.current) {
+        const sending = queued.current;
+        queued.current = null;
+        try { await onVoteDates([...sending]); } catch { failed = true; }
+      }
+      saving.current = false;
+      setState(failed ? "error" : "saved");
+      if (!failed) onSaved?.();
+    })();
+  };
+  const toggle = (i: number) => {
+    const n = new Set(picked);
+    if (n.has(i)) n.delete(i); else n.add(i);
+    setPicked(n);
+    save(n);
+  };
+  const pickPlace = (i: number) => {
+    const next = place === i ? null : i;
+    const before = place;
+    setPlace(next);
+    setState("saving");
+    onVotePlace(next).then(() => { setState("saved"); onSaved?.(); }).catch(() => { setPlace(before); setState("error"); });
+  };
+  const places = c.placeOptions || [];
+  const ev = cycleIsEvening(c);
+  return (
+    <div onClick={(e) => e.stopPropagation()} className="flex cursor-default flex-col gap-3 pt-1">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[13px] font-semibold text-fm-ink">{c.options.length > 1 ? `Which ${ev ? "nights" : "days"} work? Tap any you'd go to.` : `Can you make it?`}</span>
+        <span role="status" aria-live="polite" className={`shrink-0 text-[12px] ${state === "error" ? "text-fm-danger" : "text-fm-muted"}`}>
+          {state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : state === "error" ? "Didn't save, tap again" : ""}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {c.options.map((o, i) => {
+          const d = dayParts(o.date);
+          const on = picked.has(i);
+          return (
+            <button key={i} type="button" aria-pressed={on} onClick={() => toggle(i)}
+              className={`flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2 text-left transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"}`}>
+              <span className={`font-fm-mono text-[10px] uppercase tracking-[0.1em] ${on ? "" : "text-fm-muted"}`}>{d.dow}{o.time ? ` ${timeLabel(o.time)}` : ""}</span>
+              <span className="font-fm-serif text-[24px] leading-none">{d.month} {d.day}</span>
+              {on && <Check size={13} strokeWidth={2.6} aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+      {places.length > 1 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-fm-ink">Where? Pick the spot you&rsquo;d like.</span>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {places.map((o, i) => {
+              const on = place === i;
+              return (
+                <button key={o.locationId || i} type="button" aria-pressed={on} onClick={() => pickPlace(i)}
+                  className={`flex min-w-0 items-center gap-3 rounded-2xl border py-2 pl-2 pr-3 text-left transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={o.photo || "/place-placeholder.jpg"} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="truncate text-[14px] font-semibold">{o.name}</span>
+                    <span className={`truncate text-[12px] ${on ? "" : "text-fm-muted"}`}>{o.votes} {o.votes === 1 ? "vote" : "votes"}{o.neighborhood || o.category ? ` · ${o.neighborhood || o.category}` : ""}</span>
+                  </span>
+                  {on && <Check size={15} strokeWidth={2.6} aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A party before its first guest: the nights and spots on the vote, right on the card. */
+function WaitingVote({ c }: { c: CycleView }) {
+  const spots = (c.proposedPlaces || []).map((p) => (typeof p === "string" ? { name: p, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`, photo: null, category: null } : p));
+  return (
+    <div className="flex flex-col gap-3 pt-1">
+      {c.options.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{c.options.length > 1 ? "The nights on the vote" : "The night"}</span>
+          <div className="flex flex-wrap gap-2">
+            {c.options.map((o) => {
+              const d = dayParts(o.date);
+              return (
+                <div key={o.date} className="flex w-[78px] flex-col items-center rounded-2xl border border-fm-line bg-fm-canvas py-2">
+                  <span className="font-fm-mono text-[10px] uppercase text-fm-muted">{d.dow}</span>
+                  <span className="font-fm-serif text-[26px] leading-none">{d.day}</span>
+                  <span className="mt-0.5 text-[11px] text-fm-ink-2">{d.month}{o.time ? ` ${timeLabel(o.time)}` : ""}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {spots.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-muted">{c.spotsByLeaf ? (spots.length > 1 ? "Leaf\u2019s picks on the vote" : "Leaf\u2019s pick") : spots.length > 1 ? "The spots on the vote" : "The spot"}</span>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {spots.map((info) => (
+              <a key={info.name} href={info.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
+                className="flex min-w-0 items-center gap-3 rounded-2xl border border-fm-line bg-fm-canvas py-2 pl-2 pr-3.5 text-fm-ink no-underline transition hover:border-fm-ink-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={info.photo || "/place-placeholder.jpg"} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                  <span className="truncate text-[14px] font-semibold">{info.name}</span>
+                  <span className="truncate text-[12px] text-fm-muted">{info.category || "Open in Maps"}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+      <span className="text-[13px] text-fm-ink-2">The vote opens as soon as the first guest joins. Guests pick from these on the invite.</span>
+    </div>
+  );
+}
+
+export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
+  /** Vote right on the card (crewVote / crewPlaceVote); onVoted reloads the page once saved. */
+  onVoteDates?: (options: number[]) => Promise<unknown>; onVotePlace?: (index: number | null) => Promise<unknown>; onVoted?: () => void }) {
   // Skip this one, after a confirm: the organizer's calls the round off for
   // everyone (onSkip); a member's sits them out (onSitOut), and only calls it
   // off when fewer than 2 people are left.
@@ -181,7 +325,9 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
         needsYou={needsYou}
         title={label || "Vote on the next night"}
         sub={[`${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
-        action={satOut ? "See the vote" : voted ? "Change your vote" : "Vote now"}
+        detail={!satOut && onVoteDates && onVotePlace && c.options.length > 0 ? <InlineVote c={c} onVoteDates={onVoteDates} onVotePlace={onVotePlace} onSaved={onVoted} /> : undefined}
+        // With the vote on the card, the sheet is for the rest (who's answered, add a night, none of these).
+        action={satOut ? "See the vote" : onVoteDates && c.options.length > 0 ? "More on the vote" : voted ? "Change your vote" : "Vote now"}
         footer={satOut && onSitOut ? (
           <div onClick={(e) => e.stopPropagation()} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
             <span className="text-fm-muted">You&apos;re sitting this one out.</span>
@@ -255,7 +401,9 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
       eyebrow="Being planned"
       title={label || c.venue?.name || "Leaf is on it"}
       sub={c.waitingForQuorum ? "Waiting for more people to join" : c.venue ? "Leaf is finding dates" : "Leaf is picking a place"}
-      action="See the plan"
+      // A party before its first guest: what's on the vote, here (no plan to see yet).
+      detail={partyTitle && c.options.length > 0 ? <WaitingVote c={c} /> : undefined}
+      action={partyTitle && c.options.length > 0 ? "Change spots or call it off" : "See the plan"}
       onOpen={onOpen}
     />
   );

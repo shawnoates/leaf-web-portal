@@ -603,6 +603,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         skipping={busy === "skip"}
         onRsvp={(going) => act(going ? "in" : "out", () => run("crewRsvp", auth, { cycleId: c.cycleId, going }))}
         rsvping={busy === "in" || busy === "out" ? busy : null}
+        onVoteDates={c.invited !== false ? (options) => run("crewVote", auth, { cycleId: c.cycleId, options }) : undefined}
+        onVotePlace={c.invited !== false ? (index) => run("crewPlaceVote", auth, { cycleId: c.cycleId, index }) : undefined}
+        onVoted={() => void reload()}
       />
       );
     }),
