@@ -752,7 +752,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {party && !inApp && me.status === "in" && (
               <PartyAppRow set={rounds.some((c) => c.state === "locked" || c.state === "booked")} />
             )}
-            {party?.deal && me.isOwner && !party.keepGoing && <PartyDealCard deal={party.deal} auth={auth} crewName={crew.name} onDone={() => reload()} />}
             {/* No deal yet: say that Leaf's team is out asking (they are, by hand: Analytics › Ads › Needs a nudge). */}
             {party && !party.deal && me.isOwner && !party.keepGoing && open.some((c) => c.state === "picking" || c.state === "polling") && (
               <p className="m-0 flex items-start gap-2.5 rounded-2xl bg-fm-surface px-4 py-3 text-[14px] leading-snug text-fm-ink-2">
@@ -847,6 +846,20 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               <Carousel label={party ? "The plans" : "Up next"}>{upNext}</Carousel>
             </section>
           )}
+
+          {/* The planner's deals at the party's spots (admin › Venue Deals), under the party: one card each, side by side. */}
+          {(() => {
+            const deals = party && me.isOwner && !party.keepGoing ? (party.deals?.length ? party.deals : party.deal ? [party.deal] : []) : [];
+            if (!deals.length) return null;
+            return (
+              <section className="flex flex-col gap-3 lg:gap-4">
+                <SectionTitle>{deals.length > 1 ? "Deals for the party" : "A deal for the party"}</SectionTitle>
+                <Carousel label="Birthday deals">
+                  {deals.map((d, i) => <PartyDealCard key={d.id || i} deal={d} auth={auth} crewName={crew.name} onDone={() => reload()} />)}
+                </Carousel>
+              </section>
+            );
+          })()}
 
           {/* One ask at a time under the carousel. */}
           {ask}

@@ -31,6 +31,8 @@ export type PartyInfo = {
   weekend?: { start: string; end: string; plans: { kind: string | null; label: string; date: string; time: string }[] } | null;
   /** A stalled party's deal (the planner only; admin sets it). */
   deal?: PartyDeal | null;
+  /** Every deal still running, newest first (servers from Dec 17, 2026); `deal` is the newest. */
+  deals?: PartyDeal[] | null;
 };
 
 /** A venue's offer for a regular crew: nothing to unlock, shown until `validUntil` (null: no end). */
@@ -55,6 +57,8 @@ export type CrewVenueOffer = {
 /** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
 export type PartyDeal = {
   place: string;
+  /** Which of the party's deals (servers from Dec 17, 2026). */
+  id?: string;
   /** null for a deal the spot always has: good whichever night they go. */
   night: string | null;
   offer: string;

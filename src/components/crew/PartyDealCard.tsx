@@ -43,7 +43,7 @@ export default function PartyDealCard({ deal, auth, crewName = "Our party", onDo
   const [error, setError] = useState("");
   const take = async () => {
     setBusy(true); setError("");
-    try { await run("takePartyDeal", auth, { time }); await onDone(); }
+    try { await run("takePartyDeal", auth, { time, dealId: deal.id || null }); await onDone(); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't take the deal."); }
     finally { setBusy(false); }
   };
@@ -56,7 +56,7 @@ export default function PartyDealCard({ deal, auth, crewName = "Our party", onDo
     ? `mailto:${deal.email}?subject=${encodeURIComponent(`${crewName}: ${deal.offer} (Leaf group)`)}&body=${encodeURIComponent(`Hi ${deal.place} team,\n\nWe're planning ${crewName} with Leaf and we'd like to book: ${deal.offer}.\n\nDate and time:${night ? ` ${night}, ` : " "}\nHow many of us:\n\nThanks!`)}`
     : null;
   return (
-    <section className="flex flex-col gap-3 rounded-[20px] border border-dashed px-4 py-4" style={{ borderColor: GOLD, background: "#1e1a0e" }} aria-label="Birthday deal">
+    <section className="flex w-full flex-col gap-3 rounded-[20px] border border-dashed px-4 py-4" style={{ borderColor: GOLD, background: "#1e1a0e" }} aria-label="Birthday deal">
       <div className="flex items-center gap-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fm-canvas" style={{ background: GOLD }}><Gift size={14} aria-hidden /></span>
         <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>
