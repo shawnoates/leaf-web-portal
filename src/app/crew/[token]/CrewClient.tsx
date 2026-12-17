@@ -227,7 +227,15 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // Sent by the person themself, so it's in their voice ("My birthday…" for the birthday person).
   const myId = members.find((m) => m.membershipId === me.membershipId)?.userId || "";
   const whose = party && party.birthdayOfId && party.birthdayOfId === myId ? "My birthday" : crew.name;
-  const inviteText = weekend
+  // A party whose night is set: the invite is to that night (the link opens it, and
+  // I'm in there marks them going), so it says when and where.
+  const setNight = party && !weekend ? open.find((c) => (c.state === "locked" || c.state === "booked") && c.chosenOption) || null : null;
+  const setDay = setNight?.chosenOption ? new Date(`${setNight.chosenOption.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+  const setAt = [setDay, setNight?.chosenOption?.time ? timeLabel(setNight.chosenOption.time) : null].filter(Boolean).join(", ");
+  const setPlace = setNight?.venue?.name || "";
+  const inviteText = setNight
+    ? `${whose} is ${setAt}${setPlace ? ` at ${setPlace}` : ""}. Tap to say you're in: ${me.inviteLink}`
+    : weekend
     ? `${whose} weekend is coming up and Leaf is helping plan it. Help me pick which plans you're in for: ${me.inviteLink}`
     : party
     ? `${whose} is coming up and Leaf is helping plan it. Help me pick where and when: ${me.inviteLink}`
@@ -718,7 +726,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               <section className="flex flex-col gap-3 rounded-[24px] border-2 bg-fm-card p-5" style={{ borderColor: "#f5c84b" }}>
                 <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: "#f5c84b" }}>Step 2 of 3 · Nobody&rsquo;s in yet</span>
                 <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-none">Send the invite</h2>
-                <p className="m-0 text-[14px] leading-snug text-fm-ink-2">Friends pick nights and spots from the link, no app. Leaf sends the vote as soon as one joins.</p>
+                <p className="m-0 text-[14px] leading-snug text-fm-ink-2">{setNight ? `Friends see ${setAt}${setPlace ? ` at ${setPlace}` : ""} from the link and say they're in, no app.` : "Friends pick nights and spots from the link, no app. Leaf sends the vote as soon as one joins."}</p>
                 {/* The text Messages opens with. */}
                 <p className="m-0 max-w-[92%] self-end rounded-[18px] rounded-br-[6px] bg-[#2b6cf0] px-3.5 py-2.5 text-[13px] leading-snug text-white [overflow-wrap:anywhere]">{inviteText}</p>
                 {onPhone && (
@@ -775,8 +783,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             {party && !party.keepGoing && me.status === "in" && me.inviteLink && !inviteFirst && (
               <div className="flex items-center gap-3 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold">Invite people</div>
-                  <div className="text-[12px] leading-snug text-fm-muted">Anyone with the link</div>
+                  <div className="truncate text-[15px] font-semibold">{setNight ? `Invite people to ${setDay.replace(/^\w+, /, "")}` : "Invite people"}</div>
+                  <div className="truncate text-[12px] leading-snug text-fm-muted">{setNight ? [setPlace, setNight.chosenOption?.time ? timeLabel(setNight.chosenOption.time) : null].filter(Boolean).join(" · ") || "Anyone with the link" : "Anyone with the link"}</div>
                 </div>
                 {onPhone && (
                   <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} onClick={() => logInvite("text")} aria-label="Text the invite" className="flex h-10 items-center gap-1.5 rounded-full bg-fm-accent px-4 text-[13px] font-bold text-fm-canvas">
