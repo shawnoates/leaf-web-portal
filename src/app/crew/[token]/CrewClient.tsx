@@ -593,6 +593,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         onSkip={me.isOwner && !crew.oneTime && crew.enabled !== false ? () => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id })) : undefined}
         onSitOut={!me.isOwner && me.status === "in" && !party ? (out) => act("skip", () => run("sitOutCrewRound", auth, { cycleId: c.cycleId, out })) : undefined}
         skipping={busy === "skip"}
+        onRsvp={(going) => act(going ? "in" : "out", () => run("crewRsvp", auth, { cycleId: c.cycleId, going }))}
+        rsvping={busy === "in" || busy === "out" ? busy : null}
       />
       );
     }),
@@ -718,7 +720,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-none">Send the invite</h2>
                 <p className="m-0 text-[14px] leading-snug text-fm-ink-2">Friends pick nights and spots from the link, no app. Leaf sends the vote as soon as one joins.</p>
                 {/* The text Messages opens with. */}
-                <p className="m-0 max-w-[92%] self-end rounded-[18px] rounded-br-[6px] bg-[#2b6cf0] px-3.5 py-2.5 text-[13px] leading-snug text-white">{inviteText}</p>
+                <p className="m-0 max-w-[92%] self-end rounded-[18px] rounded-br-[6px] bg-[#2b6cf0] px-3.5 py-2.5 text-[13px] leading-snug text-white [overflow-wrap:anywhere]">{inviteText}</p>
                 {onPhone && (
                   <a href={`sms:?&body=${encodeURIComponent(inviteText)}`} onClick={() => logInvite("text")} className="flex h-12 items-center justify-center gap-2 rounded-full bg-fm-accent text-[15px] font-bold text-fm-canvas">
                     <MessageCircle size={16} aria-hidden /> Text the invite

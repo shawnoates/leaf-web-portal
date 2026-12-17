@@ -158,7 +158,7 @@ export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNigh
 }
 
 /** A round in the works, in the carousel. Its sheet holds the full card (vote, RSVP, place, date). */
-export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean }) {
+export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null }) {
   // Skip this one, after a confirm: the organizer's calls the round off for
   // everyone (onSkip); a member's sits them out (onSitOut), and only calls it
   // off when fewer than 2 people are left.
@@ -229,7 +229,18 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
         }
         title={label || c.venue?.name || c.planTitle || (evening ? "The night" : "The plan")}
         sub={`${c.chosenOption?.time ? `${timeLabel(c.chosenOption.time)} · ` : ""}${label && c.venue?.name ? `${c.venue.name} · ` : ""}${going} going${c.myRsvp === "in" ? " · you're in" : c.myRsvp === "out" ? " · you're out" : ""}`}
-        action={needsYou ? "Are you in?" : evening ? "See the night" : "See the plan"}
+        // Not answered yet: answer right on the card (one tap), then See the night.
+        action={needsYou && onRsvp ? undefined : needsYou ? "Are you in?" : evening ? "See the night" : "See the plan"}
+        footer={needsYou && onRsvp ? (
+          <div onClick={(e) => e.stopPropagation()} className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={rsvping !== null} onClick={() => onRsvp(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-fm-accent px-4 text-sm font-bold text-fm-canvas disabled:opacity-60">
+              <Check size={15} strokeWidth={2.6} aria-hidden /> {rsvping === "in" ? "Saving…" : "I'm in"}
+            </button>
+            <button type="button" disabled={rsvping !== null} onClick={() => onRsvp(false)} className="flex min-h-11 items-center justify-center rounded-full border border-fm-line px-4 text-sm font-bold text-fm-ink disabled:opacity-60">
+              {rsvping === "out" ? "Saving…" : "Can't make it"}
+            </button>
+          </div>
+        ) : undefined}
         onOpen={onOpen}
       />
     );
