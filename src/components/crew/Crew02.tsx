@@ -232,13 +232,17 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
         // Not answered yet: answer right on the card (one tap), then See the night.
         action={needsYou && onRsvp ? undefined : needsYou ? "Are you in?" : evening ? "See the night" : "See the plan"}
         footer={needsYou && onRsvp ? (
-          <div onClick={(e) => e.stopPropagation()} className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={rsvping !== null} onClick={() => onRsvp(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-fm-accent px-4 text-sm font-bold text-fm-canvas disabled:opacity-60">
-              <Check size={15} strokeWidth={2.6} aria-hidden /> {rsvping === "in" ? "Saving…" : "I'm in"}
+          // Neither looks chosen (a filled I'm in read as already answered): an unanswered question.
+          <div onClick={(e) => e.stopPropagation()} role="group" aria-label="Are you in?" className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-fm-accent">Are you in?</span>
+            <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={rsvping !== null} onClick={() => onRsvp(true)} className="flex min-h-11 items-center justify-center rounded-full border border-fm-accent px-4 text-sm font-bold text-fm-accent hover:bg-fm-accent/10 disabled:opacity-60">
+              {rsvping === "in" ? "Saving…" : "I'm in"}
             </button>
             <button type="button" disabled={rsvping !== null} onClick={() => onRsvp(false)} className="flex min-h-11 items-center justify-center rounded-full border border-fm-line px-4 text-sm font-bold text-fm-ink disabled:opacity-60">
               {rsvping === "out" ? "Saving…" : "Can't make it"}
             </button>
+            </div>
           </div>
         ) : undefined}
         onOpen={onOpen}
