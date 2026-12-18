@@ -375,6 +375,11 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
         }
         title={label || c.venue?.name || c.planTitle || (evening ? "The night" : "The plan")}
         sub={`${c.chosenOption?.time ? `${timeLabel(c.chosenOption.time)} · ` : ""}${label && c.venue?.name ? `${c.venue.name} · ` : ""}${going} going${c.myRsvp === "in" ? " · you're in" : c.myRsvp === "out" ? " · you're out" : ""}`}
+        // A line about it: the happening's own words, else Google's summary of the place, else where it is.
+        detail={(() => {
+          const about = c.happening?.description || c.venueBlurb || (c.venue && !c.venue.fixed ? c.venue.address : null);
+          return about ? <span className="line-clamp-3 text-[13px] leading-snug text-fm-muted">{about}</span> : undefined;
+        })()}
         // Not answered yet: answer right on the card (one tap), then See the night.
         action={needsYou && onRsvp ? undefined : needsYou ? "Are you in?" : evening ? "See the night" : "See the plan"}
         footer={needsYou && onRsvp ? (

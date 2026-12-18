@@ -182,6 +182,8 @@ export type CycleView = {
   venueLocationId?: string | null;
   /** The place's photo (newer servers), for a set night's card. */
   venuePhoto?: string | null;
+  /** A set night's one line about its place (Google's summary; newer servers). */
+  venueBlurb?: string | null;
   /** A movie or event from the book: its days ('YYYY-MM-DD'), so the dates stay inside them. */
   eventWindow?: { start: string; end: string; kind: "movie" | "event"; title: string | null } | null;
   /** A movie night's real showtime and booking link, by date. */
