@@ -414,14 +414,25 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
   );
 }
 
-/** A week ahead on the crew's rhythm, in the carousel. Its sheet has Skip, the place and Add a plan. */
-export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing = false }: {
+/**
+ * A week ahead on the crew's rhythm, in the carousel. Tapping it (or Update
+ * preferences) opens the week's sheet: its place, and what you said about it.
+ * Top right: the organizer's Skip this week (asks first), or a member's I'm
+ * out this week; a skipped week's Undo.
+ */
+export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing = false, onSkip, onUndoSkip, onOut, topBusy = false }: {
   s: LineupSlot; onOpen: () => void;
   /** What you said about this week (Update preferences), read back. */
   mine?: { summary: string } | null;
   /** Update preferences: what this one week looks like for you. Members only. */
   onPrefs?: () => void; onUndoPrefs?: () => void; undoing?: boolean;
+  /** The organizer: skip the week for the crew, or undo a skip. */
+  onSkip?: () => void; onUndoSkip?: () => void;
+  /** A member: out all week (their note for it). */
+  onOut?: () => void;
+  topBusy?: boolean;
 }) {
+  const [confirmSkip, setConfirmSkip] = useState(false);
   // Its week (Mon–Sun), not a day: Leaf picks the night with the crew later.
   const d = new Date(`${s.date}T12:00:00`);
   const monday = new Date(d);
@@ -429,15 +440,26 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
   const md = (x: Date) => x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const day = `Week of ${md(monday)}`;
   const place = s.place ? (s.place.title || s.place.name) : null;
+  const top = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      disabled={topBusy}
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      className="-my-1 shrink-0 rounded-full border border-fm-line px-3 py-1 text-[12px] font-bold text-fm-ink hover:border-fm-ink-2 disabled:opacity-60"
+    >
+      {topBusy ? "…" : label}
+    </button>
+  );
   if (s.skipped) {
     return (
       <MiniCard
         tone="tentative"
         eyebrow={day}
+        badge={onUndoSkip ? top("Undo", onUndoSkip) : undefined}
         title="Skipped"
         sub="No night this week. Leaf picks up again the week after."
         // Its clay picture (public/friend-mode/weeks/skipped.webp) fills the
-        // card to the height of the weeks beside it; hidden until the file exists.
+        // card to the height of the weeks beside it.
         detail={
           <span className="flex flex-1 items-center justify-center py-2" aria-hidden>
             <img src="/friend-mode/weeks/skipped.webp" alt="" width={160} height={160}
@@ -445,11 +467,11 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
               onError={(e) => { e.currentTarget.style.display = "none"; }} />
           </span>
         }
-        action="Undo or add a plan"
         onOpen={onOpen}
       />
     );
   }
+  const outAllWeek = /^out all week$/i.test(mine?.summary || "");
   // What Leaf does next, so a week with nothing to do yet still says something:
   // the round starts (its place and a few nights to vote on), the vote runs
   // about two days (POLL_WINDOW_HOURS), then the night is set.
@@ -465,9 +487,19 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
     <MiniCard
       tone="tentative"
       eyebrow={day}
+      badge={confirmSkip ? undefined : onSkip ? top("Skip this week", () => setConfirmSkip(true)) : onOut && !outAllWeek ? top("I’m out this week", onOut) : undefined}
       title={place || "Leaf plans this one"}
       sub={place ? "Picked from the book. Nothing to do yet:" : "Nothing to do yet. Here's how it goes:"}
-      detail={
+      detail={confirmSkip ? (
+        <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-2 rounded-2xl border border-fm-danger/50 bg-fm-danger/10 p-3">
+          <span className="text-[14px] font-semibold text-fm-ink">Skip the {day.toLowerCase()} for everyone?</span>
+          <span className="text-[12px] text-fm-ink-2">No vote goes out. Leaf picks up again the week after.</span>
+          <div className="flex items-center gap-3">
+            <button type="button" disabled={topBusy} onClick={() => { onSkip?.(); setConfirmSkip(false); }} className="min-h-9 rounded-full border border-fm-line px-4 text-[13px] font-bold text-fm-ink disabled:opacity-60">Skip it</button>
+            <button type="button" onClick={() => setConfirmSkip(false)} className="min-h-9 text-[13px] text-fm-muted">Keep it</button>
+          </div>
+        </div>
+      ) : (
         <ol className="m-0 flex list-none flex-col p-0 pt-1">
           {steps.map(([when, what], i) => (
             <li key={i} className="flex gap-2.5">
@@ -482,12 +514,12 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
             </li>
           ))}
         </ol>
-      }
-      action={onPrefs ? undefined : place ? "Change the place, or skip" : "Pick the place yourself, or skip"}
+      )}
+      action={onPrefs ? undefined : place ? "Change the place, or skip" : "See the week"}
       footer={onPrefs ? (
         <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-2">
           {mine?.summary && (
-            // One line: tap it to see or change all of it in the box.
+            // One line: tap it to see or change all of it in the sheet.
             <div className="flex items-center gap-2 rounded-full bg-fm-accent/10 py-1.5 pl-2 pr-3">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Check size={12} strokeWidth={3} /></span>
               <button type="button" onClick={onPrefs} title={mine.summary} className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-fm-ink">
@@ -499,9 +531,6 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
           <button type="button" onClick={onPrefs} className={`flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold ${mine?.summary ? "border border-fm-line text-fm-ink" : "bg-fm-accent text-fm-canvas"}`}>
             Update preferences
           </button>
-          <button type="button" onClick={onOpen} className="min-h-9 text-[13px] text-fm-muted underline underline-offset-4">
-            {place ? "Skip or change the place" : "Skip or pick the place"}
-          </button>
         </div>
       ) : undefined}
       onOpen={onOpen}
@@ -512,52 +541,44 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
 /** Pills that start a week note: when it works, and what kind of night. */
 const WEEK_PILLS = ["Out Thursday", "Daytime works Tue/Wed", "Holiday vibes", "Only after 8", "Somewhere outside", "Keep it cheap", "Brunch", "Karaoke", "Out all week"];
 
-/** Update preferences on a week ahead: say how that one week looks, in your own words. */
-export function WeekPrefsSheet({ weekLabel, usual, initial = "", onSave, onClose }: {
-  weekLabel: string; usual?: string | null; initial?: string;
-  onSave: (text: string) => Promise<void>; onClose: () => void;
-}) {
+/** Update preferences on a week ahead: say how that one week looks, in your own words (in the week's sheet). */
+export function WeekPrefsForm({ initial = "", onSave }: { initial?: string; onSave: (text: string) => Promise<void> }) {
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const add = (p: string) => setText((t) => (t.trim() ? `${t.trim().replace(/[.,;]$/, "")}, ${p.toLowerCase()}` : p));
   return (
-    <Sheet02 title={`Tell Leaf about the ${weekLabel.toLowerCase()}`} sub={`Just this week.${usual ? ` Your usual (${usual}) stays the same.` : ""}`} onClose={onClose}>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!text.trim() || saving) return;
-          setSaving(true);
-          setErr("");
-          try { await onSave(text.trim()); } catch (x) { setErr(x instanceof Error ? x.message : "Something went wrong."); } finally { setSaving(false); }
-        }}
-      >
-        <label htmlFor="week-prefs" className="sr-only">How that week looks for you</label>
-        <textarea
-          id="week-prefs"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={3}
-          maxLength={500}
-          placeholder="I'm out Thursday, but I'm off Tue and Wed so lunch works. Something low-key."
-          className="w-full resize-none rounded-2xl border border-fm-line bg-fm-canvas px-4 py-3 text-[16px] leading-snug text-fm-ink placeholder:text-fm-muted focus:border-fm-accent focus:outline-none"
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {WEEK_PILLS.map((p) => (
-            <button key={p} type="button" onClick={() => add(p)} className="min-h-8 rounded-full border border-fm-line px-3 text-[13px] font-semibold text-fm-ink-2 hover:border-fm-ink-2">{p}</button>
-          ))}
-        </div>
-        {err && <p className="m-0 text-[13px] text-red-400">{err}</p>}
-        <div className="flex items-center gap-3">
-          <button type="submit" disabled={!text.trim() || saving} className="flex min-h-11 items-center justify-center rounded-full bg-fm-accent px-6 text-sm font-bold text-fm-canvas disabled:opacity-50">
-            {saving ? "Telling Leaf…" : "Tell Leaf"}
-          </button>
-          <button type="button" onClick={onClose} className="text-[13px] text-fm-muted underline">Not now</button>
-        </div>
-        <p className="m-0 text-[12px] text-fm-muted">Leaf weighs this with everyone else&rsquo;s when it picks the times and spots for that week&rsquo;s vote.</p>
-      </form>
-    </Sheet02>
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!text.trim() || saving) return;
+        setSaving(true);
+        setErr("");
+        try { await onSave(text.trim()); } catch (x) { setErr(x instanceof Error ? x.message : "Something went wrong."); } finally { setSaving(false); }
+      }}
+    >
+      <label htmlFor="week-prefs" className="sr-only">How that week looks for you</label>
+      <textarea
+        id="week-prefs"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={3}
+        maxLength={500}
+        placeholder="I'm out Thursday, but I'm off Tue and Wed so lunch works. Something low-key."
+        className="w-full resize-none rounded-2xl border border-fm-line bg-fm-canvas px-4 py-3 text-[16px] leading-snug text-fm-ink placeholder:text-fm-muted focus:border-fm-accent focus:outline-none"
+      />
+      <div className="flex flex-wrap gap-1.5">
+        {WEEK_PILLS.map((p) => (
+          <button key={p} type="button" onClick={() => add(p)} className="min-h-8 rounded-full border border-fm-line px-3 text-[13px] font-semibold text-fm-ink-2 hover:border-fm-ink-2">{p}</button>
+        ))}
+      </div>
+      {err && <p className="m-0 text-[13px] text-red-400">{err}</p>}
+      <button type="submit" disabled={!text.trim() || saving || text.trim() === initial.trim()} className="flex min-h-11 w-fit items-center justify-center rounded-full bg-fm-accent px-6 text-sm font-bold text-fm-canvas disabled:opacity-50">
+        {saving ? "Telling Leaf…" : "Tell Leaf"}
+      </button>
+      <p className="m-0 text-[12px] text-fm-muted">Just this week: your usual stays the same. Leaf weighs this with everyone else&rsquo;s when it picks the times and spots for that week&rsquo;s vote.</p>
+    </form>
   );
 }
 

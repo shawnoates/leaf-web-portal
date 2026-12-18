@@ -12,7 +12,7 @@
  */
 
 import { useState } from "react";
-import { Check, Play, X } from "lucide-react";
+import { Check, Play, Search, X } from "lucide-react";
 import { Button, Card, Eyebrow, Mono, useInApp } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { run, spotHref, type BookSpot, type CrewAuth, type LineupSlot } from "@/lib/crew";
@@ -34,7 +34,7 @@ function daysOf(b: BookSpot): { start: string; end: string } | null {
 }
 
 /** Does a happening reach this week (half a rhythm either side)? Same rule as the server's. */
-function fitsWeek(b: BookSpot, date: string, rhythmDays: number) {
+export function fitsWeek(b: BookSpot, date: string, rhythmDays: number) {
   const w = daysOf(b);
   if (!w) return true;
   const half = Math.floor(rhythmDays / 2);
@@ -42,7 +42,7 @@ function fitsWeek(b: BookSpot, date: string, rhythmDays: number) {
   return w.start <= shift(half) && w.end >= shift(-half);
 }
 
-function dayOf(ymd: string) {
+export function dayOf(ymd: string) {
   const d = new Date(`${ymd}T12:00:00`);
   return {
     month: d.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
@@ -169,17 +169,43 @@ export default function CrewLineup({ slots: allSlots, hideCycleIds = [], auth, c
 
 const isHappening = (b: BookSpot) => Boolean(daysOf(b) || b.planRepeats || (b.kind && b.kind !== "place"));
 
-/** The book's places and happenings that fit a week, one quick-view row each, and Use. */
-function BookPickSheet({ choices, when, isChosen, busy, onUse, onClose }: {
+/** A place from Google's search (searchCrewPlaces), not in the book yet. */
+export type FoundPlace = { placeId: string; name: string; address: string | null; shortAddress: string | null; category: string | null; rating: number | null; lat: number | null; lng: number | null };
+
+/**
+ * The book's places and happenings that fit a week, one quick-view row each,
+ * and Use. With `search`, a box on top: typing narrows the book, and Search
+ * looks up any place nearby on Google (Use adds it to the book first).
+ */
+export function BookPickSheet({ choices, when, isChosen, busy, onUse, onClose, search }: {
   choices: BookSpot[];
   when: string;
   isChosen: (b: BookSpot) => boolean;
   busy: boolean;
   onUse: (b: BookSpot) => void;
   onClose: () => void;
+  search?: { find: (q: string) => Promise<{ results: FoundPlace[]; limited?: boolean }>; onUse: (p: FoundPlace) => void };
 }) {
   const inApp = useInApp();
   const [filter, setFilter] = useState<string>("All");
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<FoundPlace[] | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [findNote, setFindNote] = useState("");
+  const find = async () => {
+    if (!search || q.trim().length < 2 || finding) return;
+    setFinding(true);
+    setFindNote("");
+    try {
+      const r = await search.find(q.trim());
+      const inBook = new Set(choices.map((b) => b.name.toLowerCase()));
+      setFound(r.results.filter((p) => !inBook.has(p.name.toLowerCase())));
+      if (r.limited) setFindNote("This crew has used today's searches. More tomorrow.");
+    } catch (e) {
+      setFound([]);
+      setFindNote(e instanceof Error ? e.message : "Search isn't working right now.");
+    } finally { setFinding(false); }
+  };
   const happenings = choices.filter(isHappening).length;
   const places = choices.length - happenings;
   // The book's own tags, most used first: a few filters past All and Happenings.
@@ -187,27 +213,50 @@ function BookPickSheet({ choices, when, isChosen, busy, onUse, onClose }: {
   for (const b of choices) for (const t of b.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
   const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
   const filters = ["All", ...(happenings ? ["Happenings"] : []), ...tags];
-  const shown = choices.filter((b) => filter === "All" || (filter === "Happenings" ? isHappening(b) : (b.tags || []).includes(filter)));
+  const typed = q.trim().toLowerCase();
+  const shown = choices
+    .filter((b) => filter === "All" || (filter === "Happenings" ? isHappening(b) : (b.tags || []).includes(filter)))
+    .filter((b) => !typed || [b.name, b.eventTitle, b.plan?.title, b.neighborhood, b.category].some((t) => (t || "").toLowerCase().includes(typed)));
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="From the book"
+        aria-label={search ? "Choose the place" : "From the book"}
         className="flex max-h-[80vh] w-full max-w-md flex-col rounded-t-3xl border border-fm-line bg-fm-surface sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-3 px-5 pb-2 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-lg font-semibold">From the book</div>
+              <div className="text-lg font-semibold">{search ? "Choose the place" : "From the book"}</div>
               <div className="text-[13px] text-fm-muted">
                 For {when}{choices.length ? ` · ${[places && count(places, "place", "places"), happenings && count(happenings, "happening", "happenings")].filter(Boolean).join(", ")}` : ""}
               </div>
             </div>
             <button type="button" aria-label="Close" className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fm-card text-fm-ink hover:bg-fm-line" onClick={onClose}><X size={20} strokeWidth={2.2} aria-hidden /></button>
           </div>
+          {search && (
+            <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void find(); }}>
+              <label className="flex min-h-11 flex-1 items-center gap-2 rounded-full border border-fm-line bg-fm-canvas px-4 focus-within:border-fm-accent">
+                <Search size={16} className="shrink-0 text-fm-muted" aria-hidden />
+                <span className="sr-only">Search the book or any place</span>
+                <input
+                  value={q}
+                  onChange={(e) => { setQ(e.target.value); setFound(null); setFindNote(""); }}
+                  placeholder="Search the book or any place"
+                  enterKeyHint="search"
+                  className="min-w-0 flex-1 bg-transparent text-[16px] text-fm-ink placeholder:text-fm-muted focus:outline-none"
+                />
+              </label>
+              {q.trim().length >= 2 && (
+                <button type="submit" disabled={finding} className="min-h-11 shrink-0 rounded-full border border-fm-line px-4 text-[13px] font-bold text-fm-ink hover:border-fm-ink-2 disabled:opacity-50">
+                  {finding ? "Looking…" : "Search"}
+                </button>
+              )}
+            </form>
+          )}
           {filters.length > 1 && (
             <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1">
               {filters.map((f) => (
@@ -271,8 +320,32 @@ function BookPickSheet({ choices, when, isChosen, busy, onUse, onClose }: {
               </li>
             );
           })}
-          {!choices.length && (
-            <li className="py-3 text-sm text-fm-muted">Nothing in the book for this week yet. Add a place or a happening, then pick it here.</li>
+          {!shown.length && !found && (
+            <li className="py-3 text-sm text-fm-muted">
+              {typed && search ? "Nothing in the book by that name. Tap Search to look for any place nearby."
+                : search ? "Nothing in the book for this week yet. Search for any place above."
+                : "Nothing in the book for this week yet. Add a place or a happening, then pick it here."}
+            </li>
+          )}
+          {search && found && (
+            <>
+              <li className="pb-1 pt-4"><Mono className="text-[11px] text-fm-muted">Any place nearby</Mono></li>
+              {found.map((p) => (
+                <li key={p.placeId} className="flex items-center gap-3 border-t border-fm-line-dim py-2.5">
+                  <span aria-hidden className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] border border-fm-line bg-fm-card font-fm-serif text-[24px] text-fm-knob">{p.name.charAt(0)}</span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-[15px] font-semibold text-fm-ink">{p.name}</span>
+                    <span className="truncate text-xs text-fm-muted">{[p.shortAddress || p.address, p.category, p.rating ? `${p.rating.toFixed(1)}★` : null].filter(Boolean).join(" · ")}</span>
+                    <span className="text-[11px] text-fm-muted">Adds it to the book</span>
+                  </div>
+                  <button type="button" disabled={busy} onClick={() => search.onUse(p)} className="shrink-0 rounded-full border border-fm-line px-3.5 py-1.5 text-[13px] font-bold text-fm-ink hover:border-fm-ink-2 disabled:opacity-50">
+                    Use
+                  </button>
+                </li>
+              ))}
+              {!found.length && <li className="py-3 text-sm text-fm-muted">{findNote || "Nothing nearby matched. Try other words."}</li>}
+              {found.length > 0 && findNote && <li className="py-2 text-xs text-fm-muted">{findNote}</li>}
+            </>
           )}
         </ul>
       </div>

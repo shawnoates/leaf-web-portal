@@ -27,7 +27,6 @@ import {
 } from "@/components/crew/CrewShell";
 import { LeafPerks } from "@/components/crew/LeafPerks";
 import ProposeNight from "@/components/crew/ProposeNight";
-import CrewLineup from "@/components/crew/CrewLineup";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
 import CrewMoneyCard from "@/components/crew/CrewMoneyCard";
@@ -40,7 +39,8 @@ import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, WeekPrefsSheet } from "@/components/crew/Crew02";
+import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
+import WeekSheet from "@/components/crew/WeekSheet";
 
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import PhoneVerificationModal from "@/components/PhoneVerificationModal";
@@ -196,7 +196,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [lastOpen, setLastOpen] = useState(false);
   const [slotOpen, setSlotOpen] = useState<string | null>(null);
   // Update preferences on a week ahead: the week's date, while its box is open.
-  const [weekPrefsOpen, setWeekPrefsOpen] = useState<string | null>(null);
   const [pulseOpen, setPulseOpen] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -612,15 +611,21 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         const monday = mondayYmd(t.week.date);
         const mine = (me.weekPrefs || []).find((w) => w.week === monday) || null;
         const canTell = !party && me.status === "in" && !t.week.skipped;
+        const lineupEdit = (action: "skip" | "unskip") => void act(`lineup-${t.week.date}`, () => run("editCrewLineup", auth, { calendarId: crew.id, date: t.week.date, action }));
         return (
           <WeekMini
             key={t.week.date}
             s={t.week}
             onOpen={() => setSlotOpen(t.week.date)}
             mine={mine}
-            onPrefs={canTell ? () => setWeekPrefsOpen(t.week.date) : undefined}
+            onPrefs={canTell ? () => setSlotOpen(t.week.date) : undefined}
             onUndoPrefs={() => void act(`week-${monday}`, () => run("crewWeekPrefs", auth, { week: monday, text: "" }))}
             undoing={busy === `week-${monday}`}
+            // The organizer skips the week for the crew; a member is out all week (their note for it).
+            onSkip={me.isOwner && !party ? () => lineupEdit("skip") : undefined}
+            onUndoSkip={me.isOwner && !party ? () => lineupEdit("unskip") : undefined}
+            onOut={!me.isOwner && canTell ? () => void act(`week-${monday}`, () => run("crewWeekPrefs", auth, { week: monday, text: "Out all week" })) : undefined}
+            topBusy={busy === `lineup-${t.week.date}` || busy === `week-${monday}`}
           />
         );
       }
@@ -1421,40 +1426,28 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         </Sheet02>
       )}
 
-      {weekPrefsOpen && (() => {
-        const monday = mondayYmd(weekPrefsOpen);
-        const label = `Week of ${new Date(`${monday}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+      {/* A week ahead, in one sheet: its plan (the organizer picks the place), then what you said about it. */}
+      {slotOpen && (() => {
+        const slot = crew.lineup?.find((s) => s.date === slotOpen);
+        if (!slot) return null;
+        const monday = mondayYmd(slot.date);
         return (
-          <WeekPrefsSheet
-            weekLabel={label}
-            initial={(me.weekPrefs || []).find((w) => w.week === monday)?.text || ""}
-            onClose={() => setWeekPrefsOpen(null)}
-            onSave={async (text) => {
-              await run("crewWeekPrefs", auth, { week: monday, text });
-              setWeekPrefsOpen(null);
-              await reload();
-            }}
-          />
-        );
-      })()}
-
-      {/* A week ahead: skip it, pick its place from the book, or add a plan. */}
-      {slotOpen && crew.lineup?.some((s) => s.date === slotOpen) && (
-        <Sheet02 title="A week ahead" onClose={() => setSlotOpen(null)}>
-          <CrewLineup
-            slots={crew.lineup.filter((s) => s.date === slotOpen)}
+          <WeekSheet
+            slot={slot}
+            monday={monday}
             auth={auth}
             calendarId={crew.id}
             isOwner={me.isOwner}
-            book={[...happenings, ...book]}
-            names={names}
             fixedPlace={Boolean(fixedPlace)}
+            book={[...happenings, ...book]}
             rhythmDays={crew.rhythmDays || 7}
-            onAddPlan={(date) => { setSlotOpen(null); setProposeDate(date); setProposeVenue(null); setProposing(true); }}
+            mine={(me.weekPrefs || []).find((w) => w.week === monday) || null}
+            canTell={!party && me.status === "in" && !slot.skipped}
+            onClose={() => setSlotOpen(null)}
             onChanged={reload}
           />
-        </Sheet02>
-      )}
+        );
+      })()}
 
       {proposing && (
         <Sheet02 title="Add a plan" sub="Your place and your dates. Leaf asks the crew." onClose={() => setProposing(false)}>
