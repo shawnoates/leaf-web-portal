@@ -37,6 +37,8 @@ export type PartyInfo = {
 
 /** A venue's offer for a regular crew: nothing to unlock, shown until `validUntil` (null: no end). */
 export type CrewVenueOffer = {
+  /** Which of the crew's offers (servers from Dec 18, 2026, when a crew could have several). */
+  id?: string;
   place: string;
   offer: string;
   terms: string | null;
@@ -392,6 +394,8 @@ export type CrewPage = {
     lastOneTime?: { happened: boolean; venue: string | null; at: string | { iso: string } | null } | null;
     /** A venue's offer for this crew (admin sends it), while it lasts: everyone who's in sees it. */
     venueOffer?: CrewVenueOffer | null;
+    /** Every venue offer still running, newest first (servers from Dec 18, 2026); `venueOffer` is the newest. */
+    venueOffers?: CrewVenueOffer[] | null;
     /**
      * A birthday party (/birthday): the page shows the party, not a crew.
      * `keepGoing`: the night happened and the birthday person can make it a

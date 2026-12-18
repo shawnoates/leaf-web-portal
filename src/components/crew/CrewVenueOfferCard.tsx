@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Gift } from "lucide-react";
 import { run, type CrewAuth, type CrewVenueOffer } from "@/lib/crew";
 
@@ -40,7 +40,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
     : null;
   const want = async () => {
     setBusy(true); setError("");
-    try { await run("wantCrewOffer", auth, { when, size: Number(size), note: note.trim() || null, email: email.trim() || null, phone: phone.trim() || null }); await onDone(); }
+    try { await run("wantCrewOffer", auth, { entryId: offer.id || null, when, size: Number(size), note: note.trim() || null, email: email.trim() || null, phone: phone.trim() || null }); await onDone(); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't send that. Try again."); }
     finally { setBusy(false); }
   };
@@ -53,7 +53,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
     ? `mailto:${offer.email}?subject=${encodeURIComponent(`${crewName}: ${offer.offer} (Leaf group)`)}&body=${encodeURIComponent(`Hi ${offer.place} team,\n\nWe're ${crewName}, a group planning with Leaf, and we'd like to book: ${offer.offer}.\n\nDate and time:\nHow many of us:\n\nThanks!`)}`
     : null;
   return (
-    <section className="flex flex-col gap-3 rounded-[20px] border border-dashed px-4 py-4" style={{ borderColor: GOLD, background: "#1e1a0e" }} aria-label="Deal for your crew">
+    <section className="flex h-full flex-col gap-3 rounded-[20px] border border-dashed px-4 py-4" style={{ borderColor: GOLD, background: "#1e1a0e" }} aria-label={`Deal for your crew at ${offer.place}`}>
       <div className="flex items-center gap-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fm-canvas" style={{ background: GOLD }}><Gift size={14} aria-hidden /></span>
         <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>
@@ -143,6 +143,56 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
           )}
         </>
       )}
+    </section>
+  );
+}
+
+type CardProps = Omit<Parameters<typeof CrewVenueOfferCard>[0], "offer">;
+
+/**
+ * The crew's venue offers. One shows as a single card; several sit side by
+ * side to swipe through, newest first, with dots for where you are. An offer
+ * leaves when it ends or its place leaves the book (the server drops it).
+ */
+export function CrewVenueOffers({ offers, ...card }: { offers: CrewVenueOffer[] } & CardProps) {
+  const row = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  if (!offers.length) return null;
+  if (offers.length === 1) return <CrewVenueOfferCard offer={offers[0]} {...card} />;
+  const onScroll = () => {
+    const el = row.current;
+    if (!el) return;
+    // The card whose middle is nearest the row's middle.
+    const mid = el.scrollLeft + el.clientWidth / 2;
+    let best = 0;
+    for (let i = 0; i < el.children.length; i += 1) {
+      const c = el.children[i] as HTMLElement;
+      const b = el.children[best] as HTMLElement;
+      if (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid)) best = i;
+    }
+    setAt(best);
+  };
+  const go = (i: number) => {
+    const el = row.current;
+    const c = el?.children[i] as HTMLElement | undefined;
+    if (el && c) el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: "smooth" });
+  };
+  return (
+    <section className="flex min-w-0 flex-col gap-2" aria-label={`${offers.length} deals for your crew`} aria-roledescription="carousel">
+      <div ref={row} onScroll={onScroll} className="relative flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {offers.map((o, i) => (
+          <div key={o.id || `${o.place}:${i}`} className="w-[88%] shrink-0 snap-center sm:w-[70%]" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${offers.length}`}>
+            <CrewVenueOfferCard offer={o} {...card} />
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-center gap-1.5">
+        {offers.map((o, i) => (
+          <button key={o.id || `${o.place}:${i}`} type="button" onClick={() => go(i)} aria-label={`Deal ${i + 1} of ${offers.length}: ${o.place}`} aria-current={i === at} className="flex h-6 w-6 items-center justify-center">
+            <span className="block h-1.5 rounded-full transition-all" style={{ width: i === at ? 18 : 6, background: i === at ? GOLD : "rgba(245,200,76,0.35)" }} />
+          </button>
+        ))}
+      </div>
     </section>
   );
 }
