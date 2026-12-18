@@ -238,7 +238,7 @@ function ClaimSheet({ auth, perk, payTo, onClose, onDone }: { auth: CrewAuth; pe
   return (
     <Sheet title={`Get your ${perk.perk.toLowerCase()} back`} onClose={onClose}>
       <p className="m-0 text-sm text-fm-ink-2">Leaf pays back the receipt, up to {money(perk.capCents)} for each person who checked in{perk.night?.place ? ` at ${perk.night.place}` : ""}, {total(perk)} at most.</p>
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+      <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
       <button type="button" onClick={() => fileRef.current?.click()} className="flex h-12 items-center justify-center rounded-xl border border-dashed border-fm-line text-sm text-fm-ink-2">
         {photo ? `🧾 ${photo.name}` : "📷 Add the receipt"}
       </button>

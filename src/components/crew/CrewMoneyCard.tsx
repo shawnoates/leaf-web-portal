@@ -187,7 +187,7 @@ export default function CrewMoneyCard({
         <div className="mt-4 flex flex-wrap gap-2">
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-fm-ink px-4 py-2.5 text-sm font-semibold text-fm-canvas">
             <Camera size={16} aria-hidden /> {busy === "upload" ? "Reading it…" : "Upload the receipt"}
-            <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+            <input type="file" accept="image/*" className="sr-only" disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
           </label>
           <Button small kind="ghost" onClick={() => setTyping(true)}>Type the total</Button>
         </div>
