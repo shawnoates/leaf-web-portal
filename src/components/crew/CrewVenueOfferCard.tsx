@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Gift } from "lucide-react";
-import { run, type CrewAuth, type CrewVenueOffer } from "@/lib/crew";
+import { Gift, Tag } from "lucide-react";
+import { run, type CrewAuth, type CrewPlaceDeal, type CrewVenueOffer } from "@/lib/crew";
 
 const GOLD = "#f5c84c";
 const cta = "flex h-11 w-full items-center justify-center rounded-full px-5 text-[14px] font-extrabold text-fm-canvas disabled:opacity-60 sm:w-auto sm:self-start";
@@ -147,18 +147,46 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
   );
 }
 
+/**
+ * A standard deal: what a place in the book publishes for anyone. Leaf found
+ * it on the web and nobody at the place agreed to it with Leaf, so it says so.
+ */
+function CrewPlaceDealCard({ deal }: { deal: CrewPlaceDeal }) {
+  const until = deal.expiresAt ? new Date(deal.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
+  const site = deal.source && /^https?:\/\//i.test(deal.source) ? deal.source : null;
+  return (
+    <section className="flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim px-4 py-4" aria-label={`Deal at ${deal.place}`}>
+      <div className="flex items-center gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">In your book{until ? ` · listed until ${until}` : ""}</span>
+      </div>
+      <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{deal.place}</b>
+      <span className="text-[16px] leading-snug text-fm-ink first-letter:uppercase">{deal.text}</span>
+      {deal.detail && <span className="text-[14px] leading-snug text-fm-ink-2">{deal.detail}</span>}
+      <span className="text-[12.5px] leading-snug text-fm-ink-2">
+        Leaf found this on {site ? <a className="underline" href={site} target="_blank" rel="noreferrer">their site</a> : "the web"}. It&rsquo;s {deal.place}&rsquo;s own deal, so check with them before you go.
+      </span>
+    </section>
+  );
+}
+
 type CardProps = Omit<Parameters<typeof CrewVenueOfferCard>[0], "offer">;
 
 /**
- * The crew's venue offers. One shows as a single card; several sit side by
- * side to swipe through, newest first, with dots for where you are. An offer
- * leaves when it ends or its place leaves the book (the server drops it).
+ * The crew's deals: the offers a place agreed with Leaf first (newest first),
+ * then the standard deals at places in the book. One shows as a single card;
+ * several sit side by side to swipe through, with dots for where you are.
+ * Each leaves when it ends or its place leaves the book (the server drops it).
  */
-export function CrewVenueOffers({ offers, ...card }: { offers: CrewVenueOffer[] } & CardProps) {
+export function CrewVenueOffers({ offers, deals = [], ...card }: { offers: CrewVenueOffer[]; deals?: CrewPlaceDeal[] } & CardProps) {
   const row = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
-  if (!offers.length) return null;
-  if (offers.length === 1) return <CrewVenueOfferCard offer={offers[0]} {...card} />;
+  const slides = [
+    ...offers.map((o, i) => ({ key: `o:${o.id || `${o.place}:${i}`}`, place: o.place, node: <CrewVenueOfferCard offer={o} {...card} /> })),
+    ...deals.map((d) => ({ key: `d:${d.id}`, place: d.place, node: <CrewPlaceDealCard deal={d} /> })),
+  ];
+  if (!slides.length) return null;
+  if (slides.length === 1) return slides[0].node;
   const onScroll = () => {
     const el = row.current;
     if (!el) return;
@@ -178,17 +206,17 @@ export function CrewVenueOffers({ offers, ...card }: { offers: CrewVenueOffer[] 
     if (el && c) el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: "smooth" });
   };
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={`${offers.length} deals for your crew`} aria-roledescription="carousel">
+    <section className="flex min-w-0 flex-col gap-2" aria-label={`${slides.length} deals for your crew`} aria-roledescription="carousel">
       <div ref={row} onScroll={onScroll} className="relative flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {offers.map((o, i) => (
-          <div key={o.id || `${o.place}:${i}`} className="w-[88%] shrink-0 snap-center sm:w-[70%]" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${offers.length}`}>
-            <CrewVenueOfferCard offer={o} {...card} />
+        {slides.map((s, i) => (
+          <div key={s.key} className="w-[88%] shrink-0 snap-center sm:w-[70%]" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`}>
+            {s.node}
           </div>
         ))}
       </div>
       <div className="flex items-center justify-center gap-1.5">
-        {offers.map((o, i) => (
-          <button key={o.id || `${o.place}:${i}`} type="button" onClick={() => go(i)} aria-label={`Deal ${i + 1} of ${offers.length}: ${o.place}`} aria-current={i === at} className="flex h-6 w-6 items-center justify-center">
+        {slides.map((s, i) => (
+          <button key={s.key} type="button" onClick={() => go(i)} aria-label={`Deal ${i + 1} of ${slides.length}: ${s.place}`} aria-current={i === at} className="flex h-6 w-6 items-center justify-center">
             <span className="block h-1.5 rounded-full transition-all" style={{ width: i === at ? 18 : 6, background: i === at ? GOLD : "rgba(245,200,76,0.35)" }} />
           </button>
         ))}

@@ -56,6 +56,12 @@ export type CrewVenueOffer = {
   handoff?: { note: string; payUrl: string | null; contact: string | null; at: string | null; /** The place has their booking and payment. */ bookedAt?: string | null } | null;
 };
 
+/**
+ * A deal a place in the book publishes for anyone (a happy hour, a weekly special), found on the web
+ * and saved by Leaf's team. Nobody at the place agreed to it with Leaf, so the card says to check with them.
+ */
+export type CrewPlaceDeal = { id: string; place: string; text: string; detail: string | null; source: string | null; expiresAt: string | null };
+
 /** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
 export type PartyDeal = {
   place: string;
@@ -396,6 +402,8 @@ export type CrewPage = {
     venueOffer?: CrewVenueOffer | null;
     /** Every venue offer still running, newest first (servers from Dec 18, 2026); `venueOffer` is the newest. */
     venueOffers?: CrewVenueOffer[] | null;
+    /** Standard deals at places in the book, while they last (servers from Dec 18, 2026). */
+    placeDeals?: CrewPlaceDeal[] | null;
     /**
      * A birthday party (/birthday): the page shows the party, not a crew.
      * `keepGoing`: the night happened and the birthday person can make it a
