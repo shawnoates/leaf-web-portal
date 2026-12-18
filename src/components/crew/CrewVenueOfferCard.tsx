@@ -151,14 +151,14 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
  * A standard deal: what a place in the book publishes for anyone. Leaf found
  * it on the web and nobody at the place agreed to it with Leaf, so it says so.
  */
-function CrewPlaceDealCard({ deal }: { deal: CrewPlaceDeal }) {
+function CrewPlaceDealCard({ deal, label = "In your book" }: { deal: CrewPlaceDeal; label?: string }) {
   const until = deal.expiresAt ? new Date(deal.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
   const site = deal.source && /^https?:\/\//i.test(deal.source) ? deal.source : null;
   return (
     <section className="flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim px-4 py-4" aria-label={`Deal at ${deal.place}`}>
       <div className="flex items-center gap-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
-        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">In your book{until ? ` · listed until ${until}` : ""}</span>
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">{label}{until ? ` · listed until ${until}` : ""}</span>
       </div>
       <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{deal.place}</b>
       <span className="text-[16px] leading-snug text-fm-ink first-letter:uppercase">{deal.text}</span>
@@ -178,12 +178,12 @@ type CardProps = Omit<Parameters<typeof CrewVenueOfferCard>[0], "offer">;
  * several sit side by side to swipe through, with dots for where you are.
  * Each leaves when it ends or its place leaves the book (the server drops it).
  */
-export function CrewVenueOffers({ offers, deals = [], ...card }: { offers: CrewVenueOffer[]; deals?: CrewPlaceDeal[] } & CardProps) {
+export function CrewVenueOffers({ offers, deals = [], dealLabel, ...card }: { offers: CrewVenueOffer[]; deals?: CrewPlaceDeal[]; /** Over a standard deal's card (a party says "one of your spots"). */ dealLabel?: string } & CardProps) {
   const row = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const slides = [
     ...offers.map((o, i) => ({ key: `o:${o.id || `${o.place}:${i}`}`, place: o.place, node: <CrewVenueOfferCard offer={o} {...card} /> })),
-    ...deals.map((d) => ({ key: `d:${d.id}`, place: d.place, node: <CrewPlaceDealCard deal={d} /> })),
+    ...deals.map((d) => ({ key: `d:${d.id}`, place: d.place, node: <CrewPlaceDealCard deal={d} label={dealLabel} /> })),
   ];
   if (!slides.length) return null;
   if (slides.length === 1) return slides[0].node;

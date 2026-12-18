@@ -886,6 +886,14 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             );
           })()}
 
+          {/* Standard deals at the party's spots (what the place publishes for anyone): everyone in sees them. */}
+          {party && !party.keepGoing && me.status === "in" && (crew.placeDeals?.length ?? 0) > 0 && (
+            <section className="flex flex-col gap-3 lg:gap-4">
+              <SectionTitle>{crew.placeDeals!.length > 1 ? "Deals at your spots" : "A deal at one of your spots"}</SectionTitle>
+              <CrewVenueOffers offers={[]} deals={crew.placeDeals!} dealLabel="One of your spots" crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!(me.hasBookingPhone ?? me.hasPhone)} onDone={() => reload()} />
+            </section>
+          )}
+
           {/* One ask at a time under the carousel. */}
           {ask}
           {askDone && askReceipt && (
