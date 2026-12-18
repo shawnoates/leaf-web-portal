@@ -499,6 +499,9 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
           <button type="button" onClick={onPrefs} className={`flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold ${mine?.summary ? "border border-fm-line text-fm-ink" : "bg-fm-accent text-fm-canvas"}`}>
             Update preferences
           </button>
+          <button type="button" onClick={onOpen} className="min-h-9 text-[13px] text-fm-muted underline underline-offset-4">
+            {place ? "Skip or change the place" : "Skip or pick the place"}
+          </button>
         </div>
       ) : undefined}
       onOpen={onOpen}
