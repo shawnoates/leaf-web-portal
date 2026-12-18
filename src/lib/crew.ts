@@ -399,7 +399,7 @@ export type CrewPage = {
      */
     party?: PartyInfo | null;
   };
-  me: Member & { isOwner: boolean; token: string; rhythmDays?: number | null; smsOptIn?: boolean; hasPhone?: boolean; hasEmail?: boolean; phoneLast4?: string | null; calendarSynced?: boolean; inviteLink?: string | null; needsSeed?: boolean; needsPace?: boolean; tellLeafAsk?: "member" | "organizer" | null; question?: QuickQuestion | null; hostTurn?: { kind: "now"; cycleId: string; canPass: boolean } | { kind: "next" } | { kind: "skipped" } | null; hiddenTips?: string[]; bookNudges?: boolean;
+  me: Member & { isOwner: boolean; token: string; rhythmDays?: number | null; smsOptIn?: boolean; hasPhone?: boolean; hasEmail?: boolean; /** A phone for a booking: their own or one given before. Absent on an older server. */ hasBookingPhone?: boolean; phoneLast4?: string | null; calendarSynced?: boolean; inviteLink?: string | null; needsSeed?: boolean; needsPace?: boolean; tellLeafAsk?: "member" | "organizer" | null; question?: QuickQuestion | null; hostTurn?: { kind: "now"; cycleId: string; canPass: boolean } | { kind: "next" } | { kind: "skipped" } | null; hiddenTips?: string[]; bookNudges?: boolean;
     /** Birthdays on: their own "where do you want to go?" (pickBirthdayPlace), and whether Leaf knows their birthday. */
     birthdayAsk?: { date: string } | null; needsBirthday?: boolean };
   members: Member[];
