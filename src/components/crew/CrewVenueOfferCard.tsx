@@ -17,8 +17,8 @@ const cta = "flex h-11 w-full items-center justify-center rounded-full px-5 text
  * none; Leaf confirms with the place, then this card shows what was confirmed
  * and the place's own page to pay on. Leaf never takes card details.
  */
-const field = "h-11 w-full rounded-xl border border-fm-line-dim bg-transparent px-3 text-[15px] text-fm-ink placeholder:text-fm-ink-2/60";
-const lbl = "flex flex-col gap-1 text-[12px] font-semibold text-fm-ink-2";
+const field = "box-border block h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-fm-line-dim bg-transparent px-3 text-[15px] text-fm-ink placeholder:text-fm-ink-2/60";
+const lbl = "flex min-w-0 flex-col gap-1 text-[12px] font-semibold text-fm-ink-2";
 const nightOf = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
 export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEmail, needPhone, onDone }: {
@@ -60,7 +60,9 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
           Deal for your crew{until ? ` · until ${until}` : ""}
         </span>
       </div>
-      <b className="font-fm-serif text-[26px] font-normal leading-[1.08] text-fm-ink">{offer.offer} at {offer.place}</b>
+      {/* The place first, as on a party's deal card, then what they're giving. */}
+      <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{offer.place}</b>
+      <span className="text-[16px] leading-snug text-fm-ink first-letter:uppercase">{offer.offer}</span>
       {offer.terms && (
         <p className="m-0 rounded-xl border border-fm-line-dim px-3 py-2 text-[13px] leading-snug text-fm-ink-2"><span className="font-bold" style={{ color: GOLD }}>Fine print · </span>{offer.terms}</p>
       )}
@@ -101,7 +103,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
           </>
         ) : (
           <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void want(); }}>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
               <label className={lbl}>Which night
                 <input type="date" required className={field} value={when} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => setWhen(e.target.value)} />
               </label>
