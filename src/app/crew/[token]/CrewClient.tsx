@@ -40,7 +40,8 @@ import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import CrewVenueOfferCard from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
+import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, WeekPrefsSheet } from "@/components/crew/Crew02";
+
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import PhoneVerificationModal from "@/components/PhoneVerificationModal";
 import { FriendModeSwitch } from "@/components/crew/FriendModeGlyphs";
@@ -51,6 +52,13 @@ import {
   type BookSpot, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
   type CrewAddOn, type CrewSplit, type LastNight, type QuickQuestion, type CrewAnswer,
 } from "@/lib/crew";
+
+/** The Monday of a date's week, 'YYYY-MM-DD' (a week's notes are kept by it). */
+function mondayYmd(ymd: string): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
 
 /**
  * The app's "Choose from contacts" link. It carries who's already in, invited
@@ -185,6 +193,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [sheetCycle, setSheetCycle] = useState<string | null>(null);
   const [lastOpen, setLastOpen] = useState(false);
   const [slotOpen, setSlotOpen] = useState<string | null>(null);
+  // Update preferences on a week ahead: the week's date, while its box is open.
+  const [weekPrefsOpen, setWeekPrefsOpen] = useState<string | null>(null);
   const [pulseOpen, setPulseOpen] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -588,7 +598,22 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const upNext = [
     lastOneTimeCard,
     ...timeline.map((t) => {
-      if ("week" in t) return <WeekMini key={t.week.date} s={t.week} onOpen={() => setSlotOpen(t.week.date)} />;
+      if ("week" in t) {
+        const monday = mondayYmd(t.week.date);
+        const mine = (me.weekPrefs || []).find((w) => w.week === monday) || null;
+        const canTell = !party && me.status === "in" && !t.week.skipped;
+        return (
+          <WeekMini
+            key={t.week.date}
+            s={t.week}
+            onOpen={() => setSlotOpen(t.week.date)}
+            mine={mine}
+            onPrefs={canTell ? () => setWeekPrefsOpen(t.week.date) : undefined}
+            onUndoPrefs={() => void act(`week-${monday}`, () => run("crewWeekPrefs", auth, { week: monday, text: "" }))}
+            undoing={busy === `week-${monday}`}
+          />
+        );
+      }
       const c = t.round;
       return (
       <RoundMini
@@ -1377,6 +1402,23 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           />
         </Sheet02>
       )}
+
+      {weekPrefsOpen && (() => {
+        const monday = mondayYmd(weekPrefsOpen);
+        const label = `Week of ${new Date(`${monday}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+        return (
+          <WeekPrefsSheet
+            weekLabel={label}
+            initial={(me.weekPrefs || []).find((w) => w.week === monday)?.text || ""}
+            onClose={() => setWeekPrefsOpen(null)}
+            onSave={async (text) => {
+              await run("crewWeekPrefs", auth, { week: monday, text });
+              setWeekPrefsOpen(null);
+              await reload();
+            }}
+          />
+        );
+      })()}
 
       {/* A week ahead: skip it, pick its place from the book, or add a plan. */}
       {slotOpen && crew.lineup?.some((s) => s.date === slotOpen) && (
