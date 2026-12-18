@@ -163,9 +163,6 @@ function CrewPlaceDealCard({ deal, label = "In your book", onPlanHere }: { deal:
       <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{deal.place}</b>
       <span className="text-[16px] leading-snug text-fm-ink first-letter:uppercase">{deal.text}</span>
       {deal.detail && <span className="text-[14px] leading-snug text-fm-ink-2">{deal.detail}</span>}
-      <span className="text-[12.5px] leading-snug text-fm-ink-2">
-        Leaf found this on {site ? <a className="underline" href={site} target="_blank" rel="noreferrer">their site</a> : "the web"}. It&rsquo;s {deal.place}&rsquo;s own deal, so check with them before you go.
-      </span>
       {/* Plan a night here starts a plan at this spot (crews that can add one); See the deal opens where Leaf found it. */}
       {(onPlanHere || site) && (
         <div className="mt-auto flex flex-col gap-2 pt-1">
