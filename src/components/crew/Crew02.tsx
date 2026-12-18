@@ -50,7 +50,7 @@ export function Carousel({ children, label }: { children: ReactNode; label: stri
   if (!items.length) return null;
   const one = items.length === 1;
   return (
-    <ul aria-label={label} className={`no-scrollbar m-0 flex list-none gap-3 p-0 ${one ? "" : "-mx-5 snap-x overflow-x-auto px-5 scroll-pl-5 lg:mx-0 lg:px-0 lg:scroll-pl-0"}`}>
+    <ul aria-label={label} className={`no-scrollbar m-0 flex list-none gap-3 p-0 ${one ? "" : "-mx-5 -my-1 snap-x overflow-x-auto px-5 py-1 scroll-pl-5 lg:mx-0 lg:px-0 lg:scroll-pl-0"}`}>
       {items.map((it, i) => (
         <li key={i} className={`flex ${one ? "w-full" : "w-[82%] max-w-[340px] shrink-0 snap-start"}`}>{it}</li>
       ))}

@@ -69,7 +69,7 @@ export function LeafPerks({ auth, onInvite }: { auth: CrewAuth; onInvite?: () =>
         <Mono className="text-fm-accent">Leaf perks · on us</Mono>
         {ready > 0 && <span className="text-xs text-fm-muted">{ready} ready</span>}
       </div>
-      <ul className="no-scrollbar -mx-5 flex snap-x gap-2.5 overflow-x-auto px-5 scroll-pl-5 lg:mx-0 lg:px-0">
+      <ul className="no-scrollbar -mx-5 -my-1 flex snap-x gap-2.5 overflow-x-auto px-5 py-1 scroll-pl-5 lg:mx-0 lg:px-0">
         {data.perks.map((p) => (
           <li key={p.id || p.goal} className="flex w-[220px] shrink-0 snap-start">
             <Card p={p} onUse={() => setUseFor(p)} onClaim={() => setClaimFor(p)} onInvite={onInvite} onDrop={async () => { await run("dropLeafPerk", auth, { perkId: p.id }); load(); }} />
