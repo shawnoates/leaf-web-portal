@@ -159,6 +159,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [proposing, setProposing] = useState(false);
   // "Add a plan" from a week of the lineup: the form opens on that week's date.
   const [proposeDate, setProposeDate] = useState("");
+  // From a standard deal's "Plan a night here": Add a plan opens with that book place picked.
+  const [proposeVenue, setProposeVenue] = useState<{ name: string; address: string; placeId: string | null; locationId: string | null } | null>(null);
   const inApp = useInApp();
   const [confirmLeave, setConfirmLeave] = useState(false);
   // Whoever started a crew deletes it rather than leaving it.
@@ -374,6 +376,14 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // Otherwise a member can always add a plan: one for a later week sits
   // beside whatever's being planned now, and the server says when a week's taken.
   const canStart = crew.enabled !== false && me.status === "in";
+  // A standard deal's "Plan a night here": Add a plan, with the deal's place picked when it's in the book list.
+  const planHere = (place: string) => {
+    const key = place.trim().toLowerCase();
+    const spot = (book || []).find((b) => b.locationId && !b.needsPlace && b.name.trim().toLowerCase() === key);
+    setProposeDate("");
+    setProposeVenue(spot ? { name: spot.name, address: spot.address || "", placeId: spot.placeId, locationId: spot.locationId } : null);
+    setProposing(true);
+  };
   const [first, second] = splitName(crew.name);
   const summary = [`${joined.length} in`, invited.length ? `${invited.length} invited` : null, cadenceLabel(crew).toLowerCase(), crew.hostRotation && !crew.oneTime ? "taking turns booking" : null, crew.status === "paused" ? "paused" : null]
     .filter(Boolean)
@@ -635,7 +645,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       );
     }),
     nothingPlanned,
-    canStart && !party && !fixedPlace ? <AddPlanTile key="add" onClick={() => { setProposeDate(""); setProposing(true); }} /> : null,
+    canStart && !party && !fixedPlace ? <AddPlanTile key="add" onClick={() => { setProposeDate(""); setProposeVenue(null); setProposing(true); }} /> : null,
   ].filter(Boolean);
 
   // One ask at a time under the carousel, most pressing first.
@@ -958,7 +968,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
 
           {/* Leaf perks, under the nights and the book: a party has its own perk, so not there. */}
-          {!party && me.status === "in" && <CrewVenueOffers offers={crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : []} deals={crew.placeDeals || []} crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!(me.hasBookingPhone ?? me.hasPhone)} onDone={() => reload()} />}
+          {!party && me.status === "in" && <CrewVenueOffers offers={crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : []} deals={crew.placeDeals || []} onPlanHere={canStart && !fixedPlace ? planHere : undefined} crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!(me.hasBookingPhone ?? me.hasPhone)} onDone={() => reload()} />}
           {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
 
           {/* Phones: the Pulse and past nights, before the photos. */}
@@ -1440,7 +1450,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             names={names}
             fixedPlace={Boolean(fixedPlace)}
             rhythmDays={crew.rhythmDays || 7}
-            onAddPlan={(date) => { setSlotOpen(null); setProposeDate(date); setProposing(true); }}
+            onAddPlan={(date) => { setSlotOpen(null); setProposeDate(date); setProposeVenue(null); setProposing(true); }}
             onChanged={reload}
           />
         </Sheet02>
@@ -1449,10 +1459,11 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       {proposing && (
         <Sheet02 title="Add a plan" sub="Your place and your dates. Leaf asks the crew." onClose={() => setProposing(false)}>
           <ProposeNight
-            key={proposeDate}
+            key={`${proposeDate}:${proposeVenue?.locationId || ""}`}
             auth={auth}
             book={book}
             initialDate={proposeDate}
+            initialVenue={proposeVenue}
             onDone={async () => { setProposing(false); await reload(); }}
             onCancel={() => setProposing(false)}
           />

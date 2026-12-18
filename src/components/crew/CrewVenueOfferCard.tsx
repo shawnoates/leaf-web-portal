@@ -151,7 +151,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
  * A standard deal: what a place in the book publishes for anyone. Leaf found
  * it on the web and nobody at the place agreed to it with Leaf, so it says so.
  */
-function CrewPlaceDealCard({ deal, label = "In your book" }: { deal: CrewPlaceDeal; label?: string }) {
+function CrewPlaceDealCard({ deal, label = "In your book", onPlanHere }: { deal: CrewPlaceDeal; label?: string; onPlanHere?: (place: string) => void }) {
   const until = deal.expiresAt ? new Date(deal.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
   const site = deal.source && /^https?:\/\//i.test(deal.source) ? deal.source : null;
   return (
@@ -166,6 +166,15 @@ function CrewPlaceDealCard({ deal, label = "In your book" }: { deal: CrewPlaceDe
       <span className="text-[12.5px] leading-snug text-fm-ink-2">
         Leaf found this on {site ? <a className="underline" href={site} target="_blank" rel="noreferrer">their site</a> : "the web"}. It&rsquo;s {deal.place}&rsquo;s own deal, so check with them before you go.
       </span>
+      {/* Plan a night here starts a plan at this spot (crews that can add one); See the deal opens where Leaf found it. */}
+      {(onPlanHere || site) && (
+        <div className="mt-auto flex flex-col gap-2 pt-1">
+          {onPlanHere && <button type="button" onClick={() => onPlanHere(deal.place)} className={cta} style={{ background: GOLD }}>Plan a night here</button>}
+          {site && (onPlanHere
+            ? <a href={site} target="_blank" rel="noreferrer" className="flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">See the deal</a>
+            : <a href={site} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>See the deal</a>)}
+        </div>
+      )}
     </section>
   );
 }
@@ -178,12 +187,18 @@ type CardProps = Omit<Parameters<typeof CrewVenueOfferCard>[0], "offer">;
  * several sit side by side to swipe through, with dots for where you are.
  * Each leaves when it ends or its place leaves the book (the server drops it).
  */
-export function CrewVenueOffers({ offers, deals = [], dealLabel, ...card }: { offers: CrewVenueOffer[]; deals?: CrewPlaceDeal[]; /** Over a standard deal's card (a party says "one of your spots"). */ dealLabel?: string } & CardProps) {
+export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...card }: {
+  offers: CrewVenueOffer[]; deals?: CrewPlaceDeal[];
+  /** Over a standard deal's card (a party says "one of your spots"). */
+  dealLabel?: string;
+  /** A standard deal's "Plan a night here": opens Add a plan at that place. Left out where a plan can't be added. */
+  onPlanHere?: (place: string) => void;
+} & CardProps) {
   const row = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const slides = [
     ...offers.map((o, i) => ({ key: `o:${o.id || `${o.place}:${i}`}`, place: o.place, node: <CrewVenueOfferCard offer={o} {...card} /> })),
-    ...deals.map((d) => ({ key: `d:${d.id}`, place: d.place, node: <CrewPlaceDealCard deal={d} label={dealLabel} /> })),
+    ...deals.map((d) => ({ key: `d:${d.id}`, place: d.place, node: <CrewPlaceDealCard deal={d} label={dealLabel} onPlanHere={onPlanHere} /> })),
   ];
   if (!slides.length) return null;
   if (slides.length === 1) return slides[0].node;
