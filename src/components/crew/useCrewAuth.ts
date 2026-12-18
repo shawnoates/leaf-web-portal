@@ -34,6 +34,25 @@ const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 type Cached = { auth: CrewAuth; data: CrewPage; at: number };
 
+/**
+ * The request the page's HTML started before this code had loaded (see
+ * preloadScript in crew/[token]/page.tsx): the server's raw answer, or null if
+ * it couldn't be reached. Used once, for the member-link token it was made for.
+ */
+type Preload = { slug: string; p: Promise<{ result?: unknown; code?: number; error?: string } | null> };
+function takePreload(slug: string): Preload["p"] | null {
+  const w = window as unknown as { __crewPreload?: Preload };
+  const pre = w.__crewPreload;
+  if (!pre || pre.slug !== slug) return null;
+  delete w.__crewPreload;
+  return pre.p;
+}
+/** A raw REST answer as Parse.Cloud.run would hand it back (dates as Dates). */
+function decoded(result: unknown): CrewPage {
+  const decode = (Parse as unknown as { _decode?: (key: unknown, value: unknown) => unknown })._decode;
+  return (decode ? decode(null, result) : result) as CrewPage;
+}
+
 function readCache(slug: string): Cached | null {
   try {
     const raw = window.localStorage.getItem(CACHE_PREFIX + slug);
@@ -88,9 +107,24 @@ export function useCrewAuth(slug: string): CrewLoad {
       if (cached && "token" in cached.auth && Parse.User.current()) attempts.push({ crewId: slug });
       let lastCode: number | undefined;
       let lastMessage = "";
+      // The first try may already be on its way (asked for from the HTML). An
+      // answer is used as it is; "no such link" moves on to the next way in;
+      // anything else (offline, an odd reply) is asked again the usual way.
+      const first = attempts[0];
+      const early = first && "token" in first && first.token === slug ? takePreload(slug) : null;
+      let pre = early ? await early : null;
+      if (pre && pre.result === undefined && pre.code !== NOT_FOUND) pre = null;
       for (const candidate of attempts) {
         try {
-          const page = await fetchCrew(candidate);
+          let page: CrewPage;
+          if (pre && candidate === first) {
+            const got = pre;
+            pre = null;
+            if (got.result === undefined) throw Object.assign(new Error(got.error || "This link has expired."), { code: got.code });
+            page = decoded(got.result);
+          } else {
+            page = await fetchCrew(candidate);
+          }
           if (cancelled) return;
           fullLanded = true;
           // Same link as the cached one: keep the object, so pages keyed on
