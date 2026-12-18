@@ -89,7 +89,6 @@ export default function EditCalendarPage() {
   const [allowFollowersToHost, setAllowFollowersToHost] = useState(true);
   const [includeTicketedEvents, setIncludeTicketedEvents] = useState(true);
   const [isPrivate, setIsPrivate] = useState(false);
-  const [hidePlanIdeas, setHidePlanIdeas] = useState(false);
   const [hideCustomPlans, setHideCustomPlans] = useState(false);
   const [hideDeals, setHideDeals] = useState(false);
 
@@ -174,7 +173,6 @@ export default function EditCalendarPage() {
     setAllowFollowersToHost(cal.allowFollowersToHost !== false);
     setIncludeTicketedEvents(cal.includeTicketedEvents !== false);
     setIsPrivate(cal.isPrivate || false);
-    setHidePlanIdeas(cal.hidePlanIdeas || false);
     setHideCustomPlans(cal.hideCustomPlans || false);
     setHideDeals(cal.hideDeals || false);
     setMerchantOptOut(cal.merchantEventsOptOut === true);
@@ -762,24 +760,22 @@ export default function EditCalendarPage() {
           {/* No on/off switch for suggestions any more: generated ideas live in
               the dashboard, not on the calendar, so there is nothing for members
               to be shown or spared. A calendar that had them switched off keeps
-              that stored setting (it is read here, never written), and the two
-              rows below stay hidden for it. */}
-          {!hidePlanIdeas && (
-            <Link
-              href={`/dashboard/${orgId}?tab=settings`}
-              className="text-xs text-zinc-400 hover:text-zinc-600 transition-colors underline block -mt-1 mb-1"
-            >
-              Automated suggestion settings
-            </Link>
-          )}
-          {!hidePlanIdeas && (
-            <ToggleRow
-              title="Include ticketed shows nearby"
-              hint="Up to one a week among your suggestions: a concert, comedy set or play close by, from Ticketmaster. No arenas, and the cheapest ticket is $50 or less. Whoever hosts it gets a Get tickets link."
-              checked={includeTicketedEvents}
-              onChange={setIncludeTicketedEvents}
-            />
-          )}
+              that stored setting, which still keeps ideas off its public page,
+              but its dashboard gets suggestions like any other (the server
+              stopped skipping it on 2026-12-18), so the two rows below show for
+              every calendar. */}
+          <Link
+            href={`/dashboard/${orgId}?tab=settings`}
+            className="text-xs text-zinc-400 hover:text-zinc-600 transition-colors underline block -mt-1 mb-1"
+          >
+            Automated suggestion settings
+          </Link>
+          <ToggleRow
+            title="Include ticketed shows nearby"
+            hint="Up to one a week among your suggestions: a concert, comedy set or play close by, from Ticketmaster. No arenas, and the cheapest ticket is $50 or less. Whoever hosts it gets a Get tickets link."
+            checked={includeTicketedEvents}
+            onChange={setIncludeTicketedEvents}
+          />
           <ToggleRow
             title="Hide custom plan proposals"
             hint="Prevent members from proposing their own plans"
