@@ -431,6 +431,15 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
         eyebrow={day}
         title="Skipped"
         sub="No night this week. Leaf picks up again the week after."
+        // Its clay picture (public/friend-mode/weeks/skipped.webp) fills the
+        // card to the height of the weeks beside it; hidden until the file exists.
+        detail={
+          <span className="flex flex-1 items-center justify-center py-2" aria-hidden>
+            <img src="/friend-mode/weeks/skipped.webp" alt="" width={160} height={160}
+              className="size-[160px] object-contain"
+              onError={(e) => { e.currentTarget.style.display = "none"; }} />
+          </span>
+        }
         action="Undo or add a plan"
         onOpen={onOpen}
       />
@@ -473,12 +482,12 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
       footer={onPrefs ? (
         <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-2">
           {mine?.summary && (
-            <div className="flex items-center gap-2.5 rounded-2xl bg-fm-accent/10 px-3 py-2.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Check size={14} strokeWidth={3} /></span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[13px] font-semibold leading-snug text-fm-ink">That week: {mine.summary}</span>
-                <span className="text-[12px] text-fm-muted">Leaf plans around it for this week only</span>
-              </span>
+            // One line: tap it to see or change all of it in the box.
+            <div className="flex items-center gap-2 rounded-full bg-fm-accent/10 py-1.5 pl-2 pr-3">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Check size={12} strokeWidth={3} /></span>
+              <button type="button" onClick={onPrefs} title={mine.summary} className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-fm-ink">
+                That week: <span className="font-normal text-fm-ink-2">{mine.summary}</span>
+              </button>
               <button type="button" disabled={undoing} onClick={onUndoPrefs} className="shrink-0 text-[13px] font-bold text-fm-accent disabled:opacity-60">{undoing ? "…" : "Undo"}</button>
             </div>
           )}
