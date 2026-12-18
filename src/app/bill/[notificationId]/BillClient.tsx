@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Parse from "@/lib/parse-client";
 import { openPayApp } from "@/lib/p2p";
 import type { PayOption } from "@/lib/crew";
@@ -177,6 +177,15 @@ export default function BillClient({ notificationId, token }: { notificationId: 
       }
     })();
   }, [notificationId, token]);
+
+  // The app's "See who has paid" opens this page at #paid: once the bill is
+  // in, go to who's paid (it sits under the items), once.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!bill || jumped.current || typeof window === "undefined" || window.location.hash !== "#paid") return;
+    jumped.current = true;
+    requestAnimationFrame(() => document.getElementById("paid")?.scrollIntoView({ block: "start" }));
+  }, [bill]);
 
   useEffect(() => {
     if (!toast) return;
@@ -593,7 +602,7 @@ export default function BillClient({ notificationId, token }: { notificationId: 
                 />
               )}
             </div>
-            <div className="bl-card">
+            <div className="bl-card" id="paid" style={{ scrollMarginTop: 12 }}>
               <div className="bl-row">
                 <p className="bl-h">{paidCount} of {owing.length} paid</p>
                 {!anyPaid && <button type="button" className="bl-link" disabled={busy !== null} onClick={() => { if (window.confirm("Remove this bill and start over?")) void run("remove", "removePlanBill"); }}>Start over</button>}
