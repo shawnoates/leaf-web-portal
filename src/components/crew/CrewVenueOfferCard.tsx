@@ -78,9 +78,9 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
       ) : offer.claim === "leaf" ? (
         offer.handoff ? (
           <>
-            <span className="text-[14px] font-semibold leading-snug" style={{ color: GOLD }}>Confirmed with {offer.place}</span>
+            <span className="text-[14px] font-semibold leading-snug" style={{ color: GOLD }}>{offer.handoff.bookedAt ? `Booked with ${offer.place}. You're all set.` : `Confirmed with ${offer.place}`}</span>
             <span className="text-[15px] leading-snug text-fm-ink">{offer.handoff.note}</span>
-            {offer.handoff.payUrl && (
+            {offer.handoff.payUrl && !offer.handoff.bookedAt && (
               <>
                 <a href={offer.handoff.payUrl} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>Pay {offer.place}</a>
                 <span className="text-[12.5px] leading-snug text-fm-ink-2">You pay {offer.place} on their own page. Leaf never takes your card.</span>

@@ -51,7 +51,7 @@ export type CrewVenueOffer = {
   /** Who asked Leaf to book it, for which night (YYYY-MM-DD) and how many. */
   request?: { when: string; size: number; note: string | null; by: string | null; name: string | null; at: string | null } | null;
   /** The place confirmed: what they agreed, their own page to pay on, and who to write to there. */
-  handoff?: { note: string; payUrl: string | null; contact: string | null; at: string | null } | null;
+  handoff?: { note: string; payUrl: string | null; contact: string | null; at: string | null; /** The place has their booking and payment. */ bookedAt?: string | null } | null;
 };
 
 /** A deal on one of the party's spots and nights, unlocked when `goal` friends are in before `expiresAt`. */
