@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import VenueSearch from "@/components/VenueSearch";
-import { Button, Card, Eyebrow } from "@/components/crew/CrewShell";
+import { Button, Card } from "@/components/crew/CrewShell";
 import { run, type BookSpot, type CrewAuth } from "@/lib/crew";
 
 /** A searched place (Google placeId) or one from the crew's book (Leaf locationId). */
@@ -32,13 +32,22 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   /** From a deal's Plan it or Make a plan here: that place, ready to change. */
   initialVenue?: { name: string; address: string; placeId: string | null; locationId?: string | null } | null;
   /** The deal it's planned around: shown on top; a date it doesn't run on gets a note. */
-  deal?: { text: string; when: string | null; days: number[] | null; freeBy?: Record<string, { free: number; known: number }> | null; place?: string; name?: string | null } | null;
+  deal?: { text: string; when: string | null; days: number[] | null; freeBy?: Record<string, { free: number; known: number }> | null; checking?: boolean; place?: string; name?: string | null } | null;
   onDone: () => Promise<void>;
   onCancel: () => void;
 }) {
   const [query, setQuery] = useState(initialVenue?.name || "");
   const [venue, setVenue] = useState<Venue | null>(initialVenue);
   const [dates, setDates] = useState<string[]>(initialDates?.length ? initialDates.slice(0, 3) : [initialDate]);
+  // The crew's free days arrive after the sheet opens: they replace the dates
+  // it opened on, unless the dates were changed by hand in the meantime.
+  const [datesTouched, setDatesTouched] = useState(false);
+  const [seeded, setSeeded] = useState(initialDates);
+  if (seeded !== initialDates) {
+    setSeeded(initialDates);
+    if (!datesTouched && initialDates?.length) setDates(initialDates.slice(0, 3));
+  }
+  const changeDates = (next: string[]) => { setDatesTouched(true); setDates(next); };
   const [time, setTime] = useState(initialTime || "19:00");
   // The plan's name: filled in from a deal ("Happy hour: $5 Frizzante at Roey's"); optional.
   const [name, setName] = useState(deal?.name || "");
@@ -53,7 +62,8 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   const [error, setError] = useState("");
 
   // Places only (not a shared plan still waiting on one, not a passed event).
-  const places = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed).slice(0, 8);
+  // A deal is at its own place: the rest of the book isn't offered.
+  const places = deal ? [] : book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed).slice(0, 8);
   const clean = dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
   // Dates the deal doesn't run on (its days are known): said under the dates, not blocked.
   const offDays = deal?.days ? clean.filter((d) => !deal.days!.includes(new Date(`${d}T12:00:00`).getDay())) : [];
@@ -87,8 +97,7 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
 
   return (
     <Card className="mb-6 border-leaf-200">
-      <Eyebrow>Add a plan</Eyebrow>
-      <p className="mt-1 text-sm text-zinc-600">{deal ? "Filled in from the deal. Change anything." : "Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote."}</p>
+      <p className="m-0 text-sm text-zinc-600">{deal ? "Filled in from the deal. Change anything." : "Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote."}</p>
       {deal && (
         <div className="mt-3 flex flex-col gap-0.5 rounded-xl border border-dashed px-3 py-2.5" style={{ borderColor: "#f5c84c" }}>
           <span className="text-sm font-semibold first-letter:uppercase">{deal.text}</span>
@@ -143,14 +152,14 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
             <input
               type="date"
               value={d}
-              onChange={(e) => setDates(dates.map((x, j) => (j === i ? e.target.value : x)))}
+              onChange={(e) => changeDates(dates.map((x, j) => (j === i ? e.target.value : x)))}
               className="flex-1 rounded-xl border border-zinc-300 px-3 py-2 text-[15px]"
             />
             {dates.length > 1 && (
-              <button type="button" className="text-sm text-zinc-500" onClick={() => setDates(dates.filter((_, j) => j !== i))}>Remove</button>
+              <button type="button" className="text-sm text-zinc-500" onClick={() => changeDates(dates.filter((_, j) => j !== i))}>Remove</button>
             )}
           </div>
-          {deal?.freeBy?.[d] && <span className="pl-1 text-xs text-zinc-500">{freeLine(deal.freeBy[d])}</span>}
+          {deal?.freeBy?.[d] ? <span className="pl-1 text-xs text-zinc-500">{freeLine(deal.freeBy[d])}</span> : deal?.checking && d ? <span className="pl-1 text-xs text-zinc-500">Checking who&rsquo;s free&hellip;</span> : null}
           </div>
         ))}
         {offDays.length > 0 && (
@@ -160,7 +169,7 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
         )}
         {clean.length > 1 && deal && <p className="m-0 text-xs text-zinc-500">{deal.freeBy ? "Leaf picked the days the most of the crew looks free while the deal runs. The crew votes on them." : "The crew votes on these days."}</p>}
         {dates.length < 3 && (
-          <button type="button" className="text-sm text-leaf-700 hover:underline" onClick={() => setDates([...dates, ""])}>+ another date</button>
+          <button type="button" className="text-sm text-leaf-700 hover:underline" onClick={() => changeDates([...dates, ""])}>+ another date</button>
         )}
         <div className="flex items-center gap-2 text-sm text-zinc-700">
           <label htmlFor="propose-time">Time</label>

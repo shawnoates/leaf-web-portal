@@ -163,9 +163,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [proposeDate, setProposeDate] = useState("");
   // From a standard deal's "Plan a night here": Add a plan opens with that book place picked.
   // Plan it on a deal: what Add a plan is filled in with.
-  const [proposeDeal, setProposeDeal] = useState<{ place: string; name: string; text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null; freeBy: Record<string, { free: number; known: number }> | null } | null>(null);
-  // Plan this deal: asking the server for the days the crew looks free.
-  const [planningDeal, setPlanningDeal] = useState(false);
+  const [proposeDeal, setProposeDeal] = useState<{ place: string; name: string; text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null; freeBy: Record<string, { free: number; known: number }> | null; checking: boolean } | null>(null);
   const [proposeVenue, setProposeVenue] = useState<{ name: string; address: string; placeId: string | null; locationId: string | null } | null>(null);
   const inApp = useInApp();
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -414,15 +412,18 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       dates: dealDates(when, tomorrow, when.days ? 3 : 1),
       time,
       freeBy: null as Record<string, { free: number; known: number }> | null,
+      checking: true,
     };
     // The days the crew looks free while it runs (the server weighs everyone's
     // usual days, notes and calendars); the next days it runs if that fails.
-    setPlanningDeal(true);
+    // The sheet opens now on the next days it runs; the answer fills in after,
+    // unless the sheet has moved on to something else by then.
+    setProposeDeal(base);
+    setProposing(true);
     void run<{ dates: { date: string; free: number; known: number }[]; picks: string[] }>("crewDealDates", auth, { days: when.days, time })
-      .then((r) => ({ ...base, dates: r.picks.length ? r.picks : base.dates, freeBy: Object.fromEntries(r.dates.map((x) => [x.date, { free: x.free, known: x.known }])) }))
-      .catch(() => base)
-      .then((filled) => { setProposeDeal(filled); setProposing(true); })
-      .finally(() => setPlanningDeal(false));
+      .then((r) => ({ ...base, checking: false, dates: r.picks.length ? r.picks : base.dates, freeBy: Object.fromEntries(r.dates.map((x) => [x.date, { free: x.free, known: x.known }])) }))
+      .catch(() => ({ ...base, checking: false }))
+      .then((filled) => setProposeDeal((cur) => (cur === base ? filled : cur)));
   };
   const [first, second] = splitName(crew.name);
   const summary = [`${joined.length} in`, invited.length ? `${invited.length} invited` : null, cadenceLabel(crew).toLowerCase(), crew.hostRotation && !crew.oneTime ? "taking turns booking" : null, crew.status === "paused" ? "paused" : null]
@@ -1048,7 +1049,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
 
           {/* Leaf perks, under the nights and the book: a party has its own perk, so not there. */}
-          {!party && me.status === "in" && <CrewVenueOffers offers={crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : []} deals={crew.placeDeals || []} onPlanHere={canStart && !fixedPlace && !planningDeal ? planHere : undefined} crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!(me.hasBookingPhone ?? me.hasPhone)} onDone={() => reload()} />}
+          {!party && me.status === "in" && <CrewVenueOffers offers={crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : []} deals={crew.placeDeals || []} onPlanHere={canStart && !fixedPlace ? planHere : undefined} crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!(me.hasBookingPhone ?? me.hasPhone)} onDone={() => reload()} />}
           {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
 
           {/* Phones: the Pulse and past nights, before the photos. */}
