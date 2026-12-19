@@ -593,11 +593,16 @@ export function AddPlanTile({ onClick }: { onClick: () => void }) {
 }
 
 /** The book: places and happenings in one row, newest first; the + by the title adds one. */
-export function BookStrip({ book, happenings, total, auth, inApp }: { book: BookSpot[]; happenings: BookSpot[]; total: number; auth: CrewAuth; inApp: boolean }) {
+export function BookStrip({ book, happenings, total, auth, inApp, dragSource }: {
+  book: BookSpot[]; happenings: BookSpot[]; total: number; auth: CrewAuth; inApp: boolean;
+  /** The organizer: hold a place, then drag it onto an open week in Up next (usePlaceDrag). Left out: no dragging. */
+  dragSource?: (s: BookSpot) => Record<string, unknown> | null;
+}) {
   const when = (b: BookSpot) => toDate(b.addedAt ?? null)?.getTime() ?? 0;
   const all = [...book, ...happenings.filter((h) => !book.some((b) => b.spotId === h.spotId))]
     .map((b, i) => ({ b, i }))
-    .sort((x, y) => (when(y.b) - when(x.b)) || (x.i - y.i))
+    // Places the crew hasn't been yet first (a night there sets triedAt), then the newest.
+    .sort((x, y) => (Number(Boolean(x.b.triedAt)) - Number(Boolean(y.b.triedAt))) || (when(y.b) - when(x.b)) || (x.i - y.i))
     .map((x) => x.b)
     .slice(0, 10);
   const isHappening = (b: BookSpot) => Boolean(b.kind && b.kind !== "place") || happenings.some((h) => h.spotId === b.spotId);
@@ -622,13 +627,16 @@ export function BookStrip({ book, happenings, total, auth, inApp }: { book: Book
       <ul className="no-scrollbar -mx-5 m-0 flex list-none snap-x gap-2.5 overflow-x-auto px-5 scroll-pl-5 lg:mx-0 lg:px-0 lg:scroll-pl-0">
         {all.map((s) => (
           <li key={s.spotId} className="w-[132px] shrink-0 snap-start lg:w-[148px]">
-            <a href={spotHref(s, inApp)} target={inApp ? undefined : "_blank"} rel="noreferrer" className="flex flex-col gap-2">
+            <a href={spotHref(s, inApp)} target={inApp ? undefined : "_blank"} rel="noreferrer" className="flex flex-col gap-2" {...(dragSource?.(s) || {})}>
               <div className="relative h-[100px] overflow-hidden rounded-[18px] border border-fm-line bg-fm-card lg:h-[112px]">
                 <PlacePhoto
                   src={s.photo || s.plan?.imageUrl}
                   locationId={s.locationId}
                   fallback={<span aria-hidden className="absolute bottom-2 left-3 font-fm-serif text-[40px] leading-[0.8] text-fm-line">{(s.plan?.title || s.name).charAt(0)}</span>}
                 />
+                {s.triedAt && !isHappening(s) && (
+                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-fm-canvas/85 px-1.5 py-0.5 font-fm-mono text-[9px] font-bold uppercase tracking-[0.06em] text-fm-ink-2"><Check size={10} strokeWidth={3} aria-hidden /> Been</span>
+                )}
                 {isHappening(s) && (
                   <span className="absolute left-2 top-2 rounded-md bg-[#FEF3C7] px-1.5 py-0.5 font-fm-mono text-[9px] font-bold uppercase tracking-[0.06em] text-[#92400E]">Happening</span>
                 )}

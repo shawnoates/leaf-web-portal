@@ -41,6 +41,7 @@ import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
 import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
+import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
 import { dealDates, dealTime, daysLabel, readDealWhen } from "@/lib/dealWhen";
 
 import PlacePhoto from "@/components/crew/PlacePhoto";
@@ -225,6 +226,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // Venue rotation off: the crew always meets at its own place, so there's
   // no book, no seeding and no booking.
   const fixedPlace = crew.placeMode === "fixed" ? crew.fixedPlace || null : null;
+  // The organizer can drag a place from the book onto an open week (Up next).
+  const canDragPlaces = Boolean(me.isOwner && !party && !fixedPlace);
   const [placeOn, setPlaceOn] = useState(crew.placeMode === "fixed");
   const openInvite = () => {
     setInviteOpen(true);
@@ -312,6 +315,11 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       setBusy(null);
     }
   };
+
+  // The organizer drags a place from the book onto an open week: that week's place.
+  const placeDrag = usePlaceDrag((date, place) => {
+    void act(`lineup-${date}`, () => run("editCrewLineup", auth, { calendarId: data.crew.id, date, action: "place", spotId: place.spotId }));
+  });
 
   // The place a Tell Leaf note named: change this round's place, suggest
   // it, or add it to the book (TellLeafPlaceCard).
@@ -640,9 +648,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         const mine = (me.weekPrefs || []).find((w) => w.week === monday) || null;
         const canTell = !party && me.status === "in" && !t.week.skipped;
         const lineupEdit = (action: "skip" | "unskip") => void act(`lineup-${t.week.date}`, () => run("editCrewLineup", auth, { calendarId: crew.id, date: t.week.date, action }));
+        const drop = placeDrag.dragging && !t.week.skipped ? (placeDrag.over === t.week.date ? "over" : "can") : null;
         return (
+          <div key={t.week.date} data-week-drop={canDragPlaces && !t.week.skipped ? t.week.date : undefined} className="relative flex w-full">
           <WeekMini
-            key={t.week.date}
             s={t.week}
             onOpen={() => setSlotOpen(t.week.date)}
             mine={mine}
@@ -655,6 +664,12 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             onOut={!me.isOwner && canTell ? () => void act(`week-${monday}`, () => run("crewWeekPrefs", auth, { week: monday, text: "Out all week" })) : undefined}
             topBusy={busy === `lineup-${t.week.date}` || busy === `week-${monday}`}
           />
+          {drop && (
+            <span aria-hidden className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-[24px] border-2 transition ${drop === "over" ? "border-fm-accent bg-fm-canvas/80" : "border-dashed border-fm-accent/70"}`}>
+              {drop === "over" && <span className="rounded-full bg-fm-accent px-4 py-2 text-[14px] font-bold text-fm-canvas">Plan this week at {placeDrag.dragging!.name}</span>}
+            </span>
+          )}
+          </div>
         );
       }
       const c = t.round;
@@ -911,7 +926,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               <div className="flex items-baseline justify-between gap-3">
                 <SectionTitle>{party ? (weekend ? "The weekend" : "The party") : "Up next"}</SectionTitle>
               </div>
-              <Carousel label={party ? "The plans" : "Up next"}>{upNext}</Carousel>
+              <div data-week-drop-row={canDragPlaces ? "" : undefined} className="contents">
+                <Carousel label={party ? "The plans" : "Up next"}>{upNext}</Carousel>
+              </div>
             </section>
           )}
 
@@ -993,7 +1010,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
               {!data.bookHappenings && (data.watching?.length ?? 0) > 0 && (
                 <WatchingStrip items={data.watching!} auth={auth} isOwner={me.isOwner} onChange={reload} />
               )}
-              <BookStrip book={book} happenings={happenings} total={data.bookTotal ?? 0} auth={auth} inApp={inApp} />
+              <BookStrip book={book} happenings={happenings} total={data.bookTotal ?? 0} auth={auth} inApp={inApp}
+                dragSource={canDragPlaces ? (b) => (b.spotId && b.locationId && !b.needsPlace && !b.eventStart && b.kind !== "watch"
+                  ? placeDrag.source({ spotId: b.spotId, name: b.plan?.title || b.name, photo: b.photo || b.plan?.imageUrl || null }) : null) : undefined} />
+              {placeDrag.ghost}
               {me.status === "in" && (
                 <ShareFromInstagramHint crewName={crew.name} inApp={inApp} auth={auth} hiddenTips={me.hiddenTips} />
               )}
