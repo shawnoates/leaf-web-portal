@@ -182,26 +182,25 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">
-            {label}{many ? ` · ${at + 1} of ${deals.length} deals` : d.expiresAt ? ` · listed until ${md(d.expiresAt)}` : ""}
+            {label}{many ? ` · ${at + 1} of ${deals.length}` : ""}{d.expiresAt ? ` · until ${md(d.expiresAt)}` : ""}
           </span>
         </div>
-        <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{place}</b>
+        <b className="truncate font-fm-serif text-[30px] font-normal leading-[1.1] text-fm-ink">{place}</b>
         <div
           ref={deck}
           onScroll={onScroll}
-          className="-mx-4 flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mx-4 flex snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-roledescription={many ? "carousel" : undefined}
         >
           {deals.map((x, i) => (
             <div key={x.id} className="flex w-full shrink-0 snap-center flex-col gap-1.5 px-4" role={many ? "group" : undefined} aria-label={many ? `Deal ${i + 1} of ${deals.length}` : undefined}>
-              <span className="text-[16px] leading-snug text-fm-ink first-letter:uppercase">{x.text}</span>
-              {x.detail && <span className="text-[14px] leading-snug text-fm-ink-2">{x.detail}</span>}
-              {many && x.expiresAt && <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fm-ink-2">Listed until {md(x.expiresAt)}</span>}
+              <span className="line-clamp-2 text-[16px] leading-snug text-fm-ink first-letter:uppercase">{x.text}</span>
+              {x.detail && <span className="line-clamp-3 text-[14px] leading-snug text-fm-ink-2">{x.detail}</span>}
             </div>
           ))}
         </div>
         {(onPlanHere || site) && (
-          <div className="flex flex-col gap-2 pt-1">
+          <div className="mt-auto flex flex-col gap-2 pt-1">
             {onPlanHere && <button type="button" onClick={() => onPlanHere(place, d)} className={cta} style={{ background: GOLD }}>Plan this deal</button>}
             {site && (onPlanHere
               ? <a href={site} target="_blank" rel="noreferrer" className="flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">See the deal</a>
@@ -284,7 +283,7 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
   };
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={`Deals for your crew at ${slides.length} places`} aria-roledescription="carousel">
-      <div ref={row} onScroll={onScroll} className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={row} onScroll={onScroll} className="relative flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {slides.map((s, i) => (
           <div key={s.key} className="w-[88%] shrink-0 snap-center sm:w-[70%]" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`}>
             {s.node}
