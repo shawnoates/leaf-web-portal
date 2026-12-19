@@ -670,7 +670,19 @@ export function BookStrip({ book, happenings, total, auth, inApp, dragSource }: 
               </div>
               <div className="min-w-0">
                 <div className="truncate text-[14px] font-semibold">{s.plan?.title || s.name}</div>
-                <div className="truncate text-[12px] text-fm-muted">{s.plan?.title ? s.name : s.neighborhood || s.category || ""}</div>
+                {(() => {
+                  // Where it is: the neighborhood, else the town from the address ("1066 Bergen St, Brooklyn, NY" → Brooklyn).
+                  const town = s.address?.split(",").map((x) => x.trim()).filter((x) => x && !/^\d/.test(x) && !/^[A-Z]{2}( \d{5})?$/.test(x) && !/^(USA|United States)$/i.test(x))[0] || null;
+                  const area = s.neighborhood || town;
+                  // A shared plan: its place (unless that's just a street address), then where.
+                  const venue = s.plan?.title && !/^\d/.test(s.name) ? s.name : null;
+                  return (
+                    <>
+                      {venue && <div className="truncate text-[12px] text-fm-ink-2">{venue}</div>}
+                      <div className="truncate text-[12px] text-fm-muted">{area || (venue ? "" : s.category || "")}</div>
+                    </>
+                  );
+                })()}
               </div>
             </a>
           </li>
