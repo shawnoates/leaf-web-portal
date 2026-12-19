@@ -163,9 +163,9 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
   onPlanHere?: (place: string, deal?: CrewPlaceDeal) => void;
 }) {
   const [at, setAt] = useState(0);
-  // Going to the next deal: the front card drops back into the deck ("out"),
-  // then the next one rises to the front ("in"). Flat moves, up and down only,
-  // so they never fight the row's sideways scroll.
+  // Tapping turns the card over to the next deal: it turns edge-on ("out"),
+  // the next deal goes on it, and it turns back flat ("in" → "rest"). Always
+  // the whole way, quickly; no swipe, so it never fights the row's scroll.
   const [phase, setPhase] = useState<"rest" | "out" | "in">("rest");
   const turning = useRef(false);
   const md = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -185,12 +185,12 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
         setPhase("rest");
         setTimeout(() => { turning.current = false; }, 220);
       }));
-    }, 160);
+    }, 150);
   };
   const cardMove: React.CSSProperties | undefined = many ? {
-    transform: phase === "out" ? "translateY(14px) scale(0.94)" : phase === "in" ? "translateY(-10px) scale(0.97)" : "none",
-    opacity: phase === "rest" ? 1 : 0,
-    transition: phase === "in" ? "none" : "transform 200ms cubic-bezier(.3,.7,.4,1), opacity 160ms ease",
+    transform: phase === "out" ? "perspective(1600px) rotateY(90deg)" : phase === "in" ? "perspective(1600px) rotateY(-90deg)" : "perspective(1600px) rotateY(0deg)",
+    transition: phase === "in" ? "none" : phase === "out" ? "transform 150ms cubic-bezier(.5,0,.9,.5)" : "transform 190ms cubic-bezier(.1,.5,.4,1)",
+    backfaceVisibility: "hidden",
   } : undefined;
   return (
     <div className={`relative h-full ${many ? "pt-3" : ""}`}>
