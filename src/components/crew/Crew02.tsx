@@ -655,7 +655,7 @@ export function BookStrip({ book, happenings, total, auth, inApp, dragSource }: 
         {all.map((s) => (
           <li key={s.spotId} className="w-[132px] shrink-0 snap-start lg:w-[148px]">
             <a href={spotHref(s, inApp)} target={inApp ? undefined : "_blank"} rel="noreferrer" className="flex flex-col gap-2" {...(dragSource?.(s) || {})}>
-              <div className="relative h-[100px] overflow-hidden rounded-[18px] border border-fm-line bg-fm-card lg:h-[112px]">
+              <div data-drag-photo className="relative h-[100px] overflow-hidden rounded-[18px] border border-fm-line bg-fm-card transition-opacity lg:h-[112px]">
                 <PlacePhoto
                   src={s.photo || s.plan?.imageUrl}
                   locationId={s.locationId}

@@ -15,16 +15,20 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 
 export type DragPlace = { spotId: string; name: string; photo: string | null };
 
+type Grab = { dx: number; dy: number; w: number; h: number };
+
 const HOLD_MS = 320;
 const SLOP_PX = 8;
 const EDGE_PX = 90;
 
 export function usePlaceDrag(onDrop: (date: string, place: DragPlace) => void) {
-  const [drag, setDrag] = useState<{ place: DragPlace; x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<{ place: DragPlace; x: number; y: number; g: Grab } | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const live = useRef<{ place: DragPlace; x: number; y: number } | null>(null);
+  const live = useRef<{ place: DragPlace; x: number; y: number; g: Grab } | null>(null);
   const overRef = useRef<string | null>(null);
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  // Where the photo was grabbed: the lifted copy keeps the same spot under the finger.
+  const grabbed = useRef<HTMLElement | null>(null);
   const dropRef = useRef(onDrop);
   useEffect(() => { dropRef.current = onDrop; }, [onDrop]);
 
@@ -38,6 +42,7 @@ export function usePlaceDrag(onDrop: (date: string, place: DragPlace) => void) {
     if (pending.current) { clearTimeout(pending.current.timer); pending.current = null; }
     const d = live.current;
     const date = overRef.current;
+    if (grabbed.current) { grabbed.current.style.opacity = ""; grabbed.current = null; }
     live.current = null;
     overRef.current = null;
     setDrag(null);
@@ -101,9 +106,13 @@ export function usePlaceDrag(onDrop: (date: string, place: DragPlace) => void) {
     onPointerDown: (e: ReactPointerEvent) => {
       if (e.button !== 0 || live.current) return;
       const x = e.clientX, y = e.clientY;
+      const box = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-drag-photo]") || (e.currentTarget as HTMLElement);
+      const r = box.getBoundingClientRect();
       const start = () => {
         pending.current = null;
-        live.current = { place, x, y };
+        grabbed.current = box;
+        box.style.opacity = "0.3";
+        live.current = { place, x, y, g: { dx: x - r.left, dy: y - r.top, w: r.width, h: r.height } };
         setDrag(live.current);
         navigator.vibrate?.(10);
         // Up next is above the book: bring an open week into view if none is.
@@ -132,16 +141,18 @@ export function usePlaceDrag(onDrop: (date: string, place: DragPlace) => void) {
     draggable: false,
   });
 
-  const ghost = drag ? (
+  // The photo itself, lifted out of the row: same size, under the finger where it was held.
+  const g = drag?.g;
+  const ghost = drag && g ? (
     <div
       aria-hidden
-      className="pointer-events-none fixed z-[100] flex items-center gap-2 rounded-full border border-fm-accent bg-fm-card py-1.5 pl-1.5 pr-3.5 shadow-2xl"
-      style={{ left: drag.x, top: drag.y, transform: "translate(-50%, -130%)" }}
+      className="pointer-events-none fixed z-[100] overflow-hidden rounded-[18px] border-2 border-fm-accent bg-fm-card shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
+      style={{ left: drag.x - g.dx, top: drag.y - g.dy, width: g.w, height: g.h, transform: "scale(1.06) rotate(-2deg)", transformOrigin: `${g.dx}px ${g.dy}px` }}
     >
       {drag.place.photo
-        ? <img src={drag.place.photo} alt="" className="h-8 w-8 rounded-full object-cover" /> // eslint-disable-line @next/next/no-img-element
-        : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-fm-surface font-fm-serif text-[18px]">{drag.place.name.charAt(0)}</span>}
-      <span className="max-w-[180px] truncate text-[14px] font-semibold text-fm-ink">{drag.place.name}</span>
+        ? <img src={drag.place.photo} alt="" className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
+        : <span className="flex h-full w-full items-center justify-center font-fm-serif text-[40px] text-fm-ink-2">{drag.place.name.charAt(0)}</span>}
+      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent px-2.5 pb-1.5 pt-5 text-[13px] font-semibold text-white">{drag.place.name}</span>
     </div>
   ) : null;
 
