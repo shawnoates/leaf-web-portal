@@ -42,7 +42,7 @@ import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/compo
 import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
 import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
-import { dealDates, dealForNight, dealTime, daysLabel, readDealWhen } from "@/lib/dealWhen";
+import { dealDates, dealForNight, dealTime, samePlace, daysLabel, readDealWhen } from "@/lib/dealWhen";
 
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import PhoneVerificationModal from "@/components/PhoneVerificationModal";
@@ -680,7 +680,17 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         partyTitle={party ? crew.name : null}
         bookPhoto={c.venueLocationId ? [...book, ...happenings].find((b) => b.locationId === c.venueLocationId && b.photo)?.photo : null}
         nightDeal={(c.state === "locked" || c.state === "booked") ? (() => {
-          const hit = dealForNight(crew.placeDeals || [], c.venue?.name, c.chosenOption?.date, c.chosenOption?.time);
+          const date = c.chosenOption?.date;
+          const offers = crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : [];
+          // An offer the place gave the crew counts when they booked it for this night,
+          // or when it's a standard one (nothing to do, just go) that runs then.
+          const booked = offers.find((o) => o.handoff?.bookedAt && o.request?.when === date && samePlace(o.place, c.venue?.name));
+          if (booked) return { text: booked.offer, source: null, missed: null };
+          const standard = dealForNight(
+            offers.filter((o) => o.claim === "none").map((o) => ({ place: o.place, text: o.offer, detail: o.terms, expiresAt: o.validUntil, source: null as string | null })),
+            c.venue?.name, date, c.chosenOption?.time,
+          );
+          const hit = standard && !standard.missed ? standard : dealForNight(crew.placeDeals || [], c.venue?.name, date, c.chosenOption?.time) || standard;
           return hit ? { text: hit.deal.text, source: hit.deal.source, missed: hit.missed } : null;
         })() : null}
         onOpen={() => setSheetCycle(c.cycleId)}

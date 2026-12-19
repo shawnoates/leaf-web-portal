@@ -158,7 +158,8 @@ export function dealForNight<D extends { place: string; text: string; detail: st
   let missed: { deal: D; missed: string } | null = null;
   for (const d of deals) {
     if (!samePlace(d.place, place)) continue;
-    if (d.expiresAt && new Date(d.expiresAt).toLocaleDateString("en-CA") < date) continue;
+    const ends = d.expiresAt ? (/^\d{4}-\d{2}-\d{2}$/.test(d.expiresAt) ? d.expiresAt : new Date(d.expiresAt).toLocaleDateString("en-CA")) : null;
+    if (ends && ends < date) continue;
     const w = readDealWhen(d.text, d.detail);
     if (w.days && !w.days.includes(weekday)) continue;
     if (at === null || !w.start) return { deal: d, missed: null };
