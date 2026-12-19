@@ -148,29 +148,58 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
 }
 
 /**
- * A standard deal: what a place in the book publishes for anyone. Leaf found
- * it on the web and nobody at the place agreed to it with Leaf, so it says so.
+ * A place's standard deals: what it publishes for anyone (Leaf found them on
+ * the web; nobody at the place agreed them with Leaf). One card per place,
+ * its deals listed inside: each with Plan it (Add a plan filled in from the
+ * deal: the place, the days it runs, a time inside its hours) and See it
+ * (where Leaf found it). Make a plan here plans at the place without a deal.
  */
-function CrewPlaceDealCard({ deal, label = "In your book", onPlanHere }: { deal: CrewPlaceDeal; label?: string; onPlanHere?: (place: string) => void }) {
-  const until = deal.expiresAt ? new Date(deal.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
-  const site = deal.source && /^https?:\/\//i.test(deal.source) ? deal.source : null;
+function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }: {
+  place: string; deals: CrewPlaceDeal[]; label?: string;
+  onPlanHere?: (place: string, deal?: CrewPlaceDeal) => void;
+}) {
+  const md = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const one = deals.length === 1 ? deals[0] : null;
   return (
-    <section className="flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim px-4 py-4" aria-label={`Deal at ${deal.place}`}>
+    <section className="flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim px-4 py-4" aria-label={`Deals at ${place}`}>
       <div className="flex items-center gap-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
-        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">{label}{until ? ` · listed until ${until}` : ""}</span>
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">
+          {label}{one ? (one.expiresAt ? ` · listed until ${md(one.expiresAt)}` : "") : ` · ${deals.length} deals`}
+        </span>
       </div>
-      <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{deal.place}</b>
-      <span className="text-[16px] leading-snug text-fm-ink first-letter:uppercase">{deal.text}</span>
-      {deal.detail && <span className="text-[14px] leading-snug text-fm-ink-2">{deal.detail}</span>}
-      {/* Plan a night here starts a plan at this spot (crews that can add one); See the deal opens where Leaf found it. */}
-      {(onPlanHere || site) && (
-        <div className="mt-auto flex flex-col gap-2 pt-1">
-          {onPlanHere && <button type="button" onClick={() => onPlanHere(deal.place)} className={cta} style={{ background: GOLD }}>Plan a night here</button>}
-          {site && (onPlanHere
-            ? <a href={site} target="_blank" rel="noreferrer" className="flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">See the deal</a>
-            : <a href={site} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>See the deal</a>)}
-        </div>
+      <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{place}</b>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {deals.map((d, i) => {
+          const site = d.source && /^https?:\/\//i.test(d.source) ? d.source : null;
+          const until = !one && d.expiresAt ? `Until ${md(d.expiresAt)}` : null;
+          return (
+            <li key={d.id} className={`flex items-start gap-3 py-2.5 ${i ? "border-t border-fm-line-dim" : ""}`}>
+              <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: GOLD }} aria-hidden />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[15px] leading-snug text-fm-ink first-letter:uppercase">{d.text}</span>
+                {(d.detail || until) && (
+                  <span className="line-clamp-2 text-[13px] leading-snug text-fm-ink-2">{[d.detail, until].filter(Boolean).join(" · ")}</span>
+                )}
+              </span>
+              {(onPlanHere || site) && (
+                <span className="flex shrink-0 flex-col items-end gap-1.5">
+                  {onPlanHere && (
+                    <button type="button" onClick={() => onPlanHere(place, d)} className="flex h-8 items-center rounded-full px-3 text-[12.5px] font-extrabold text-fm-canvas" style={{ background: GOLD }}>
+                      Plan it
+                    </button>
+                  )}
+                  {site && <a href={site} target="_blank" rel="noreferrer" className="text-[12px] text-fm-ink-2 underline underline-offset-2">See it</a>}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {onPlanHere && (
+        <button type="button" onClick={() => onPlanHere(place)} className="mt-auto flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">
+          Make a plan here
+        </button>
       )}
     </section>
   );
@@ -188,14 +217,17 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
   offers: CrewVenueOffer[]; deals?: CrewPlaceDeal[];
   /** Over a standard deal's card (a party says "one of your spots"). */
   dealLabel?: string;
-  /** A standard deal's "Plan a night here": opens Add a plan at that place. Left out where a plan can't be added. */
-  onPlanHere?: (place: string) => void;
+  /** Plan it (a deal: Add a plan filled in from it) or Make a plan here (just the place). Left out where a plan can't be added. */
+  onPlanHere?: (place: string, deal?: CrewPlaceDeal) => void;
 } & CardProps) {
   const row = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const slides = [
     ...offers.map((o, i) => ({ key: `o:${o.id || `${o.place}:${i}`}`, place: o.place, node: <CrewVenueOfferCard offer={o} {...card} /> })),
-    ...deals.map((d) => ({ key: `d:${d.id}`, place: d.place, node: <CrewPlaceDealCard deal={d} label={dealLabel} onPlanHere={onPlanHere} /> })),
+    // One card per place, its deals inside (in the order they came).
+    ...[...deals.reduce((m, d) => m.set(d.place, [...(m.get(d.place) || []), d]), new Map<string, CrewPlaceDeal[]>())].map(([place, list]) => ({
+      key: `d:${place}`, place, node: <CrewPlaceDealsCard place={place} deals={list} label={dealLabel} onPlanHere={onPlanHere} />,
+    })),
   ];
   if (!slides.length) return null;
   if (slides.length === 1) return slides[0].node;
@@ -218,7 +250,7 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
     if (el && c) el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: "smooth" });
   };
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={`${slides.length} deals for your crew`} aria-roledescription="carousel">
+    <section className="flex min-w-0 flex-col gap-2" aria-label={`Deals for your crew at ${slides.length} places`} aria-roledescription="carousel">
       <div ref={row} onScroll={onScroll} className="relative flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {slides.map((s, i) => (
           <div key={s.key} className="w-[88%] shrink-0 snap-center sm:w-[70%]" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`}>
@@ -228,7 +260,7 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
       </div>
       <div className="flex items-center justify-center gap-1.5">
         {slides.map((s, i) => (
-          <button key={s.key} type="button" onClick={() => go(i)} aria-label={`Deal ${i + 1} of ${slides.length}: ${s.place}`} aria-current={i === at} className="flex h-6 w-6 items-center justify-center">
+          <button key={s.key} type="button" onClick={() => go(i)} aria-label={`${i + 1} of ${slides.length}: ${s.place}`} aria-current={i === at} className="flex h-6 w-6 items-center justify-center">
             <span className="block h-1.5 rounded-full transition-all" style={{ width: i === at ? 18 : 6, background: i === at ? GOLD : "rgba(245,200,76,0.35)" }} />
           </button>
         ))}

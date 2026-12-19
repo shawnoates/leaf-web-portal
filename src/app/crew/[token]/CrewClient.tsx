@@ -41,6 +41,7 @@ import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
 import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
+import { dealDates, dealTime, daysLabel, readDealWhen } from "@/lib/dealWhen";
 
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import PhoneVerificationModal from "@/components/PhoneVerificationModal";
@@ -49,7 +50,7 @@ import {
   type EventMatch,
   type MeetupOffer,
   type ThemeVote, RHYTHM_LABELS, crewHref, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
-  type BookSpot, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
+  type BookSpot, type CrewPlaceDeal, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
   type CrewAddOn, type CrewSplit, type LastNight, type QuickQuestion, type CrewAnswer,
 } from "@/lib/crew";
 
@@ -160,6 +161,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // "Add a plan" from a week of the lineup: the form opens on that week's date.
   const [proposeDate, setProposeDate] = useState("");
   // From a standard deal's "Plan a night here": Add a plan opens with that book place picked.
+  // Plan it on a deal: what Add a plan is filled in with.
+  const [proposeDeal, setProposeDeal] = useState<{ text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null } | null>(null);
   const [proposeVenue, setProposeVenue] = useState<{ name: string; address: string; placeId: string | null; locationId: string | null } | null>(null);
   const inApp = useInApp();
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -375,12 +378,27 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // Otherwise a member can always add a plan: one for a later week sits
   // beside whatever's being planned now, and the server says when a week's taken.
   const canStart = crew.enabled !== false && me.status === "in";
-  // A standard deal's "Plan a night here": Add a plan, with the deal's place picked when it's in the book list.
-  const planHere = (place: string) => {
+  // A standard deal's Plan it: Add a plan with the place picked (when it's in the
+  // book list), the next days the deal runs and a time inside its hours, read
+  // from its words. Make a plan here: just the place.
+  const planHere = (place: string, deal?: CrewPlaceDeal) => {
     const key = place.trim().toLowerCase();
     const spot = (book || []).find((b) => b.locationId && !b.needsPlace && b.name.trim().toLowerCase() === key);
     setProposeDate("");
     setProposeVenue(spot ? { name: spot.name, address: spot.address || "", placeId: spot.placeId, locationId: spot.locationId } : null);
+    if (deal) {
+      const when = readDealWhen(deal.text, deal.detail);
+      const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString("en-CA");
+      const days = daysLabel(when.days);
+      const hours = when.start ? `${timeLabel(when.start)}${when.end ? `–${timeLabel(when.end)}` : " on"}` : null;
+      setProposeDeal({
+        text: deal.text,
+        when: [days, hours].filter(Boolean).join(", ") || deal.detail || null,
+        days: when.days,
+        dates: dealDates(when, tomorrow, when.days ? 3 : 1),
+        time: dealTime(when),
+      });
+    } else setProposeDeal(null);
     setProposing(true);
   };
   const [first, second] = splitName(crew.name);
@@ -650,7 +668,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       );
     }),
     nothingPlanned,
-    canStart && !party && !fixedPlace ? <AddPlanTile key="add" onClick={() => { setProposeDate(""); setProposeVenue(null); setProposing(true); }} /> : null,
+    canStart && !party && !fixedPlace ? <AddPlanTile key="add" onClick={() => { setProposeDate(""); setProposeVenue(null); setProposeDeal(null); setProposing(true); }} /> : null,
   ].filter(Boolean);
 
   // One ask at a time under the carousel, most pressing first.
@@ -1452,11 +1470,14 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       {proposing && (
         <Sheet02 title="Add a plan" sub="Your place and your dates. Leaf asks the crew." onClose={() => setProposing(false)}>
           <ProposeNight
-            key={`${proposeDate}:${proposeVenue?.locationId || ""}`}
+            key={`${proposeDate}:${proposeVenue?.locationId || ""}:${proposeDeal?.text || ""}`}
             auth={auth}
             book={book}
             initialDate={proposeDate}
+            initialDates={proposeDeal?.dates}
+            initialTime={proposeDeal?.time}
             initialVenue={proposeVenue}
+            deal={proposeDeal}
             onDone={async () => { setProposing(false); await reload(); }}
             onCancel={() => setProposing(false)}
           />

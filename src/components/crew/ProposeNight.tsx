@@ -14,26 +14,33 @@ import { run, type BookSpot, type CrewAuth } from "@/lib/crew";
 /** A searched place (Google placeId) or one from the crew's book (Leaf locationId). */
 type Venue = { name: string; address: string; placeId: string | null; locationId?: string | null };
 
-export default function ProposeNight({ auth, book = [], initialDate = "", initialVenue = null, onDone, onCancel }: {
+export default function ProposeNight({ auth, book = [], initialDate = "", initialDates, initialTime, initialVenue = null, deal = null, onDone, onCancel }: {
   auth: CrewAuth;
   book?: BookSpot[];
   /** From the lineup: that week's date, ready to change. */
   initialDate?: string;
-  /** From a deal's "Plan a night here": that place, ready to change. */
+  /** From a deal's Plan it: the next days it runs (up to 3), and a time inside its hours. */
+  initialDates?: string[];
+  initialTime?: string | null;
+  /** From a deal's Plan it or Make a plan here: that place, ready to change. */
   initialVenue?: { name: string; address: string; placeId: string | null; locationId?: string | null } | null;
+  /** The deal it's planned around: shown on top; a date it doesn't run on gets a note. */
+  deal?: { text: string; when: string | null; days: number[] | null } | null;
   onDone: () => Promise<void>;
   onCancel: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialVenue?.name || "");
   const [venue, setVenue] = useState<Venue | null>(initialVenue);
-  const [dates, setDates] = useState<string[]>([initialDate]);
-  const [time, setTime] = useState("19:00");
+  const [dates, setDates] = useState<string[]>(initialDates?.length ? initialDates.slice(0, 3) : [initialDate]);
+  const [time, setTime] = useState(initialTime || "19:00");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   // Places only (not a shared plan still waiting on one, not a passed event).
   const places = book.filter((b) => b.locationId && !b.needsPlace && !b.eventPassed).slice(0, 8);
   const clean = dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  // Dates the deal doesn't run on (its days are known): said under the dates, not blocked.
+  const offDays = deal?.days ? clean.filter((d) => !deal.days!.includes(new Date(`${d}T12:00:00`).getDay())) : [];
   const submit = async () => {
     if (!venue) { setError("Pick a place."); return; }
     if (!clean.length) { setError("Pick at least one date."); return; }
@@ -64,7 +71,13 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   return (
     <Card className="mb-6 border-leaf-200">
       <Eyebrow>Add a plan</Eyebrow>
-      <p className="mt-1 text-sm text-zinc-600">Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote.</p>
+      <p className="mt-1 text-sm text-zinc-600">{deal ? "Filled in from the deal. Change anything." : "Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote."}</p>
+      {deal && (
+        <div className="mt-3 flex flex-col gap-0.5 rounded-xl border border-dashed px-3 py-2.5" style={{ borderColor: "#f5c84c" }}>
+          <span className="text-sm font-semibold first-letter:uppercase">{deal.text}</span>
+          {deal.when && <span className="text-xs text-zinc-500">{deal.when}</span>}
+        </div>
+      )}
       {places.length > 0 && (
         <div className="mt-3">
           <p className="m-0 text-xs text-zinc-500">From the book</p>
@@ -110,6 +123,12 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
             )}
           </div>
         ))}
+        {offDays.length > 0 && (
+          <p className="m-0 text-xs text-amber-700">
+            {offDays.map((d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })).join(", ")}: the deal doesn&rsquo;t run that day.
+          </p>
+        )}
+        {clean.length > 1 && deal && <p className="m-0 text-xs text-zinc-500">The crew votes on these days.</p>}
         {dates.length < 3 && (
           <button type="button" className="text-sm text-leaf-700 hover:underline" onClick={() => setDates([...dates, ""])}>+ another date</button>
         )}
