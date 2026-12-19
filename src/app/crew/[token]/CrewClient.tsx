@@ -1566,7 +1566,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             initialVenue={proposeVenue}
             deal={proposeDeal}
             onDone={async () => { setProposing(false); await reload(); }}
-            onCancel={() => setProposing(false)}
           />
         </Sheet02>
       )}

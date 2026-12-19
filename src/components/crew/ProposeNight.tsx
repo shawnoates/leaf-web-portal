@@ -7,21 +7,22 @@
  */
 
 import { useState } from "react";
+import { X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
-import { Button, Card } from "@/components/crew/CrewShell";
+import { Button } from "@/components/crew/CrewShell";
 import { run, type BookSpot, type CrewAuth } from "@/lib/crew";
 
 /** A searched place (Google placeId) or one from the crew's book (Leaf locationId). */
 type Venue = { name: string; address: string; placeId: string | null; locationId?: string | null };
 
-/** "4 look free, 1 can't", "No word yet from the crew". */
+/** "4 look free, 1 can't", "No word yet". */
 function freeLine({ free, known }: { free: number; known: number }) {
-  if (!known) return "No word yet from the crew on this day";
+  if (!known) return "No word yet";
   const busy = known - free;
   return [free ? `${free} look${free === 1 ? "s" : ""} free` : null, busy ? `${busy} can\u2019t` : null].filter(Boolean).join(", ");
 }
 
-export default function ProposeNight({ auth, book = [], initialDate = "", initialDates, initialTime, initialVenue = null, deal = null, onDone, onCancel }: {
+export default function ProposeNight({ auth, book = [], initialDate = "", initialDates, initialTime, initialVenue = null, deal = null, onDone }: {
   auth: CrewAuth;
   book?: BookSpot[];
   /** From the lineup: that week's date, ready to change. */
@@ -34,7 +35,6 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   /** The deal it's planned around: shown on top; a date it doesn't run on gets a note. */
   deal?: { text: string; when: string | null; days: number[] | null; freeBy?: Record<string, { free: number; known: number }> | null; checking?: boolean; place?: string; name?: string | null } | null;
   onDone: () => Promise<void>;
-  onCancel: () => void;
 }) {
   const [query, setQuery] = useState(initialVenue?.name || "");
   const [venue, setVenue] = useState<Venue | null>(initialVenue);
@@ -96,13 +96,14 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   };
 
   return (
-    <Card className="mb-6 border-leaf-200">
-      <p className="m-0 text-sm text-zinc-600">{deal ? "Filled in from the deal. Change anything." : "Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote."}</p>
-      {deal && (
-        <div className="mt-3 flex flex-col gap-0.5 rounded-xl border border-dashed px-3 py-2.5" style={{ borderColor: "#f5c84c" }}>
-          <span className="text-sm font-semibold first-letter:uppercase">{deal.text}</span>
-          {deal.when && <span className="text-xs text-zinc-500">{deal.when}</span>}
+    <div>
+      {deal ? (
+        <div className="border-b border-fm-line-dim pb-3">
+          <p className="m-0 text-[15px] font-semibold first-letter:uppercase">{deal.text}</p>
+          <p className="m-0 mt-0.5 text-xs text-fm-muted">{[deal.when, "Filled in from the deal. Change anything."].filter(Boolean).join(" · ")}</p>
         </div>
+      ) : (
+        <p className="m-0 text-sm text-zinc-600">Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote.</p>
       )}
       {places.length > 0 && (
         <div className="mt-3">
@@ -147,19 +148,20 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
       </label>
       <div className="mt-3 space-y-2">
         {dates.map((d, i) => (
-          <div key={i} className="flex flex-col gap-0.5">
-          <div className="flex gap-2">
+          <div key={i} className="flex items-center gap-2 rounded-xl border border-zinc-300 pl-3 pr-1">
             <input
               type="date"
               value={d}
+              aria-label={`Date ${i + 1}`}
               onChange={(e) => changeDates(dates.map((x, j) => (j === i ? e.target.value : x)))}
-              className="flex-1 rounded-xl border border-zinc-300 px-3 py-2 text-[15px]"
+              className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none"
             />
-            {dates.length > 1 && (
-              <button type="button" className="text-sm text-zinc-500" onClick={() => changeDates(dates.filter((_, j) => j !== i))}>Remove</button>
-            )}
-          </div>
-          {deal?.freeBy?.[d] ? <span className="pl-1 text-xs text-zinc-500">{freeLine(deal.freeBy[d])}</span> : deal?.checking && d ? <span className="pl-1 text-xs text-zinc-500">Checking who&rsquo;s free&hellip;</span> : null}
+            {deal?.freeBy?.[d] ? <span className="max-w-[45%] text-right text-xs text-fm-muted">{freeLine(deal.freeBy[d])}</span> : deal?.checking && d ? <span className="text-xs text-fm-muted">Checking who&rsquo;s free&hellip;</span> : null}
+            {dates.length > 1 ? (
+              <button type="button" aria-label="Remove this date" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fm-muted hover:text-fm-ink" onClick={() => changeDates(dates.filter((_, j) => j !== i))}>
+                <X size={16} strokeWidth={2.2} aria-hidden />
+              </button>
+            ) : <span className="w-2" />}
           </div>
         ))}
         {offDays.length > 0 && (
@@ -177,10 +179,9 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
         </div>
       </div>
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
-      <div className="mt-4 flex gap-2">
-        <Button onClick={submit} disabled={busy}>{busy ? "Sending…" : clean.length > 1 ? "Ask everyone" : "Propose it"}</Button>
-        <Button kind="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+      <div className="mt-5">
+        <Button block onClick={submit} disabled={busy}>{busy ? "Sending…" : clean.length > 1 ? "Ask everyone" : "Propose it"}</Button>
       </div>
-    </Card>
+    </div>
   );
 }
