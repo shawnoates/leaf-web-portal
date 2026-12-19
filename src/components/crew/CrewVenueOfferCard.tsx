@@ -2,9 +2,12 @@
 
 import { useRef, useState } from "react";
 import { Gift, Tag } from "lucide-react";
+import { Sheet02 } from "@/components/crew/Crew02";
 import { run, type CrewAuth, type CrewPlaceDeal, type CrewVenueOffer } from "@/lib/crew";
 
 const GOLD = "#f5c84c";
+/** Places with standard deals the row shows before See all deals. */
+const MAX_PLACES = 6;
 const cta = "flex h-11 w-full items-center justify-center rounded-full px-5 text-[14px] font-extrabold text-fm-canvas disabled:opacity-60 sm:w-auto sm:self-start";
 
 /**
@@ -236,15 +239,31 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
 } & CardProps) {
   const row = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
+  const [all, setAll] = useState(false);
+  const plan = onPlanHere && ((place: string, deal?: CrewPlaceDeal) => { setAll(false); onPlanHere(place, deal); });
+  // One card per place, its deals inside (in the order they came).
+  const places = [...deals.reduce((m, d) => m.set(d.place, [...(m.get(d.place) || []), d]), new Map<string, CrewPlaceDeal[]>())];
+  const dealSlides = places.map(([place, list]) => ({
+    key: `d:${place}`, place, node: <CrewPlaceDealsCard place={place} deals={list} label={dealLabel} onPlanHere={plan} />,
+  }));
+  // The row holds 6 places at most; See all deals lists every one.
   const slides = [
     ...offers.map((o, i) => ({ key: `o:${o.id || `${o.place}:${i}`}`, place: o.place, node: <CrewVenueOfferCard offer={o} {...card} /> })),
-    // One card per place, its deals inside (in the order they came).
-    ...[...deals.reduce((m, d) => m.set(d.place, [...(m.get(d.place) || []), d]), new Map<string, CrewPlaceDeal[]>())].map(([place, list]) => ({
-      key: `d:${place}`, place, node: <CrewPlaceDealsCard place={place} deals={list} label={dealLabel} onPlanHere={onPlanHere} />,
-    })),
+    ...dealSlides.slice(0, MAX_PLACES),
   ];
+  const more = dealSlides.length > MAX_PLACES;
+  const allSheet = all && (
+    <Sheet02 title="All deals" sub={`At ${places.length} places in your book`} onClose={() => setAll(false)}>
+      <div className="flex flex-col gap-3">{dealSlides.map((s) => <div key={s.key}>{s.node}</div>)}</div>
+    </Sheet02>
+  );
+  const seeAll = more && (
+    <button type="button" onClick={() => setAll(true)} className="self-center text-[13px] font-semibold underline underline-offset-2" style={{ color: GOLD }}>
+      See all deals ({places.length} places)
+    </button>
+  );
   if (!slides.length) return null;
-  if (slides.length === 1) return slides[0].node;
+  if (slides.length === 1) return <>{slides[0].node}{seeAll}{allSheet}</>;
   const onScroll = () => {
     const el = row.current;
     if (!el) return;
@@ -279,6 +298,8 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
           </button>
         ))}
       </div>
+      {seeAll}
+      {allSheet}
     </section>
   );
 }
