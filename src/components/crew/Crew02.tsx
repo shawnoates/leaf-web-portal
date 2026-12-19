@@ -671,9 +671,14 @@ export function BookStrip({ book, happenings, total, auth, inApp, dragSource }: 
               <div className="min-w-0">
                 <div className="truncate text-[14px] font-semibold">{s.plan?.title || s.name}</div>
                 {(() => {
-                  // Where it is: the neighborhood, else the town from the address ("1066 Bergen St, Brooklyn, NY" → Brooklyn).
-                  const town = s.address?.split(",").map((x) => x.trim()).filter((x) => x && !/^\d/.test(x) && !/^[A-Z]{2}( \d{5})?$/.test(x) && !/^(USA|United States)$/i.test(x))[0] || null;
-                  const area = s.neighborhood || town;
+                  // Where it is: the neighborhood; a whole borough or town says too little, so then
+                  // the street ("1066 Bergen St, Brooklyn, NY" → 1066 Bergen St), else the town.
+                  const parts = s.address?.split(",").map((x) => x.trim()).filter(Boolean) || [];
+                  const street = parts.find((x) => /^\d/.test(x) && !/^\d{5}(-\d{4})?$/.test(x)) || null;
+                  const town = parts.filter((x) => !/^\d/.test(x) && !/^[A-Z]{2}( \d{5})?$/.test(x) && !/^(USA|United States)$/i.test(x))[0] || null;
+                  const hood = s.neighborhood?.trim() || null;
+                  const broad = Boolean(hood) && (/^(manhattan|brooklyn|queens|(the )?bronx|staten island|new york( city)?|nyc)$/i.test(hood!) || parts.some((x) => x.toLowerCase() === hood!.toLowerCase()));
+                  const area = (hood && !broad ? hood : null) || street || hood || town;
                   // A shared plan: its place (unless that's just a street address), then where.
                   const venue = s.plan?.title && !/^\d/.test(s.name) ? s.name : null;
                   return (
