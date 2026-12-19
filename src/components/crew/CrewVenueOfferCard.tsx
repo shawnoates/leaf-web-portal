@@ -154,7 +154,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
  * A place's standard deals: what it publishes for anyone (Leaf found them on
  * the web; nobody at the place agreed them with Leaf). One card per place, its
  * deals as a stacked deck: one showing, the rest peeking out behind; tap
- * the deal (or the cards behind it) for the next. Plan this deal opens Add a
+ * anywhere on the card but its buttons (or the cards behind it) for the next. Plan this deal opens Add a
  * plan filled in from it (the place, days the crew looks free while it runs,
  * a time inside its hours); See the deal opens where Leaf found it.
  */
@@ -198,8 +198,9 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
       {many && <button type="button" tabIndex={-1} aria-hidden onClick={() => show(at + 1)} className="absolute inset-x-5 top-0 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
       {deals.length > 2 && <button type="button" tabIndex={-1} aria-hidden onClick={() => show(at + 1)} className="absolute inset-x-2.5 top-1.5 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
       <section
-        className="relative flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim bg-fm-canvas px-4 py-4"
+        className={`relative flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim bg-fm-canvas px-4 py-4 ${many ? "cursor-pointer select-none" : ""}`}
         style={cardMove}
+        onClick={many ? () => show(at + 1) : undefined}
         aria-label={`Deals at ${place}`}
         aria-roledescription={many ? "carousel" : undefined}
       >
@@ -212,8 +213,7 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
         <b className="truncate font-fm-serif text-[30px] font-normal leading-[1.1] text-fm-ink">{place}</b>
         {/* Every deal in the same spot (only the current one shows), so the card keeps the tallest one's height between deals. */}
         <div
-          className={`grid select-none ${many ? "cursor-pointer" : ""}`}
-          onClick={many ? () => show(at + 1) : undefined}
+          className="grid select-none"
           role={many ? "button" : undefined}
           tabIndex={many ? 0 : undefined}
           aria-label={many ? `Next deal at ${place}` : undefined}
@@ -227,7 +227,7 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
           ))}
         </div>
         {(onPlanHere || site) && (
-          <div className="mt-auto flex flex-col gap-2 pt-1">
+          <div className="mt-auto flex cursor-auto flex-col gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
             {onPlanHere && <button type="button" onClick={() => onPlanHere(place, d)} className={cta} style={{ background: GOLD }}>Plan this deal</button>}
             {site && (onPlanHere
               ? <a href={site} target="_blank" rel="noreferrer" className="flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">See the deal</a>
