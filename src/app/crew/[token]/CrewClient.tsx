@@ -954,6 +954,13 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             <section className="flex flex-col gap-3 lg:gap-4">
               <div className="flex items-baseline justify-between gap-3">
                 <SectionTitle>{party ? (weekend ? "The weekend" : "The party") : "Up next"}</SectionTitle>
+                {/* The same as the Add a plan tile at the end of the row, without scrolling to it. */}
+                {canStart && !party && !fixedPlace && (
+                  <button type="button" onClick={() => { setProposeDate(""); setProposeVenue(null); setProposeDeal(null); setProposing(true); }}
+                    className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-fm-accent">
+                    <Plus size={15} strokeWidth={2.6} aria-hidden /> Add a plan
+                  </button>
+                )}
               </div>
               <div data-week-drop-row={canDragPlaces ? "" : undefined} className="contents">
                 <Carousel label={party ? "The plans" : "Up next"}>{upNext}</Carousel>
