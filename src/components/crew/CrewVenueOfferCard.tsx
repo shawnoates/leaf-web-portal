@@ -162,38 +162,80 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
   place: string; deals: CrewPlaceDeal[]; label?: string;
   onPlanHere?: (place: string, deal?: CrewPlaceDeal) => void;
 }) {
-  const deck = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
+  // The card's turn about its upright axis (degrees), and whether it eases there.
+  const [rot, setRot] = useState(0);
+  const [easing, setEasing] = useState(false);
+  const swipe = useRef<{ x: number; y: number; id: number; side: boolean } | null>(null);
+  const turning = useRef(false);
   const md = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const many = deals.length > 1;
   const d = deals[Math.min(at, deals.length - 1)];
   const site = d.source && /^https?:\/\//i.test(d.source) ? d.source : null;
-  const onScroll = () => {
-    const el = deck.current;
-    if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+  // Flip the card over to deal `next`: it turns edge-on, the next deal is put
+  // on it, and it turns the rest of the way flat (dir 1 = forward, to the left).
+  const flip = (next: number, dir: 1 | -1) => {
+    const n = ((next % deals.length) + deals.length) % deals.length;
+    if (n === at || turning.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setAt(n); setRot(0); return; }
+    turning.current = true;
+    setEasing(true);
+    setRot(dir * -90);
+    setTimeout(() => {
+      setAt(n);
+      setEasing(false);
+      setRot(dir * 90);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        setEasing(true);
+        setRot(0);
+        setTimeout(() => { setEasing(false); turning.current = false; }, 200);
+      }));
+    }, 170);
   };
-  const go = (i: number) => deck.current?.scrollTo({ left: i * deck.current.clientWidth, behavior: "smooth" });
+  // Swipe the deal sideways: the card tilts with the finger, then flips (or settles back).
+  const swipeProps = many ? {
+    onPointerDown: (e: React.PointerEvent) => { if (!turning.current) swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, side: false }; },
+    onPointerMove: (e: React.PointerEvent) => {
+      const s = swipe.current;
+      if (!s || s.id !== e.pointerId) return;
+      const dx = e.clientX - s.x;
+      if (!s.side && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - s.y)) s.side = true;
+      if (s.side) { setEasing(false); setRot(Math.max(-35, Math.min(35, dx * 0.22))); }
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const s = swipe.current;
+      swipe.current = null;
+      if (!s?.side) return;
+      const dx = e.clientX - s.x;
+      if (dx < -45) flip(at + 1, 1);
+      else if (dx > 45) flip(at - 1, -1);
+      else { setEasing(true); setRot(0); setTimeout(() => setEasing(false), 200); }
+    },
+    onPointerCancel: () => { swipe.current = null; setEasing(true); setRot(0); },
+    style: { touchAction: "pan-y" } as React.CSSProperties,
+  } : {};
   return (
-    <div className={`relative h-full ${many ? "pt-3" : ""}`}>
+    <div className={`relative h-full ${many ? "pt-3" : ""}`} style={many ? { perspective: 1100 } : undefined}>
       {/* The rest of the deck, peeking out above. */}
       {many && <span aria-hidden className="absolute inset-x-5 top-0 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
       {deals.length > 2 && <span aria-hidden className="absolute inset-x-2.5 top-1.5 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
-      <section className="relative flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim bg-fm-canvas px-4 py-4" aria-label={`Deals at ${place}`}>
+      <section
+        className="relative flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim bg-fm-canvas px-4 py-4"
+        style={many ? { transform: `rotateY(${rot}deg)`, transition: easing ? "transform 180ms cubic-bezier(.3,.7,.4,1)" : "none", willChange: "transform" } : undefined}
+        aria-label={`Deals at ${place}`}
+        aria-roledescription={many ? "carousel" : undefined}
+      >
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2" aria-live="polite">
             {label}{many ? ` · ${at + 1} of ${deals.length}` : ""}{d.expiresAt ? ` · until ${md(d.expiresAt)}` : ""}
           </span>
         </div>
         <b className="truncate font-fm-serif text-[30px] font-normal leading-[1.1] text-fm-ink">{place}</b>
-        <div
-          ref={deck}
-          onScroll={onScroll}
-          className="-mx-4 flex snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          aria-roledescription={many ? "carousel" : undefined}
-        >
+        {/* Every deal in the same spot (only the current one shows), so the card keeps the tallest one's height as it flips. */}
+        <div className="grid select-none" {...swipeProps}>
           {deals.map((x, i) => (
-            <div key={x.id} className="flex w-full shrink-0 snap-center flex-col gap-1.5 px-4" role={many ? "group" : undefined} aria-label={many ? `Deal ${i + 1} of ${deals.length}` : undefined}>
+            <div key={x.id} className={`col-start-1 row-start-1 flex flex-col gap-1.5 ${i === at ? "" : "invisible"}`} aria-hidden={i !== at}>
               <span className="line-clamp-2 text-[16px] leading-snug text-fm-ink first-letter:uppercase">{x.text}</span>
               {x.detail && <span className="line-clamp-3 text-[14px] leading-snug text-fm-ink-2">{x.detail}</span>}
             </div>
@@ -210,7 +252,7 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
         {many && (
           <div className="-mb-1 flex items-center justify-center gap-1">
             {deals.map((x, i) => (
-              <button key={x.id} type="button" onClick={() => go(i)} aria-label={`Deal ${i + 1} of ${deals.length}`} aria-current={i === at} className="flex h-5 w-5 items-center justify-center">
+              <button key={x.id} type="button" onClick={() => flip(i, i > at ? 1 : -1)} aria-label={`Deal ${i + 1} of ${deals.length}`} aria-current={i === at} className="flex h-5 w-5 items-center justify-center">
                 <span className="block h-1 rounded-full transition-all" style={{ width: i === at ? 14 : 5, background: i === at ? GOLD : "rgba(245,200,76,0.35)" }} />
               </button>
             ))}
