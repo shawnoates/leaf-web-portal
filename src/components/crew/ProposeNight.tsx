@@ -32,7 +32,7 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   /** From a deal's Plan it or Make a plan here: that place, ready to change. */
   initialVenue?: { name: string; address: string; placeId: string | null; locationId?: string | null } | null;
   /** The deal it's planned around: shown on top; a date it doesn't run on gets a note. */
-  deal?: { text: string; when: string | null; days: number[] | null; freeBy?: Record<string, { free: number; known: number }> | null } | null;
+  deal?: { text: string; when: string | null; days: number[] | null; freeBy?: Record<string, { free: number; known: number }> | null; place?: string; name?: string | null } | null;
   onDone: () => Promise<void>;
   onCancel: () => void;
 }) {
@@ -40,6 +40,15 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   const [venue, setVenue] = useState<Venue | null>(initialVenue);
   const [dates, setDates] = useState<string[]>(initialDates?.length ? initialDates.slice(0, 3) : [initialDate]);
   const [time, setTime] = useState(initialTime || "19:00");
+  // The plan's name: filled in from a deal ("Happy hour: $5 Frizzante at Roey's"); optional.
+  const [name, setName] = useState(deal?.name || "");
+  const [named, setNamed] = useState(false);
+  // Picking another place drops a name made for the deal's place (unless they wrote it).
+  const pickVenue = (v: Venue) => {
+    setVenue(v);
+    setQuery(v.name);
+    if (!named && deal?.place && v.name !== deal.place) setName("");
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -60,6 +69,7 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
       const r = await run<{ started: boolean; reason?: string }>("proposeCrewNight", auth, {
         ...where,
         options: clean.map((date) => ({ date, time })),
+        ...(name.trim() ? { title: name.trim() } : {}),
       });
       if (!r.started) {
         setError(r.reason === "member_limit"
@@ -96,7 +106,7 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
                   key={b.spotId}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => { setVenue({ name: b.name, address: b.address || "", placeId: b.placeId, locationId: b.locationId }); setQuery(b.name); }}
+                  onClick={() => pickVenue({ name: b.name, address: b.address || "", placeId: b.placeId, locationId: b.locationId })}
                   className={`max-w-full truncate rounded-full border px-3 py-1.5 text-sm ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-zinc-300 text-zinc-700 hover:border-zinc-500"}`}
                 >
                   {b.name}
@@ -110,12 +120,22 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
         <VenueSearch
           value={query}
           onChange={(v) => { setQuery(v); if (venue && v !== venue.name) setVenue(null); }}
-          onSelect={(v) => { setVenue(v); setQuery(v.name); }}
+          onSelect={pickVenue}
           placeholder={places.length ? "Or search anywhere" : "Where?"}
           className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-[15px]"
         />
         {venue && <p className="mt-1 text-xs text-zinc-500">{venue.address}</p>}
       </div>
+      <label className="mt-3 block">
+        <span className="text-xs text-zinc-500">Name it (optional)</span>
+        <input
+          value={name}
+          maxLength={80}
+          onChange={(e) => { setName(e.target.value); setNamed(true); }}
+          placeholder={venue ? `Drinks at ${venue.name}` : "Drinks after work"}
+          className="mt-1 w-full rounded-xl border border-zinc-300 px-3 py-2 text-[16px]"
+        />
+      </label>
       <div className="mt-3 space-y-2">
         {dates.map((d, i) => (
           <div key={i} className="flex flex-col gap-0.5">

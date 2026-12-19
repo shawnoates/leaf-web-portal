@@ -163,7 +163,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [proposeDate, setProposeDate] = useState("");
   // From a standard deal's "Plan a night here": Add a plan opens with that book place picked.
   // Plan it on a deal: what Add a plan is filled in with.
-  const [proposeDeal, setProposeDeal] = useState<{ text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null; freeBy: Record<string, { free: number; known: number }> | null } | null>(null);
+  const [proposeDeal, setProposeDeal] = useState<{ place: string; name: string; text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null; freeBy: Record<string, { free: number; known: number }> | null } | null>(null);
   // Plan this deal: asking the server for the days the crew looks free.
   const [planningDeal, setPlanningDeal] = useState(false);
   const [proposeVenue, setProposeVenue] = useState<{ name: string; address: string; placeId: string | null; locationId: string | null } | null>(null);
@@ -402,7 +402,12 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     const days = daysLabel(when.days);
     const hours = when.start ? `${timeLabel(when.start)}${when.end ? `–${timeLabel(when.end)}` : " on"}` : null;
     const time = dealTime(when);
+    // Its name, ready to change: "Happy hour: $5 Frizzante at Roey's".
+    const happy = /happy ?hour/i.test(`${deal.text} ${deal.detail || ""}`) && !/happy ?hour/i.test(deal.text);
+    const what = `${happy ? "Happy hour: " : ""}${deal.text}${deal.text.toLowerCase().includes(place.toLowerCase()) ? "" : ` at ${place}`}`;
     const base = {
+      place,
+      name: (what.charAt(0).toUpperCase() + what.slice(1)).slice(0, 80),
       text: deal.text,
       when: [days, hours].filter(Boolean).join(", ") || deal.detail || null,
       days: when.days,
@@ -640,6 +645,27 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     ...weeksAhead.map((w) => ({ day: w.date, week: w })),
   ];
   if (!weekend) timeline.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
+  // A set night's deal: an offer the crew booked for that night, a standard
+  // offer (nothing to do, just go) or one of the place's own deals that runs
+  // then; or one it misses ("Ends at 6pm…"). On its card and in See the night.
+  const nightDealFor = (c: CycleView) => {
+    if (c.state !== "locked" && c.state !== "booked") return null;
+    const date = c.chosenOption?.date;
+    const time = c.chosenOption?.time;
+    const offers = crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : [];
+    const booked = offers.find((o) => o.handoff?.bookedAt && o.request?.when === date && samePlace(o.place, c.venue?.name));
+    if (booked) return { text: booked.offer, detail: booked.terms, source: null, missed: null, how: "Booked with the place for this night. Mention the booking when you get there." };
+    const standard = dealForNight(
+      offers.filter((o) => o.claim === "none").map((o) => ({ place: o.place, text: o.offer, detail: o.terms, expiresAt: o.validUntil, source: null as string | null })),
+      c.venue?.name, date, time,
+    );
+    if (standard && !standard.missed) return { text: standard.deal.text, detail: standard.deal.detail, source: null, missed: null, how: "Nothing to do. Just go." };
+    const own = dealForNight(crew.placeDeals || [], c.venue?.name, date, time);
+    const hit = own && !own.missed ? own : standard || own;
+    if (!hit) return null;
+    const isOwn = hit === own;
+    return { text: hit.deal.text, detail: hit.deal.detail, source: hit.deal.source, missed: hit.missed, how: isOwn ? "Their regular deal. Nothing to book, just go." : "Nothing to do. Just go." };
+  };
   const upNext = [
     lastOneTimeCard,
     ...timeline.map((t) => {
@@ -679,20 +705,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         c={c}
         partyTitle={party ? crew.name : null}
         bookPhoto={c.venueLocationId ? [...book, ...happenings].find((b) => b.locationId === c.venueLocationId && b.photo)?.photo : null}
-        nightDeal={(c.state === "locked" || c.state === "booked") ? (() => {
-          const date = c.chosenOption?.date;
-          const offers = crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : [];
-          // An offer the place gave the crew counts when they booked it for this night,
-          // or when it's a standard one (nothing to do, just go) that runs then.
-          const booked = offers.find((o) => o.handoff?.bookedAt && o.request?.when === date && samePlace(o.place, c.venue?.name));
-          if (booked) return { text: booked.offer, source: null, missed: null };
-          const standard = dealForNight(
-            offers.filter((o) => o.claim === "none").map((o) => ({ place: o.place, text: o.offer, detail: o.terms, expiresAt: o.validUntil, source: null as string | null })),
-            c.venue?.name, date, c.chosenOption?.time,
-          );
-          const hit = standard && !standard.missed ? standard : dealForNight(crew.placeDeals || [], c.venue?.name, date, c.chosenOption?.time) || standard;
-          return hit ? { text: hit.deal.text, source: hit.deal.source, missed: hit.missed } : null;
-        })() : null}
+        nightDeal={nightDealFor(c)}
         onOpen={() => setSheetCycle(c.cycleId)}
         onTellLeaf={!party && me.status === "in" ? () => setTellOpen(true) : undefined}
         onSkip={me.isOwner && !crew.oneTime && crew.enabled !== false ? () => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id })) : undefined}
@@ -1458,6 +1471,35 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         >
           <div className="flex flex-col gap-3">
             {sheetRound.canPickNight && <PickNightCard cycle={sheetRound} auth={auth} onDone={reload} />}
+            {(() => {
+              // The deal that night: what it is, when it runs, whether the night catches it, how to get it.
+              const nd = nightDealFor(sheetRound);
+              if (!nd) return null;
+              const w = readDealWhen(nd.text, nd.detail);
+              const hours = w.start ? `${timeLabel(w.start)}${w.end ? `–${timeLabel(w.end)}` : " on"}` : null;
+              const when = [daysLabel(w.days), hours].filter(Boolean).join(", ");
+              const at = sheetRound.chosenOption?.time ? timeLabel(sheetRound.chosenOption.time) : null;
+              const site = nd.source && /^https?:\/\//i.test(nd.source) ? nd.source : null;
+              return (
+                <section className={`flex flex-col gap-2 rounded-[18px] border border-dashed p-4 ${nd.missed ? "border-[#6b5a2a]" : "border-[#f5c84c] bg-[#2a2412]"}`}>
+                  <span className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f5c84c] text-[12px] font-extrabold text-[#101a16]" aria-hidden>%</span>
+                    <span className="font-fm-mono text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#f5c84c]">{nd.missed ? "A deal here, not at your time" : "The deal that night"}</span>
+                  </span>
+                  <span className="text-[16px] font-bold leading-snug text-fm-ink first-letter:uppercase">{nd.text}</span>
+                  {nd.detail && <span className="text-[13px] leading-snug text-[#d8caa0]">{nd.detail}</span>}
+                  {nd.missed ? (
+                    <span className="text-[13px] font-semibold text-fm-ink">{nd.missed}</span>
+                  ) : (
+                    <>
+                      {when && at && <span className="text-[13px] text-[#d8caa0]">{when}. You&rsquo;re there at {at}, so it counts.</span>}
+                      <span className="text-[13px] font-bold text-[#f5c84c]">How to get it: {nd.how}</span>
+                    </>
+                  )}
+                  {site && <a href={site} target="_blank" rel="noreferrer" className="w-fit text-[13px] text-fm-ink-2 underline underline-offset-2">See the deal on their site</a>}
+                </section>
+              );
+            })()}
             <CycleCard key={`${sheetRound.cycleId}:${sheetRound.options.length}`} cycle={sheetRound} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} book={book} canAddPlace={me.status === "in"} meId={me.userId || ""} />
             {costs[sheetRound.cycleId] && (
               <CrewMoneyCard kind="cost" split={costs[sheetRound.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [sheetRound.cycleId]: next }))} />

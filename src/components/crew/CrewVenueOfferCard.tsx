@@ -282,8 +282,17 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
   const [at, setAt] = useState(0);
   const [all, setAll] = useState(false);
   const plan = onPlanHere && ((place: string, deal?: CrewPlaceDeal) => { setAll(false); onPlanHere(place, deal); });
-  // One card per place, its deals inside (in the order they came).
-  const places = [...deals.reduce((m, d) => m.set(d.place, [...(m.get(d.place) || []), d]), new Map<string, CrewPlaceDeal[]>())];
+  // One card per place, its deals inside (in the order they came). The places
+  // come in a random order each time the page loads, so every place gets its turn
+  // in the first six (the offers sent to the crew stay first).
+  const [seed] = useState(() => Math.random());
+  const rank = (place: string) => {
+    let h = Math.floor(seed * 2 ** 31);
+    for (let i = 0; i < place.length; i += 1) h = Math.imul(h ^ place.charCodeAt(i), 2654435761) >>> 0;
+    return h;
+  };
+  const places = [...deals.reduce((m, d) => m.set(d.place, [...(m.get(d.place) || []), d]), new Map<string, CrewPlaceDeal[]>())]
+    .sort(([a], [b]) => rank(a) - rank(b));
   const dealSlides = places.map(([place, list]) => ({
     key: `d:${place}`, place, node: <CrewPlaceDealsCard place={place} deals={list} label={dealLabel} onPlanHere={plan} />,
   }));

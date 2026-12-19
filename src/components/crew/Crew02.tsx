@@ -317,7 +317,7 @@ export function RoundMini({ c, partyTitle, bookPhoto, nightDeal = null, onOpen, 
   const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
   // Brunch is a plan, not a night.
   const evening = cycleIsEvening(c);
-  const label = c.weekendPlan?.label || partyTitle || null;
+  const label = c.weekendPlan?.label || partyTitle || c.planName || null;
   if (c.state === "polling") {
     const satOut = Boolean(c.satOut);
     const voted = (c.myVotes?.length ?? 0) > 0 || satOut;
