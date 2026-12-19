@@ -14,6 +14,13 @@ import { run, type BookSpot, type CrewAuth } from "@/lib/crew";
 /** A searched place (Google placeId) or one from the crew's book (Leaf locationId). */
 type Venue = { name: string; address: string; placeId: string | null; locationId?: string | null };
 
+/** "4 look free, 1 can't", "No word yet from the crew". */
+function freeLine({ free, known }: { free: number; known: number }) {
+  if (!known) return "No word yet from the crew on this day";
+  const busy = known - free;
+  return [free ? `${free} look${free === 1 ? "s" : ""} free` : null, busy ? `${busy} can\u2019t` : null].filter(Boolean).join(", ");
+}
+
 export default function ProposeNight({ auth, book = [], initialDate = "", initialDates, initialTime, initialVenue = null, deal = null, onDone, onCancel }: {
   auth: CrewAuth;
   book?: BookSpot[];
@@ -25,7 +32,7 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   /** From a deal's Plan it or Make a plan here: that place, ready to change. */
   initialVenue?: { name: string; address: string; placeId: string | null; locationId?: string | null } | null;
   /** The deal it's planned around: shown on top; a date it doesn't run on gets a note. */
-  deal?: { text: string; when: string | null; days: number[] | null } | null;
+  deal?: { text: string; when: string | null; days: number[] | null; freeBy?: Record<string, { free: number; known: number }> | null } | null;
   onDone: () => Promise<void>;
   onCancel: () => void;
 }) {
@@ -111,7 +118,8 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
       </div>
       <div className="mt-3 space-y-2">
         {dates.map((d, i) => (
-          <div key={i} className="flex gap-2">
+          <div key={i} className="flex flex-col gap-0.5">
+          <div className="flex gap-2">
             <input
               type="date"
               value={d}
@@ -122,13 +130,15 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
               <button type="button" className="text-sm text-zinc-500" onClick={() => setDates(dates.filter((_, j) => j !== i))}>Remove</button>
             )}
           </div>
+          {deal?.freeBy?.[d] && <span className="pl-1 text-xs text-zinc-500">{freeLine(deal.freeBy[d])}</span>}
+          </div>
         ))}
         {offDays.length > 0 && (
           <p className="m-0 text-xs text-amber-700">
             {offDays.map((d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })).join(", ")}: the deal doesn&rsquo;t run that day.
           </p>
         )}
-        {clean.length > 1 && deal && <p className="m-0 text-xs text-zinc-500">The crew votes on these days.</p>}
+        {clean.length > 1 && deal && <p className="m-0 text-xs text-zinc-500">{deal.freeBy ? "Leaf picked the days the most of the crew looks free while the deal runs. The crew votes on them." : "The crew votes on these days."}</p>}
         {dates.length < 3 && (
           <button type="button" className="text-sm text-leaf-700 hover:underline" onClick={() => setDates([...dates, ""])}>+ another date</button>
         )}

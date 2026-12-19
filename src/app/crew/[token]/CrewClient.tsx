@@ -162,7 +162,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [proposeDate, setProposeDate] = useState("");
   // From a standard deal's "Plan a night here": Add a plan opens with that book place picked.
   // Plan it on a deal: what Add a plan is filled in with.
-  const [proposeDeal, setProposeDeal] = useState<{ text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null } | null>(null);
+  const [proposeDeal, setProposeDeal] = useState<{ text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null; freeBy: Record<string, { free: number; known: number }> | null } | null>(null);
+  // Plan this deal: asking the server for the days the crew looks free.
+  const [planningDeal, setPlanningDeal] = useState(false);
   const [proposeVenue, setProposeVenue] = useState<{ name: string; address: string; placeId: string | null; locationId: string | null } | null>(null);
   const inApp = useInApp();
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -386,20 +388,28 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     const spot = (book || []).find((b) => b.locationId && !b.needsPlace && b.name.trim().toLowerCase() === key);
     setProposeDate("");
     setProposeVenue(spot ? { name: spot.name, address: spot.address || "", placeId: spot.placeId, locationId: spot.locationId } : null);
-    if (deal) {
-      const when = readDealWhen(deal.text, deal.detail);
-      const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString("en-CA");
-      const days = daysLabel(when.days);
-      const hours = when.start ? `${timeLabel(when.start)}${when.end ? `–${timeLabel(when.end)}` : " on"}` : null;
-      setProposeDeal({
-        text: deal.text,
-        when: [days, hours].filter(Boolean).join(", ") || deal.detail || null,
-        days: when.days,
-        dates: dealDates(when, tomorrow, when.days ? 3 : 1),
-        time: dealTime(when),
-      });
-    } else setProposeDeal(null);
-    setProposing(true);
+    if (!deal) { setProposeDeal(null); setProposing(true); return; }
+    const when = readDealWhen(deal.text, deal.detail);
+    const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString("en-CA");
+    const days = daysLabel(when.days);
+    const hours = when.start ? `${timeLabel(when.start)}${when.end ? `–${timeLabel(when.end)}` : " on"}` : null;
+    const time = dealTime(when);
+    const base = {
+      text: deal.text,
+      when: [days, hours].filter(Boolean).join(", ") || deal.detail || null,
+      days: when.days,
+      dates: dealDates(when, tomorrow, when.days ? 3 : 1),
+      time,
+      freeBy: null as Record<string, { free: number; known: number }> | null,
+    };
+    // The days the crew looks free while it runs (the server weighs everyone's
+    // usual days, notes and calendars); the next days it runs if that fails.
+    setPlanningDeal(true);
+    void run<{ dates: { date: string; free: number; known: number }[]; picks: string[] }>("crewDealDates", auth, { days: when.days, time })
+      .then((r) => ({ ...base, dates: r.picks.length ? r.picks : base.dates, freeBy: Object.fromEntries(r.dates.map((x) => [x.date, { free: x.free, known: x.known }])) }))
+      .catch(() => base)
+      .then((filled) => { setProposeDeal(filled); setProposing(true); })
+      .finally(() => setPlanningDeal(false));
   };
   const [first, second] = splitName(crew.name);
   const summary = [`${joined.length} in`, invited.length ? `${invited.length} invited` : null, cadenceLabel(crew).toLowerCase(), crew.hostRotation && !crew.oneTime ? "taking turns booking" : null, crew.status === "paused" ? "paused" : null]
@@ -991,7 +1001,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
 
           {/* Leaf perks, under the nights and the book: a party has its own perk, so not there. */}
-          {!party && me.status === "in" && <CrewVenueOffers offers={crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : []} deals={crew.placeDeals || []} onPlanHere={canStart && !fixedPlace ? planHere : undefined} crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!(me.hasBookingPhone ?? me.hasPhone)} onDone={() => reload()} />}
+          {!party && me.status === "in" && <CrewVenueOffers offers={crew.venueOffers?.length ? crew.venueOffers : crew.venueOffer ? [crew.venueOffer] : []} deals={crew.placeDeals || []} onPlanHere={canStart && !fixedPlace && !planningDeal ? planHere : undefined} crewName={crew.name} auth={auth} meId={me.userId} needEmail={!me.hasEmail} needPhone={!(me.hasBookingPhone ?? me.hasPhone)} onDone={() => reload()} />}
           {!party && <LeafPerks auth={auth} onInvite={openInvite} />}
 
           {/* Phones: the Pulse and past nights, before the photos. */}

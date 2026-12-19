@@ -149,59 +149,73 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
 
 /**
  * A place's standard deals: what it publishes for anyone (Leaf found them on
- * the web; nobody at the place agreed them with Leaf). One card per place,
- * its deals listed inside: each with Plan it (Add a plan filled in from the
- * deal: the place, the days it runs, a time inside its hours) and See it
- * (where Leaf found it). Make a plan here plans at the place without a deal.
+ * the web; nobody at the place agreed them with Leaf). One card per place, its
+ * deals as a stacked deck: one showing, the rest peeking out behind; swipe
+ * inside the card (or tap its dots) for the next. Plan this deal opens Add a
+ * plan filled in from it (the place, days the crew looks free while it runs,
+ * a time inside its hours); See the deal opens where Leaf found it.
  */
 function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }: {
   place: string; deals: CrewPlaceDeal[]; label?: string;
   onPlanHere?: (place: string, deal?: CrewPlaceDeal) => void;
 }) {
+  const deck = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
   const md = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const one = deals.length === 1 ? deals[0] : null;
+  const many = deals.length > 1;
+  const d = deals[Math.min(at, deals.length - 1)];
+  const site = d.source && /^https?:\/\//i.test(d.source) ? d.source : null;
+  const onScroll = () => {
+    const el = deck.current;
+    if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+  };
+  const go = (i: number) => deck.current?.scrollTo({ left: i * deck.current.clientWidth, behavior: "smooth" });
   return (
-    <section className="flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim px-4 py-4" aria-label={`Deals at ${place}`}>
-      <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
-        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">
-          {label}{one ? (one.expiresAt ? ` · listed until ${md(one.expiresAt)}` : "") : ` · ${deals.length} deals`}
-        </span>
-      </div>
-      <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{place}</b>
-      <ul className="m-0 flex list-none flex-col p-0">
-        {deals.map((d, i) => {
-          const site = d.source && /^https?:\/\//i.test(d.source) ? d.source : null;
-          const until = !one && d.expiresAt ? `Until ${md(d.expiresAt)}` : null;
-          return (
-            <li key={d.id} className={`flex items-start gap-3 py-2.5 ${i ? "border-t border-fm-line-dim" : ""}`}>
-              <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: GOLD }} aria-hidden />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-[15px] leading-snug text-fm-ink first-letter:uppercase">{d.text}</span>
-                {(d.detail || until) && (
-                  <span className="line-clamp-2 text-[13px] leading-snug text-fm-ink-2">{[d.detail, until].filter(Boolean).join(" · ")}</span>
-                )}
-              </span>
-              {(onPlanHere || site) && (
-                <span className="flex shrink-0 flex-col items-end gap-1.5">
-                  {onPlanHere && (
-                    <button type="button" onClick={() => onPlanHere(place, d)} className="flex h-8 items-center rounded-full px-3 text-[12.5px] font-extrabold text-fm-canvas" style={{ background: GOLD }}>
-                      Plan it
-                    </button>
-                  )}
-                  {site && <a href={site} target="_blank" rel="noreferrer" className="text-[12px] text-fm-ink-2 underline underline-offset-2">See it</a>}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {onPlanHere && (
-        <button type="button" onClick={() => onPlanHere(place)} className="mt-auto flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">
-          Make a plan here
-        </button>
-      )}
-    </section>
+    <div className={`relative h-full ${many ? "pt-3" : ""}`}>
+      {/* The rest of the deck, peeking out above. */}
+      {many && <span aria-hidden className="absolute inset-x-5 top-0 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
+      {deals.length > 2 && <span aria-hidden className="absolute inset-x-2.5 top-1.5 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
+      <section className="relative flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim bg-fm-canvas px-4 py-4" aria-label={`Deals at ${place}`}>
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2">
+            {label}{many ? ` · ${at + 1} of ${deals.length} deals` : d.expiresAt ? ` · listed until ${md(d.expiresAt)}` : ""}
+          </span>
+        </div>
+        <b className="font-fm-serif text-[30px] font-normal leading-[1.05] text-fm-ink">{place}</b>
+        <div
+          ref={deck}
+          onScroll={onScroll}
+          className="-mx-4 flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-roledescription={many ? "carousel" : undefined}
+        >
+          {deals.map((x, i) => (
+            <div key={x.id} className="flex w-full shrink-0 snap-center flex-col gap-1.5 px-4" role={many ? "group" : undefined} aria-label={many ? `Deal ${i + 1} of ${deals.length}` : undefined}>
+              <span className="text-[16px] leading-snug text-fm-ink first-letter:uppercase">{x.text}</span>
+              {x.detail && <span className="text-[14px] leading-snug text-fm-ink-2">{x.detail}</span>}
+              {many && x.expiresAt && <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fm-ink-2">Listed until {md(x.expiresAt)}</span>}
+            </div>
+          ))}
+        </div>
+        {(onPlanHere || site) && (
+          <div className="mt-auto flex flex-col gap-2 pt-1">
+            {onPlanHere && <button type="button" onClick={() => onPlanHere(place, d)} className={cta} style={{ background: GOLD }}>Plan this deal</button>}
+            {site && (onPlanHere
+              ? <a href={site} target="_blank" rel="noreferrer" className="flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">See the deal</a>
+              : <a href={site} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>See the deal</a>)}
+          </div>
+        )}
+        {many && (
+          <div className="-mb-1 flex items-center justify-center gap-1">
+            {deals.map((x, i) => (
+              <button key={x.id} type="button" onClick={() => go(i)} aria-label={`Deal ${i + 1} of ${deals.length}`} aria-current={i === at} className="flex h-5 w-5 items-center justify-center">
+                <span className="block h-1 rounded-full transition-all" style={{ width: i === at ? 14 : 5, background: i === at ? GOLD : "rgba(245,200,76,0.35)" }} />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -217,7 +231,7 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
   offers: CrewVenueOffer[]; deals?: CrewPlaceDeal[];
   /** Over a standard deal's card (a party says "one of your spots"). */
   dealLabel?: string;
-  /** Plan it (a deal: Add a plan filled in from it) or Make a plan here (just the place). Left out where a plan can't be added. */
+  /** Plan this deal: Add a plan filled in from it. Left out where a plan can't be added. */
   onPlanHere?: (place: string, deal?: CrewPlaceDeal) => void;
 } & CardProps) {
   const row = useRef<HTMLDivElement>(null);
