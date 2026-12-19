@@ -72,21 +72,55 @@ export function addDays(ymd: string, n: number): string {
 }
 
 /**
- * A first draft of the weekend from the vibes picked: each on its usual day
- * and time, no two at once, by time; dinner and brunch fill in below two.
+ * The day (0 = Fri) for a new plan of this kind: its usual day, or, when the
+ * weekend already has a plan that day, a free day that suits its time (an
+ * evening plan Fri or Sat, a daytime one Sat or Sun). With none free, its usual day.
+ */
+export function weekendDay(kind: string, takenDays: Set<number>): number {
+  const slot = WEEKEND_SLOTS[kind];
+  if (!takenDays.has(slot.day)) return slot.day;
+  const fits = slot.time >= "17:00" ? [0, 1] : [1, 2];
+  return fits.find((d) => !takenDays.has(d)) ?? slot.day;
+}
+
+/** The weekend day (0 = Fri) a plan's date falls on. */
+export function weekendDayIndex(start: string, date: string): number {
+  return Math.round((new Date(`${date}T12:00:00Z`).getTime() - new Date(`${start}T12:00:00Z`).getTime()) / 86_400_000);
+}
+
+/**
+ * A first draft of the weekend from the vibes picked: each at its usual time,
+ * on its usual day unless that day already has a plan and another suits it
+ * (dinner Friday, drinks Saturday, not both Friday), no two at once, by time;
+ * dinner and brunch fill in below two.
  */
 export function draftWeekendPlans(kinds: string[], start: string): Omit<WeekendPlan, "id" | "placeIds">[] {
-  const wanted = [...new Set(kinds.filter((k) => WEEKEND_SLOTS[k]))];
+  const all = [...new Set(kinds.filter((k) => WEEKEND_SLOTS[k]))];
   for (const k of ["dinner", "brunch", "karaoke"]) {
-    if (wanted.length >= MIN_WEEKEND_PLANS) break;
-    if (!wanted.includes(k)) wanted.push(k);
+    if (all.length >= MIN_WEEKEND_PLANS) break;
+    if (!all.includes(k)) all.push(k);
+  }
+  const wanted = all.slice(0, MAX_WEEKEND_PLANS);
+  // Plans whose usual day is free keep it; the rest then take what's left.
+  const days = new Map<string, number>();
+  const takenDays = new Set<number>();
+  for (const kind of wanted) {
+    const day = WEEKEND_SLOTS[kind].day;
+    if (takenDays.has(day)) continue;
+    days.set(kind, day);
+    takenDays.add(day);
+  }
+  for (const kind of wanted) {
+    if (days.has(kind)) continue;
+    const day = weekendDay(kind, takenDays);
+    days.set(kind, day);
+    takenDays.add(day);
   }
   const taken = new Set<string>();
   const plans: Omit<WeekendPlan, "id" | "placeIds">[] = [];
   for (const kind of wanted) {
-    if (plans.length >= MAX_WEEKEND_PLANS) break;
     const slot = WEEKEND_SLOTS[kind];
-    const date = addDays(start, slot.day);
+    const date = addDays(start, days.get(kind) ?? slot.day);
     if (taken.has(`${date} ${slot.time}`)) continue;
     taken.add(`${date} ${slot.time}`);
     plans.push({ kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date, time: slot.time });

@@ -27,7 +27,7 @@ import LeafSignIn from "@/components/LeafSignIn";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
 import { track } from "@/lib/track";
 import {
-  PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, adAttribution, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
+  PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendDay, weekendDayIndex, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, adAttribution, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
   possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
@@ -577,7 +577,9 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
     const kind = [...kinds, ...Object.keys(WEEKEND_SLOTS)].find((k) => WEEKEND_SLOTS[k] && !plans.some((p) => p.kind === k)) || "dinner";
     const slot = WEEKEND_SLOTS[kind];
     const used = new Set(plans.flatMap((p) => p.placeIds));
-    setPlans((list) => [...list, { id: `${kind}-${Date.now()}`, kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, slot.day), time: slot.time, placeIds: defaultSpots(kind, used) }]);
+    // On a day that has no plan yet, where one suits it.
+    const day = weekendDay(kind, new Set(plans.map((p) => weekendDayIndex(weekend.start, p.date))));
+    setPlans((list) => [...list, { id: `${kind}-${Date.now()}`, kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, day), time: slot.time, placeIds: defaultSpots(kind, used) }]);
   };
 
   // Sent by the person themself (Messages or the share sheet), so it's in their voice.
@@ -1154,7 +1156,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
               <ol className="m-0 flex list-none flex-col gap-3 p-0">
                 {sortedPlans.map((plan, i) => {
                   const color = CONFETTI[i % CONFETTI.length];
-                  const dayIndex = Math.round((new Date(`${plan.date}T12:00:00Z`).getTime() - new Date(`${weekend.start}T12:00:00Z`).getTime()) / 86_400_000);
+                  const dayIndex = weekendDayIndex(weekend.start, plan.date);
                   return (
                     <li key={plan.id} className="flex flex-col gap-3 rounded-[22px] bg-fm-surface p-4" style={{ boxShadow: `inset 4px 0 0 ${color}` }}>
                       <div className="flex items-center gap-2">
@@ -1166,7 +1168,8 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
                             const kind = e.target.value;
                             const slot = WEEKEND_SLOTS[kind];
                             const used = new Set(plans.filter((p) => p.id !== plan.id).flatMap((p) => p.placeIds));
-                            updatePlan(plan.id, { kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, slot.day), time: slot.time, placeIds: defaultSpots(kind, used) });
+                            const day = weekendDay(kind, new Set(plans.filter((p) => p.id !== plan.id).map((p) => weekendDayIndex(weekend.start, p.date))));
+                            updatePlan(plan.id, { kind, label: PARTY_KINDS.find((k) => k.key === kind)?.label || kind, date: addDays(weekend.start, day), time: slot.time, placeIds: defaultSpots(kind, used) });
                           }}
                           className="h-9 min-w-0 flex-1 rounded-xl border border-fm-line-dim bg-fm-canvas px-2 text-[15px] font-bold text-fm-ink"
                         >
