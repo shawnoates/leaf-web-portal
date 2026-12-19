@@ -198,7 +198,7 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
           ))}
         </div>
         {(onPlanHere || site) && (
-          <div className="mt-auto flex flex-col gap-2 pt-1">
+          <div className="flex flex-col gap-2 pt-1">
             {onPlanHere && <button type="button" onClick={() => onPlanHere(place, d)} className={cta} style={{ background: GOLD }}>Plan this deal</button>}
             {site && (onPlanHere
               ? <a href={site} target="_blank" rel="noreferrer" className="flex h-11 w-full items-center justify-center rounded-full border border-fm-line-dim text-[15px] font-semibold text-fm-ink">See the deal</a>
@@ -265,7 +265,7 @@ export function CrewVenueOffers({ offers, deals = [], dealLabel, onPlanHere, ...
   };
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={`Deals for your crew at ${slides.length} places`} aria-roledescription="carousel">
-      <div ref={row} onScroll={onScroll} className="relative flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={row} onScroll={onScroll} className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {slides.map((s, i) => (
           <div key={s.key} className="w-[88%] shrink-0 snap-center sm:w-[70%]" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`}>
             {s.node}
