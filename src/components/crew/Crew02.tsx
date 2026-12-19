@@ -59,15 +59,19 @@ export function Carousel({ children, label }: { children: ReactNode; label: stri
 }
 
 /** A compact card in the carousel: what it is, one line, and one button. The card itself opens the full one. */
-export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, badge, title, sub, detail, action, footer, onOpen }: {
+export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, badge, title, sub, detail, action, footer, strip, onOpen }: {
   id?: string; eyebrow: string; needsYou?: boolean;
   /** confirmed: a set night (photo, check, solid); tentative: a week Leaf hasn't planned yet (dashed, quiet); open: in the works. */
   tone?: "open" | "confirmed" | "tentative";
   photo?: ReactNode; badge?: ReactNode; title: string; sub?: ReactNode;
   /** More under the line (a week ahead: what Leaf does next). */
-  detail?: ReactNode; action?: string; footer?: ReactNode; onOpen: () => void;
+  detail?: ReactNode; action?: string; footer?: ReactNode;
+  /** Along the bottom edge, full width (a set night's deal); the card gets a gold frame. */
+  strip?: ReactNode;
+  onOpen: () => void;
 }) {
-  const frame = needsYou ? "border-fm-accent/60 bg-fm-card"
+  const frame = strip ? "border-[#f5c84c] bg-fm-card"
+    : needsYou ? "border-fm-accent/60 bg-fm-card"
     : tone === "confirmed" ? "border-fm-line bg-fm-card"
     : tone === "tentative" ? "border-dashed border-fm-line bg-transparent"
     : "border-fm-line bg-fm-surface";
@@ -98,6 +102,7 @@ export function MiniCard({ id, eyebrow, needsYou = false, tone = "open", photo, 
           {footer}
         </span>
       </span>
+      {strip}
     </div>
   );
 }
@@ -300,9 +305,11 @@ function WaitingVote({ c }: { c: CycleView }) {
   );
 }
 
-export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
+export function RoundMini({ c, partyTitle, bookPhoto, nightDeal = null, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
   /** Vote right on the card (crewVote / crewPlaceVote); onVoted reloads the page once saved. */
-  onVoteDates?: (options: number[]) => Promise<unknown>; onVotePlace?: (index: number | null) => Promise<unknown>; onVoted?: () => void }) {
+  onVoteDates?: (options: number[]) => Promise<unknown>; onVotePlace?: (index: number | null) => Promise<unknown>; onVoted?: () => void;
+  /** A set night: the place's deal that runs then (dealForNight), or one it misses ("Ends at 6pm…"). */
+  nightDeal?: { text: string; source: string | null; missed: string | null } | null }) {
   // Skip this one, after a confirm: the organizer's calls the round off for
   // everyone (onSkip); a member's sits them out (onSitOut), and only calls it
   // off when fewer than 2 people are left.
@@ -378,8 +385,28 @@ export function RoundMini({ c, partyTitle, bookPhoto, onOpen, onTellLeaf, onSkip
         // A line about it: the happening's own words, else Google's summary of the place, else where it is.
         detail={(() => {
           const about = c.happening?.description || c.venueBlurb || (c.venue && !c.venue.fixed ? c.venue.address : null);
-          return about ? <span className="line-clamp-3 text-[13px] leading-snug text-fm-muted">{about}</span> : undefined;
+          const aboutLine = about ? <span className={`${nightDeal ? "line-clamp-2" : "line-clamp-3"} text-[13px] leading-snug text-fm-muted`}>{about}</span> : null;
+          // The night misses the deal's hours: said quietly, so someone can move it.
+          const miss = nightDeal?.missed ? (
+            <span className="flex flex-col gap-0.5 rounded-[14px] border border-dashed border-[#6b5a2a] px-3 py-2">
+              <span className="text-[13px] font-semibold text-fm-ink first-letter:uppercase">{nightDeal.text}</span>
+              <span className="text-[12px] leading-snug text-[#d8caa0]">{nightDeal.missed}</span>
+            </span>
+          ) : null;
+          return aboutLine || miss ? <>{aboutLine}{miss}</> : undefined;
         })()}
+        // The deal runs that night: a gold strip along the bottom.
+        strip={nightDeal && !nightDeal.missed ? (
+          <span className="flex items-center gap-3 px-4 py-3" style={{ background: "#f5c84c", color: "#101a16" }}>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-fm-mono text-[10px] font-bold uppercase tracking-[0.12em]">Your deal that night</span>
+              <span className="line-clamp-2 text-[14px] font-extrabold leading-snug first-letter:uppercase">{nightDeal.text}</span>
+            </span>
+            {nightDeal.source && /^https?:\/\//i.test(nightDeal.source) && (
+              <a href={nightDeal.source} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="shrink-0 text-[13px] font-extrabold underline underline-offset-2">See it</a>
+            )}
+          </span>
+        ) : undefined}
         // Not answered yet: answer right on the card (one tap), then See the night.
         action={needsYou && onRsvp ? undefined : needsYou ? "Are you in?" : evening ? "See the night" : "See the plan"}
         footer={needsYou && onRsvp ? (

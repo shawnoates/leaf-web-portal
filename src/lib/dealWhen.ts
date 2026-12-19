@@ -128,3 +128,48 @@ export function daysLabel(days: number[] | null): string | null {
   }
   return days.map((d) => SHORT[d]).join(", ");
 }
+
+const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
+const placeKey = (s: string) => s.toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, "");
+/** The same place, however the deal and the night write its name ("Roey's" / "Roey's Bar"). */
+export function samePlace(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = placeKey(a || "");
+  const y = placeKey(b || "");
+  if (!x || !y) return false;
+  return x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x)));
+}
+
+/**
+ * A place's deal on a set night: one that runs that day and covers its start
+ * (`deal`), else one that runs that day but not at that hour (`missed`: "Ends
+ * at 7pm. Your night starts at 8pm."). Deals whose words don't say when count
+ * as any day, any time.
+ */
+export function dealForNight<D extends { place: string; text: string; detail: string | null; expiresAt: string | null }>(
+  deals: D[], place: string | null | undefined, date: string | null | undefined, time: string | null | undefined,
+): { deal: D; missed: string | null } | null {
+  if (!place || !date) return null;
+  const weekday = new Date(`${date}T12:00:00`).getDay();
+  const at = time && /^\d{2}:\d{2}$/.test(time) ? toMin(time) : null;
+  const label = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h >= 12 ? "pm" : "am"}`;
+  };
+  let missed: { deal: D; missed: string } | null = null;
+  for (const d of deals) {
+    if (!samePlace(d.place, place)) continue;
+    if (d.expiresAt && new Date(d.expiresAt).toLocaleDateString("en-CA") < date) continue;
+    const w = readDealWhen(d.text, d.detail);
+    if (w.days && !w.days.includes(weekday)) continue;
+    if (at === null || !w.start) return { deal: d, missed: null };
+    const start = toMin(w.start);
+    // No end ("5pm–close"): till 4am. An end past midnight wraps.
+    let end = w.end ? toMin(w.end) : 28 * 60;
+    if (end <= start) end += 1440;
+    const t = at < start - 6 * 60 ? at + 1440 : at;
+    if (t >= start && t < end) return { deal: d, missed: null };
+    const night = `Your night starts at ${label(time!)}.`;
+    missed ||= { deal: d, missed: t < start ? `Starts at ${label(w.start)}. ${night}` : `Ends at ${label(w.end || "04:00")}. ${night}` };
+  }
+  return missed;
+}

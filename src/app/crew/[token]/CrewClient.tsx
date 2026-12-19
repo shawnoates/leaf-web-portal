@@ -42,7 +42,7 @@ import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/compo
 import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
 import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
-import { dealDates, dealTime, daysLabel, readDealWhen } from "@/lib/dealWhen";
+import { dealDates, dealForNight, dealTime, daysLabel, readDealWhen } from "@/lib/dealWhen";
 
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import PhoneVerificationModal from "@/components/PhoneVerificationModal";
@@ -679,6 +679,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         c={c}
         partyTitle={party ? crew.name : null}
         bookPhoto={c.venueLocationId ? [...book, ...happenings].find((b) => b.locationId === c.venueLocationId && b.photo)?.photo : null}
+        nightDeal={(c.state === "locked" || c.state === "booked") ? (() => {
+          const hit = dealForNight(crew.placeDeals || [], c.venue?.name, c.chosenOption?.date, c.chosenOption?.time);
+          return hit ? { text: hit.deal.text, source: hit.deal.source, missed: hit.missed } : null;
+        })() : null}
         onOpen={() => setSheetCycle(c.cycleId)}
         onTellLeaf={!party && me.status === "in" ? () => setTellOpen(true) : undefined}
         onSkip={me.isOwner && !crew.oneTime && crew.enabled !== false ? () => act("skip", () => run("skipCrewRound", auth, { calendarId: crew.id })) : undefined}
