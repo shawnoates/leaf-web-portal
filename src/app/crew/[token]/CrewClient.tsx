@@ -140,7 +140,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const momentsFor = (cycleId: string) => moments.find((x) => x.cycleId === cycleId) || null;
   const pastMoments = moments.filter((x) => !open.some((c) => c.cycleId === x.cycleId));
   // A birthday crew before the party: gifts and moments sit on the page, not only in the night's sheet.
-  const partyMoments = party ? moments.filter((x) => open.some((c) => c.cycleId === x.cycleId)) : [];
+  // A birthday weekend has several plans, each with the same preview until its night's picked: the preview shows once.
+  const partyMoments = party ? moments.filter((x) => open.some((c) => c.cycleId === x.cycleId)).filter((x, i, list) => !x.teaser || list.findIndex((y) => y.teaser) === i) : [];
   // Back from Stripe: the webhook may land a moment after the page does.
   const [momentNote, setMomentNote] = useState<string | null>(null);
   useEffect(() => {
