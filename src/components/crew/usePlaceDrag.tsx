@@ -108,6 +108,7 @@ export function usePlaceDrag(onDrop: (date: string, place: DragPlace) => void) {
       const x = e.clientX, y = e.clientY;
       const box = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-drag-photo]") || (e.currentTarget as HTMLElement);
       const r = box.getBoundingClientRect();
+      box.querySelectorAll("img").forEach((img) => { img.draggable = false; });
       const start = () => {
         pending.current = null;
         grabbed.current = box;
@@ -137,7 +138,11 @@ export function usePlaceDrag(onDrop: (date: string, place: DragPlace) => void) {
       window.addEventListener("pointercancel", lift);
     },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-    style: { WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" } as CSSProperties,
+    // The tile is a link around a photo, and a browser drags both on its own (on an
+    // iPhone a held photo lifts as the system's drag, which cancels this one and
+    // drops nowhere). `draggable` only covers the link; this stops the photo's too.
+    onDragStart: (e: React.DragEvent) => e.preventDefault(),
+    style: { WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none", WebkitUserDrag: "none" } as CSSProperties,
     draggable: false,
   });
 
