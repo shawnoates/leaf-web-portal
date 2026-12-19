@@ -136,7 +136,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
       ) : (
         <>
           <span className="text-[14px] leading-snug text-fm-ink-2">
-            {offer.claim === "code" && offer.code ? "Give them this code when you go:" : "Mention Leaf when you go."}
+            {offer.claim === "code" && offer.code ? "Give them this code when you go:" : offer.claim === "none" ? "Nothing to do. Just go." : "Mention Leaf when you go."}
           </span>
           {offer.claim === "code" && offer.code && (
             <span className="self-start rounded-xl border px-4 py-2 font-mono text-[20px] font-bold tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }}>{offer.code}</span>

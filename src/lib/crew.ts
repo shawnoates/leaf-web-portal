@@ -43,7 +43,7 @@ export type CrewVenueOffer = {
   offer: string;
   terms: string | null;
   /** How they redeem it: mention Leaf, a code, the place's own page (`url`), an email to the place (`email`), or tell Leaf, who sets it up. */
-  claim: "mention" | "code" | "link" | "email" | "leaf";
+  claim: "none" | "mention" | "code" | "link" | "email" | "leaf";
   code: string | null;
   url?: string | null;
   email?: string | null;
@@ -76,7 +76,7 @@ export type PartyDeal = {
   goal: number;
   count: number;
   /** link: book on the spot's page (`url`); email: email the spot (`email`). */
-  claim: "code" | "mention" | "leaf_books" | "link" | "email";
+  claim: "code" | "mention" | "leaf_books" | "link" | "email" | "none";
   /** Only once it's unlocked. */
   code: string | null;
   url?: string | null;

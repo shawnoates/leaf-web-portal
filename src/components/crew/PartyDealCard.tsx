@@ -106,7 +106,7 @@ export default function PartyDealCard({ deal, auth, crewName = "Our party", onDo
         )
       ) : (
         <>
-          <span className="text-[14px] leading-snug text-fm-ink-2">{deal.claim === "code" && deal.code ? "Give them this code when you book:" : "Mention Leaf when you book."}</span>
+          <span className="text-[14px] leading-snug text-fm-ink-2">{deal.claim === "code" && deal.code ? "Give them this code when you book:" : deal.claim === "none" ? "Nothing to do. Just go." : "Mention Leaf when you book."}</span>
           {deal.claim === "code" && deal.code && (
             <span className="self-start rounded-xl border px-4 py-2 font-mono text-[20px] font-bold tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }}>{deal.code}</span>
           )}
