@@ -33,9 +33,11 @@ function left(iso: string, now: number) {
  * Deals). The spot's name leads, then the offer. How they get it, as on a
  * crew's venue deal: Book this (the spot's own page, or an email to them),
  * Book this for us (Leaf books it: they pick when they'll get there), a code,
- * or mention Leaf. No friends have to join first (Dec 17, 2026).
+ * or mention Leaf. No friends have to join first (Dec 17, 2026). A deal with
+ * nothing to book (a code, mention Leaf, or just go) still gets a button, as
+ * a crew's deals do: See the place (`placeUrl`, its Google Maps page).
  */
-export default function PartyDealCard({ deal, auth, crewName = "Our party", onDone }: { deal: PartyDeal; auth: CrewAuth; crewName?: string; onDone: () => void | Promise<void> }) {
+export default function PartyDealCard({ deal, auth, crewName = "Our party", placeUrl, onDone }: { deal: PartyDeal; auth: CrewAuth; crewName?: string; placeUrl?: string | null; onDone: () => void | Promise<void> }) {
   const [now, setNow] = useState(() => Date.now());
   const [time, setTime] = useState("20:00");
   const [open, setOpen] = useState(false);
@@ -110,6 +112,7 @@ export default function PartyDealCard({ deal, auth, crewName = "Our party", onDo
           {deal.claim === "code" && deal.code && (
             <span className="self-start rounded-xl border px-4 py-2 font-mono text-[20px] font-bold tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }}>{deal.code}</span>
           )}
+          <a href={placeUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(deal.place)}`} target="_blank" rel="noreferrer" className={cta} style={{ background: GOLD }}>See the place</a>
         </>
       )}
     </section>

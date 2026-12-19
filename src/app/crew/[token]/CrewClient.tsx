@@ -964,11 +964,21 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           {(() => {
             const deals = party && me.isOwner && !party.keepGoing ? (party.deals?.length ? party.deals : party.deal ? [party.deal] : []) : [];
             if (!deals.length) return null;
+            // See the place: the spot's own Google Maps page when the party's rounds name it; the card searches Maps by name otherwise.
+            const placeUrl = (name: string) => {
+              const key = name.trim().toLowerCase();
+              for (const c of rounds) {
+                for (const p of c.proposedPlaces || []) if (typeof p !== "string" && p.name.trim().toLowerCase() === key) return p.url;
+                const at = c.venue?.name?.trim().toLowerCase() === key ? c.venue : (c.placeOptions || []).find((o) => o.name.trim().toLowerCase() === key);
+                if (at) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([at.name, at.address].filter(Boolean).join(" "))}${"placeId" in at && at.placeId ? `&query_place_id=${encodeURIComponent(at.placeId)}` : ""}`;
+              }
+              return null;
+            };
             return (
               <section className="flex flex-col gap-3 lg:gap-4">
                 <SectionTitle>{deals.length > 1 ? "Deals for the party" : "A deal for the party"}</SectionTitle>
                 <Carousel label="Birthday deals">
-                  {deals.map((d, i) => <PartyDealCard key={d.id || i} deal={d} auth={auth} crewName={crew.name} onDone={() => reload()} />)}
+                  {deals.map((d, i) => <PartyDealCard key={d.id || i} deal={d} auth={auth} crewName={crew.name} placeUrl={placeUrl(d.place)} onDone={() => reload()} />)}
                 </Carousel>
               </section>
             );
