@@ -153,7 +153,7 @@ export default function CrewVenueOfferCard({ offer, crewName, auth, meId, needEm
 /**
  * A place's standard deals: what it publishes for anyone (Leaf found them on
  * the web; nobody at the place agreed them with Leaf). One card per place, its
- * deals as a stacked deck: one showing, the rest peeking out behind; swipe
+ * deals as a stacked deck: one showing, the rest peeking out behind; tap
  * inside the card (or tap its dots) for the next. Plan this deal opens Add a
  * plan filled in from it (the place, days the crew looks free while it runs,
  * a time inside its hours); See the deal opens where Leaf found it.
@@ -163,77 +163,60 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
   onPlanHere?: (place: string, deal?: CrewPlaceDeal) => void;
 }) {
   const [at, setAt] = useState(0);
-  // The card's turn about its upright axis (degrees), and whether it eases there.
-  const [rot, setRot] = useState(0);
-  const [easing, setEasing] = useState(false);
-  const swipe = useRef<{ x: number; y: number; id: number; side: boolean } | null>(null);
+  // Going to the next deal: the front card drops back into the deck ("out"),
+  // then the next one rises to the front ("in"). Flat moves, up and down only,
+  // so they never fight the row's sideways scroll.
+  const [phase, setPhase] = useState<"rest" | "out" | "in">("rest");
   const turning = useRef(false);
   const md = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const many = deals.length > 1;
   const d = deals[Math.min(at, deals.length - 1)];
   const site = d.source && /^https?:\/\//i.test(d.source) ? d.source : null;
-  // Flip the card over to deal `next`: it turns edge-on, the next deal is put
-  // on it, and it turns the rest of the way flat (dir 1 = forward, to the left).
-  const flip = (next: number, dir: 1 | -1) => {
+  const show = (next: number) => {
     const n = ((next % deals.length) + deals.length) % deals.length;
     if (n === at || turning.current) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setAt(n); setRot(0); return; }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setAt(n); return; }
     turning.current = true;
-    setEasing(true);
-    setRot(dir * -90);
+    setPhase("out");
     setTimeout(() => {
       setAt(n);
-      setEasing(false);
-      setRot(dir * 90);
+      setPhase("in");
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        setEasing(true);
-        setRot(0);
-        setTimeout(() => { setEasing(false); turning.current = false; }, 200);
+        setPhase("rest");
+        setTimeout(() => { turning.current = false; }, 220);
       }));
-    }, 170);
+    }, 160);
   };
-  // Swipe the deal sideways: the card tilts with the finger, then flips (or settles back).
-  const swipeProps = many ? {
-    onPointerDown: (e: React.PointerEvent) => { if (!turning.current) swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, side: false }; },
-    onPointerMove: (e: React.PointerEvent) => {
-      const s = swipe.current;
-      if (!s || s.id !== e.pointerId) return;
-      const dx = e.clientX - s.x;
-      if (!s.side && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - s.y)) s.side = true;
-      if (s.side) { setEasing(false); setRot(Math.max(-35, Math.min(35, dx * 0.22))); }
-    },
-    onPointerUp: (e: React.PointerEvent) => {
-      const s = swipe.current;
-      swipe.current = null;
-      if (!s?.side) return;
-      const dx = e.clientX - s.x;
-      if (dx < -45) flip(at + 1, 1);
-      else if (dx > 45) flip(at - 1, -1);
-      else { setEasing(true); setRot(0); setTimeout(() => setEasing(false), 200); }
-    },
-    onPointerCancel: () => { swipe.current = null; setEasing(true); setRot(0); },
-    style: { touchAction: "pan-y" } as React.CSSProperties,
-  } : {};
+  const cardMove: React.CSSProperties | undefined = many ? {
+    transform: phase === "out" ? "translateY(14px) scale(0.94)" : phase === "in" ? "translateY(-10px) scale(0.97)" : "none",
+    opacity: phase === "rest" ? 1 : 0,
+    transition: phase === "in" ? "none" : "transform 200ms cubic-bezier(.3,.7,.4,1), opacity 160ms ease",
+  } : undefined;
   return (
-    <div className={`relative h-full ${many ? "pt-3" : ""}`} style={many ? { perspective: 1100 } : undefined}>
-      {/* The rest of the deck, peeking out above. */}
-      {many && <span aria-hidden className="absolute inset-x-5 top-0 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
-      {deals.length > 2 && <span aria-hidden className="absolute inset-x-2.5 top-1.5 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
+    <div className={`relative h-full ${many ? "pt-3" : ""}`}>
+      {/* The rest of the deck, peeking out above: tap it for the next deal. */}
+      {many && <button type="button" tabIndex={-1} aria-hidden onClick={() => show(at + 1)} className="absolute inset-x-5 top-0 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
+      {deals.length > 2 && <button type="button" tabIndex={-1} aria-hidden onClick={() => show(at + 1)} className="absolute inset-x-2.5 top-1.5 h-10 rounded-t-[20px] border border-b-0 border-fm-line-dim bg-fm-canvas" />}
       <section
         className="relative flex h-full flex-col gap-3 rounded-[20px] border border-fm-line-dim bg-fm-canvas px-4 py-4"
-        style={many ? { transform: `rotateY(${rot}deg)`, transition: easing ? "transform 180ms cubic-bezier(.3,.7,.4,1)" : "none", willChange: "transform" } : undefined}
+        style={cardMove}
         aria-label={`Deals at ${place}`}
         aria-roledescription={many ? "carousel" : undefined}
       >
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-fm-line-dim" style={{ color: GOLD }}><Tag size={14} aria-hidden /></span>
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2" aria-live="polite">
+          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-fm-ink-2" aria-live="polite">
             {label}{many ? ` · ${at + 1} of ${deals.length}` : ""}{d.expiresAt ? ` · until ${md(d.expiresAt)}` : ""}
           </span>
+          {many && (
+            <button type="button" onClick={() => show(at + 1)} className="-my-1 shrink-0 rounded-full border border-fm-line-dim px-2.5 py-1 text-[12px] font-bold" style={{ color: GOLD }}>
+              Next ›
+            </button>
+          )}
         </div>
         <b className="truncate font-fm-serif text-[30px] font-normal leading-[1.1] text-fm-ink">{place}</b>
-        {/* Every deal in the same spot (only the current one shows), so the card keeps the tallest one's height as it flips. */}
-        <div className="grid select-none" {...swipeProps}>
+        {/* Every deal in the same spot (only the current one shows), so the card keeps the tallest one's height between deals. */}
+        <div className={`grid select-none ${many ? "cursor-pointer" : ""}`} onClick={many ? () => show(at + 1) : undefined}>
           {deals.map((x, i) => (
             <div key={x.id} className={`col-start-1 row-start-1 flex flex-col gap-1.5 ${i === at ? "" : "invisible"}`} aria-hidden={i !== at}>
               <span className="line-clamp-2 text-[16px] leading-snug text-fm-ink first-letter:uppercase">{x.text}</span>
@@ -252,7 +235,7 @@ function CrewPlaceDealsCard({ place, deals, label = "In your book", onPlanHere }
         {many && (
           <div className="-mb-1 flex items-center justify-center gap-1">
             {deals.map((x, i) => (
-              <button key={x.id} type="button" onClick={() => flip(i, i > at ? 1 : -1)} aria-label={`Deal ${i + 1} of ${deals.length}`} aria-current={i === at} className="flex h-5 w-5 items-center justify-center">
+              <button key={x.id} type="button" onClick={() => show(i)} aria-label={`Deal ${i + 1} of ${deals.length}`} aria-current={i === at} className="flex h-5 w-5 items-center justify-center">
                 <span className="block h-1 rounded-full transition-all" style={{ width: i === at ? 14 : 5, background: i === at ? GOLD : "rgba(245,200,76,0.35)" }} />
               </button>
             ))}
