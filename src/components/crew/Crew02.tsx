@@ -271,7 +271,10 @@ function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, on
                 </span>
               ) : on ? <Check size={13} strokeWidth={2.6} aria-hidden /> : null}
               {free.length > 0 && (
-                <span className={`w-full truncate text-[11px] leading-tight ${on ? "" : "text-fm-muted"}`}>Free: {free.join(", ")}</span>
+                // Wraps instead of cutting off ("Free: You, G…" on a phone's narrow tile); past two names, a count.
+                <span className={`mt-0.5 w-full break-words text-[11px] leading-tight ${on ? "" : "text-fm-muted"}`}>
+                  Free: {free.length > 2 ? `${free.slice(0, 2).join(", ")} +${free.length - 2}` : free.join(", ")}
+                </span>
               )}
             </button>
           );
