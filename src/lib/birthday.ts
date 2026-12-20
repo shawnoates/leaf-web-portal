@@ -174,13 +174,13 @@ export async function birthdaySuggestions(params: {
   return Parse.Cloud.run("birthdaySuggestions", params);
 }
 
-/** How many birthdays Leaf has planned (/birthday's counter). Null when it can't be read. */
-export async function birthdayCount(): Promise<number | null> {
+/** /birthday's counters: birthdays Leaf has planned, and every plan on Leaf. Null when unread. */
+export async function birthdayCount(): Promise<{ birthdays: number | null; plans: number | null }> {
   try {
-    const r = (await Parse.Cloud.run("birthdayCount", {})) as { count?: number };
-    return typeof r?.count === "number" ? r.count : null;
+    const r = (await Parse.Cloud.run("birthdayCount", {})) as { count?: number; plans?: number | null };
+    return { birthdays: typeof r?.count === "number" ? r.count : null, plans: typeof r?.plans === "number" ? r.plans : null };
   } catch {
-    return null;
+    return { birthdays: null, plans: null };
   }
 }
 

@@ -1320,28 +1320,36 @@ function monthLabel(ymd: string) {
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
-/**
- * Above the headline: the app's rating (the iPhone App Store average, as on
- * the homepage's TrustPill; re-check it each release) and a running count of
- * birthdays Leaf has planned, which counts up on arrival and stays current
- * while the page is open. No count until it's read.
- */
+/** Above the headline: the app's rating (the iPhone App Store average, as on the homepage's TrustPill; re-check it each release). */
 function TrustPill() {
+  return (
+    <div className={`inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border border-fm-line bg-fm-surface px-4 py-2.5 text-[13px] font-semibold leading-none text-fm-ink ${s.rise}`}>
+      <Star size={14} className="fill-current" style={{ color: GOLD }} aria-hidden />
+      Rated 4.8
+    </div>
+  );
+}
+
+/**
+ * By the button: a running count of every plan made on Leaf. Counts up on
+ * arrival and stays current while the page is open. Nothing until it's read.
+ */
+function PlansCounter() {
   const [count, setCount] = useState<number | null>(null);
   const [shown, setShown] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
-    const read = () => birthdayCount().then((n) => { if (live && n !== null && n > 0) setCount(n); });
+    const read = () => birthdayCount().then(({ plans }) => { if (live && plans !== null && plans > 0) setCount(plans); });
     read();
     const every = setInterval(read, 2 * 60 * 1000);
     return () => { live = false; clearInterval(every); };
   }, []);
   useEffect(() => {
     if (count === null) return;
-    const from = shown ?? 0;
+    const from = shown ?? Math.round(count * 0.9);
     if (from === count || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(count); return; }
     const t0 = performance.now();
-    const ms = shown === null ? 1400 : 600;
+    const ms = shown === null ? 1600 : 600;
     let raf = 0;
     const tick = (t: number) => {
       const k = Math.min(1, (t - t0) / ms);
@@ -1352,22 +1360,15 @@ function TrustPill() {
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);
+  if (shown === null) return null;
   return (
-    <div className={`inline-flex w-fit max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-fm-line bg-fm-surface px-3.5 py-2.5 text-[12px] font-semibold leading-none text-fm-ink sm:gap-2.5 sm:px-4 sm:text-[13px] ${s.rise}`}>
-      <span className="inline-flex items-center gap-1.5">
-        <Star size={14} className="fill-current" style={{ color: GOLD }} aria-hidden />
-        Rated 4.8<span className="hidden min-[400px]:inline"> by planners</span>
+    <p className="m-0 inline-flex items-center gap-2 text-[14px] font-semibold text-fm-ink-2">
+      <span aria-hidden className="relative flex h-2 w-2">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fm-accent opacity-60 motion-reduce:hidden" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-fm-accent" />
       </span>
-      {shown !== null && (
-        <>
-          <span aria-hidden className="h-3.5 w-px shrink-0 bg-fm-line" />
-          <span className="inline-flex items-center gap-1.5" aria-live="off">
-            <span aria-hidden>🎂</span>
-            <span><span className="tabular-nums">{shown.toLocaleString()}</span> birthday{count === 1 ? "" : "s"} planned</span>
-          </span>
-        </>
-      )}
-    </div>
+      <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> plans made on Leaf</span>
+    </p>
   );
 }
 
@@ -1450,6 +1451,7 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, 
               </button>
               <span className="text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app needed</span>
             </div>
+            <div className={`-mt-1 flex justify-center sm:justify-start ${s.rise}`} style={{ animationDelay: "260ms" }}><PlansCounter /></div>
             {/* What Leaf does past the vote, as one strip: two rows of two on phones, one row on wider screens. */}
             <ul className={`m-0 grid max-w-[560px] list-none grid-cols-2 gap-x-3 gap-y-2.5 border-y border-fm-line-dim px-1.5 py-2.5 sm:grid-cols-4 ${s.rise}`} style={{ animationDelay: "280ms" }} aria-label="What Leaf handles">
               {[
