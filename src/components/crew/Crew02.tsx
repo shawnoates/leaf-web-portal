@@ -14,7 +14,7 @@ import { Avatar, Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
-  crewHref, cycleIsEvening, dayParts, run, spotHref, timeLabel, toDate,
+  crewHref, cycleIsEvening, dayParts, optionLabel, run, spotHref, timeLabel, toDate,
   type BestPlan, type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot, type Member, type WeekMiss,
 } from "@/lib/crew";
 
@@ -364,6 +364,9 @@ export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal =
   // everyone (onSkip); a member's sits them out (onSitOut), and only calls it
   // off when fewer than 2 people are left.
   const [confirmSkip, setConfirmSkip] = useState(false);
+  // Already voted when the page loaded: the vote folds to one line (Change opens it).
+  // Voting here keeps it open, so you can tap more than one date.
+  const [voteOpen, setVoteOpen] = useState(() => !((c.myVotes?.length ?? 0) > 0));
   const going = Object.values(c.rsvps || {}).filter((r) => r === "in").length;
   // Brunch is a plan, not a night.
   const evening = cycleIsEvening(c);
@@ -382,7 +385,17 @@ export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal =
         needsYou={needsYou}
         title={label || "Vote on the next night"}
         sub={[`${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
-        detail={!satOut && onVoteDates && onVotePlace && c.options.length > 0 ? <InlineVote c={c} members={members} meId={meId} onVoteDates={onVoteDates} onVotePlace={onVotePlace} onSaved={onVoted} /> : undefined}
+        detail={!satOut && onVoteDates && onVotePlace && c.options.length > 0 && voted && !voteOpen ? (
+          <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-2 rounded-full bg-fm-accent/10 py-1.5 pl-2 pr-3">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Check size={12} strokeWidth={3} /></span>
+            <span className="min-w-0 flex-1 truncate text-[13px] text-fm-ink-2">
+              <span className="font-semibold text-fm-ink">You picked </span>
+              {[(c.myVotes || []).map((i) => c.options[i]).filter(Boolean).map(optionLabel).join(", "),
+                c.myPlaceVote != null && places > 1 ? c.placeOptions?.[c.myPlaceVote]?.name : null].filter(Boolean).join(" · ")}
+            </span>
+            <button type="button" onClick={() => setVoteOpen(true)} className="shrink-0 text-[13px] font-bold text-fm-accent">Change</button>
+          </div>
+        ) : !satOut && onVoteDates && onVotePlace && c.options.length > 0 ? <InlineVote c={c} members={members} meId={meId} onVoteDates={onVoteDates} onVotePlace={onVotePlace} onSaved={onVoted} /> : undefined}
         // With the vote on the card, the sheet is for the rest (who's answered, add a night, none of these).
         action={satOut ? "See the vote" : onVoteDates && c.options.length > 0 ? "More on the vote" : voted ? "Change your vote" : "Vote now"}
         footer={satOut && onSitOut ? (
