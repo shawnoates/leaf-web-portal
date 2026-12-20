@@ -96,6 +96,7 @@ import {
   CloudRain,
   Wallet,
   Ticket,
+  Eye,
 } from "lucide-react";
 import { OnlyOnLeafLine, OnlyOnLeafPill, type OnlyOnLeafInfo } from "@/components/OnlyOnLeaf";
 import { PhotoCredit } from "@/components/PhotoCredit";
@@ -261,6 +262,12 @@ interface Plan {
    */
   /** Offer Pipeline paid tickets: RSVPing means paying price + booking fee. */
   ticketPriceCents?: number | null;
+  /** The calendar (or this plan) lets confirmed guests see each other. Sent to
+   *  everyone, so the RSVP form can say so before the tap. */
+  guestListVisible?: boolean;
+  /** Who's going: first name, last initial, photo. Only sent to a viewer with
+   *  a confirmed seat (or the plan's host) when `guestListVisible`. */
+  guests?: PlanGuest[] | null;
   /** A Leaf Drop: what you get, what it's worth, and the spots left. */
   drop?: { includes: string; valueCents: number; cta?: string; spotsLeft: number | null } | null;
   bookingFeeCents?: number | null;
@@ -899,13 +906,35 @@ function ticketPriceTotal(plan: Pick<Plan, "ticketPriceCents" | "bookingFeeCents
   return `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 }
 
-function AvatarStack({ label }: { label: string }) {
+type PlanGuest = { name: string; photoUrl: string | null; isYou?: boolean; isHost?: boolean };
+
+/** One guest's face: their photo, else their initial on a quiet disc. */
+function GuestFace({ guest, className = "h-8 w-8" }: { guest: PlanGuest; className?: string }) {
+  return guest.photoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={guest.photoUrl} alt="" className={`${className} rounded-full object-cover ring-2 ring-white`} />
+  ) : (
+    <div className={`${className} flex items-center justify-center rounded-full bg-zinc-200 text-[11px] font-bold text-zinc-600 ring-2 ring-white`} aria-hidden>
+      {guest.name.charAt(0).toUpperCase()}
+    </div>
+  );
+}
+
+/** The faces a card shows before it falls back to a count. */
+const GUEST_FACES_ON_CARD = 4;
+
+function AvatarStack({ label, guests }: { label: string; guests?: PlanGuest[] | null }) {
+  const faces = guests && guests.length > 0 ? guests.slice(0, GUEST_FACES_ON_CARD) : null;
   return (
     <div className="flex items-center gap-3">
-      <div className="flex -space-x-3 overflow-hidden">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 ring-2 ring-white">
-          <Users className="w-3.5 h-3.5 text-zinc-500" />
-        </div>
+      <div className="flex -space-x-3 overflow-hidden p-0.5">
+        {faces ? (
+          faces.map((g, i) => <GuestFace key={i} guest={g} />)
+        ) : (
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 ring-2 ring-white">
+            <Users className="w-3.5 h-3.5 text-zinc-500" />
+          </div>
+        )}
       </div>
       <span className="text-xs tracking-widest uppercase font-bold text-zinc-400">
         {label}
@@ -1319,6 +1348,12 @@ function RsvpModal({
               onConfirmed={(who) => rsvp(who)}
               extras={({ method, verified }) => (
                 <>
+                  {plan.guestListVisible && (
+                    <p className="text-xs text-zinc-500 flex items-center gap-1.5">
+                      <Eye className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />
+                      Other guests can see your first name and photo once you&rsquo;re going.
+                    </p>
+                  )}
                   {plan.requireApproval && (
                     <div>
                       <label className="text-xs font-medium text-zinc-700 block mb-1">Note for the host (optional)</label>
@@ -3800,6 +3835,15 @@ export default function OrgCalendarClient() {
         hostNote: p.hostNote as string || null,
         meetingSpot: (p.meetingSpot as string | null) || null,
         requireApproval: p.requireApproval as boolean || false,
+        guestListVisible: p.guestListVisible === true,
+        guests: Array.isArray(p.guests)
+          ? (p.guests as Record<string, unknown>[]).map((g) => ({
+              name: typeof g.name === "string" && g.name ? g.name : "Guest",
+              photoUrl: typeof g.photoUrl === "string" ? g.photoUrl : null,
+              isYou: g.isYou === true,
+              isHost: g.isHost === true,
+            }))
+          : null,
         external: (p.external as PlanExternal | null) || null,
         ticketPriceCents: typeof p.ticketPriceCents === "number" ? p.ticketPriceCents : null,
         drop: (p.drop as Plan["drop"]) || null,
@@ -6045,7 +6089,7 @@ export default function OrgCalendarClient() {
                     ) : (
                       <>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                          <AvatarStack label={attendingLabel(plan)} />
+                          <AvatarStack label={attendingLabel(plan)} guests={plan.guests} />
                           {spotsLeftLabel(plan) && (
                             <span className="text-xs font-bold uppercase tracking-widest text-red-600">
                               <span className="text-zinc-300 mr-3">·</span>{spotsLeftLabel(plan)}
@@ -7186,6 +7230,27 @@ export default function OrgCalendarClient() {
                         />
                       </div>
                     )}
+                  </div>
+                )}
+                {/* Who's going. The server only sends `guests` to a viewer with
+                    a confirmed seat (or the host) on a plan whose calendar
+                    turned the guest list on, so its presence is the gate. */}
+                {selectedEvent.guests && selectedEvent.guests.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-3">
+                      Who&rsquo;s going · {selectedEvent.guests.length}
+                    </p>
+                    <ul className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
+                      {selectedEvent.guests.map((g, i) => (
+                        <li key={i} className="flex items-center gap-2 min-w-0">
+                          <GuestFace guest={g} className="h-7 w-7 flex-shrink-0" />
+                          <span className="text-sm text-zinc-800 truncate">
+                            {g.name}
+                            {g.isYou ? <span className="text-zinc-400"> · you</span> : g.isHost ? <span className="text-zinc-400"> · host</span> : null}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
                 {/* The assigned roster host, introduced in their own words —

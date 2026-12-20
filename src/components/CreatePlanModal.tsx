@@ -150,6 +150,8 @@ export interface CreatePlanPrefill {
   requireApproval?: boolean;
   /** Plan's "still coming?" setting (editing only). Absent = ask. */
   reconfirmMode?: ReconfirmMode;
+  /** Plan's own guest-list setting (editing only): follow the calendar, or override it. */
+  guestListVisibility?: "calendar" | "show" | "hide";
   /** Extra stops beyond the primary venue (multi-stop itineraries added on
    *  iOS). Rendered as a stops list under the primary Venue field; passed
    *  through as part of `locations` on save so the dashboard can edit them
@@ -370,6 +372,7 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
   const [pollClosesAt, setPollClosesAt] = useState(prefill?.pollClosesAt || "");
   const [requireApproval, setRequireApproval] = useState(prefill?.requireApproval ?? requireApprovalDefault ?? false);
   const [reconfirmMode, setReconfirmMode] = useState<ReconfirmMode>(prefill?.reconfirmMode ?? "ask");
+  const [guestListVisibility, setGuestListVisibility] = useState<"calendar" | "show" | "hide">(prefill?.guestListVisibility ?? "calendar");
   // Recurring plan series — only valid in create-mode for hosted plans.
   // Editing an existing plan or approving a host request doesn't currently
   // support converting to a series; that's a future flow.
@@ -1513,6 +1516,7 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
           hideVenueUntilRsvp: hideVenue,
           requireApproval,
           reconfirmMode,
+          guestListVisibility,
         });
         // Push the edit to the manager's Google Calendar too. Fire-and-forget:
         // if the token was only granted freebusy (pre-scope-upgrade), Google
@@ -3280,6 +3284,29 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
                 <option value="ask">Ask; release no-replies only if someone is on the waitlist</option>
                 <option value="ask_and_release">Ask; always release guests who don&apos;t reply</option>
                 <option value="off">Don&apos;t ask</option>
+              </select>
+            </div>
+          )}
+
+          {/* Guest list — editing a plan only. The calendar's own switch is in
+              its settings; this is the one-plan exception either way (a
+              surprise dinner on an open calendar, an open night on a closed
+              one). Polls have votes, not guests. */}
+          {editMode && !isPoll && (
+            <div className="py-1">
+              <label htmlFor="guest-list-visibility" className="block text-xs font-medium text-zinc-700">Guest list</label>
+              <p className="text-xs text-zinc-400 mb-1.5">
+                Whether people with a confirmed RSVP can see the first names and photos of the other guests.
+              </p>
+              <select
+                id="guest-list-visibility"
+                value={guestListVisibility}
+                onChange={(e) => setGuestListVisibility(e.target.value as "calendar" | "show" | "hide")}
+                className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800"
+              >
+                <option value="calendar">Use this calendar&apos;s setting</option>
+                <option value="show">Guests can see who&apos;s going</option>
+                <option value="hide">Keep the guest list hidden</option>
               </select>
             </div>
           )}

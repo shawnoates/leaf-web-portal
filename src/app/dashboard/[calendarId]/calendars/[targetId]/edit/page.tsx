@@ -35,6 +35,7 @@ interface CalendarEntry {
   calendarImage: string | null;
   hideVenueUntilRsvp: boolean;
   requireApprovalDefault: boolean;
+  showGuestList?: boolean;
   allowFollowersToHost: boolean;
   includeTicketedEvents?: boolean;
   isPrivate: boolean;
@@ -86,6 +87,7 @@ export default function EditCalendarPage() {
 
   const [hideVenue, setHideVenue] = useState(true);
   const [requireApprovalDefault, setRequireApprovalDefault] = useState(false);
+  const [showGuestList, setShowGuestList] = useState(false);
   const [allowFollowersToHost, setAllowFollowersToHost] = useState(true);
   const [includeTicketedEvents, setIncludeTicketedEvents] = useState(true);
   const [isPrivate, setIsPrivate] = useState(false);
@@ -170,6 +172,7 @@ export default function EditCalendarPage() {
     setRemoveImage(false);
     setHideVenue(cal.hideVenueUntilRsvp !== false);
     setRequireApprovalDefault(cal.requireApprovalDefault === true);
+    setShowGuestList(cal.showGuestList === true);
     setAllowFollowersToHost(cal.allowFollowersToHost !== false);
     setIncludeTicketedEvents(cal.includeTicketedEvents !== false);
     setIsPrivate(cal.isPrivate || false);
@@ -307,6 +310,7 @@ export default function EditCalendarPage() {
         description,
         hideVenueUntilRsvp: hideVenue,
         requireApprovalDefault,
+        showGuestList,
         allowFollowersToHost,
         includeTicketedEvents,
         isPrivate,
@@ -698,6 +702,16 @@ export default function EditCalendarPage() {
             hint="New plans require host approval before RSVPs are confirmed"
             checked={requireApprovalDefault}
             onChange={setRequireApprovalDefault}
+          />
+          <ToggleRow
+            // Off by default. Read at request time, so it reaches the plans
+            // already on the calendar and the people already going to them;
+            // the hint says so because that is the part an owner can't undo
+            // in their guests' eyes. A plan can override it either way.
+            title="Guests can see who’s going"
+            hint="People with a confirmed RSVP see the first names and photos of the other guests. Good for groups who know each other. Applies to plans already on this calendar, and you can change it for any one plan."
+            checked={showGuestList}
+            onChange={setShowGuestList}
           />
           <ToggleRow
             // What the server actually gates on this flag: a follower adding

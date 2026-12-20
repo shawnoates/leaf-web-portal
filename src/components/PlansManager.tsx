@@ -235,6 +235,7 @@ interface PastPlan {
   capacity?: number | null;
   requireApproval?: boolean;
   reconfirmMode?: ReconfirmMode;
+  guestListVisibility?: "calendar" | "show" | "hide";
   hideVenueUntilRsvp?: boolean;
 }
 
@@ -346,6 +347,7 @@ interface UpcomingPlan {
   hideVenueUntilRsvp?: boolean;
   requireApproval?: boolean;
   reconfirmMode?: ReconfirmMode;
+  guestListVisibility?: "calendar" | "show" | "hide";
   capacity?: number | null;
   hostNote?: string | null;
   planSeriesId?: string | null;
@@ -1112,6 +1114,7 @@ export default function PlansManager({
         hideVenueUntilRsvp?: boolean;
         requireApproval?: boolean;
         reconfirmMode?: ReconfirmMode;
+        guestListVisibility?: "calendar" | "show" | "hide";
         capacity?: number | null;
         hostNote?: string | null;
         planSeriesId?: string | null;
@@ -1140,6 +1143,7 @@ export default function PlansManager({
         hideVenueUntilRsvp: p.hideVenueUntilRsvp,
         requireApproval: p.requireApproval,
         reconfirmMode: p.reconfirmMode,
+        guestListVisibility: p.guestListVisibility,
         capacity: p.capacity ?? null,
         hostNote: p.hostNote ?? null,
         planSeriesId: p.planSeriesId,
@@ -1854,6 +1858,7 @@ export default function PlansManager({
       hideVenueUntilRsvp: plan.hideVenueUntilRsvp,
       requireApproval: plan.requireApproval,
       reconfirmMode: plan.reconfirmMode,
+      guestListVisibility: plan.guestListVisibility,
       additionalStops: extraStops.length > 0 ? extraStops : undefined,
     });
     setEditingPlanId(plan.objectId);
@@ -1905,6 +1910,7 @@ export default function PlansManager({
       hideVenueUntilRsvp: plan.hideVenueUntilRsvp,
       requireApproval: plan.requireApproval,
       reconfirmMode: plan.reconfirmMode,
+      guestListVisibility: plan.guestListVisibility,
       additionalStops: extraStops.length > 0 ? extraStops : undefined,
       coverSeed: plan.title,
       // Repeat carries the whole subject over; only the date is open, so the
@@ -2685,6 +2691,7 @@ export default function PlansManager({
             hideVenueUntilRsvp: selectedPlan.hideVenueUntilRsvp,
             requireApproval: selectedPlan.requireApproval,
             reconfirmMode: selectedPlan.reconfirmMode,
+            guestListVisibility: selectedPlan.guestListVisibility,
             capacity: selectedPlan.capacity ?? null,
             hostNote: selectedPlan.hostNote ?? null,
             planSeriesId: selectedPlan.planSeriesId,
