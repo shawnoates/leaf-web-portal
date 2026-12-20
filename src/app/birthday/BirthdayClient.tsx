@@ -1384,7 +1384,7 @@ function PlansCounter() {
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fm-accent opacity-60 motion-reduce:hidden" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-fm-accent" />
       </span>
-      <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> plans made with Leaf</span>
+      <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> nights out planned with Leaf</span>
     </span>
   );
 }
