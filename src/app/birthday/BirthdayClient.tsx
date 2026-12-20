@@ -1348,7 +1348,7 @@ function TrustPill() {
 }
 
 /**
- * By the button: a running count of every plan made on Leaf. Counts up on
+ * By the button: a running count of every plan made with Leaf. Counts up on
  * arrival and stays current while the page is open. Nothing until it's read.
  */
 function PlansCounter() {
@@ -1384,7 +1384,7 @@ function PlansCounter() {
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fm-accent opacity-60 motion-reduce:hidden" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-fm-accent" />
       </span>
-      <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> plans made on Leaf</span>
+      <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> plans made with Leaf</span>
     </span>
   );
 }
