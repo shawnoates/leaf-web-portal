@@ -1320,12 +1320,29 @@ function monthLabel(ymd: string) {
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
-/** Above the headline: the app's rating (the iPhone App Store average, as on the homepage's TrustPill; re-check it each release). */
+/**
+ * Above the headline: the app's rating as stars, the last one filled to 4.8
+ * (the iPhone App Store average, as on the homepage's TrustPill; re-check it
+ * each release).
+ */
+const RATING = 4.8;
 function TrustPill() {
   return (
-    <div className={`inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border border-fm-line bg-fm-surface px-4 py-2.5 text-[13px] font-semibold leading-none text-fm-ink ${s.rise}`}>
-      <Star size={14} className="fill-current" style={{ color: GOLD }} aria-hidden />
-      Rated 4.8
+    <div className={`inline-flex w-fit items-center gap-2 whitespace-nowrap rounded-full border border-fm-line bg-fm-surface px-4 py-2.5 text-[13px] font-semibold leading-none text-fm-ink ${s.rise}`}>
+      <span role="img" aria-label={`Rated ${RATING} out of 5`} className="inline-flex items-center gap-0.5">
+        {[0, 1, 2, 3, 4].map((i) => {
+          const fill = Math.max(0, Math.min(1, RATING - i));
+          return (
+            <span key={i} aria-hidden className="relative inline-flex h-3.5 w-3.5">
+              <Star size={14} className="absolute inset-0 text-fm-line" fill="currentColor" strokeWidth={0} />
+              <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
+                <Star size={14} fill="currentColor" strokeWidth={0} style={{ color: GOLD }} />
+              </span>
+            </span>
+          );
+        })}
+      </span>
+      <span aria-hidden>{RATING}</span>
     </div>
   );
 }
