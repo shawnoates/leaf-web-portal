@@ -174,6 +174,16 @@ export async function birthdaySuggestions(params: {
   return Parse.Cloud.run("birthdaySuggestions", params);
 }
 
+/** How many birthdays Leaf has planned (/birthday's counter). Null when it can't be read. */
+export async function birthdayCount(): Promise<number | null> {
+  try {
+    const r = (await Parse.Cloud.run("birthdayCount", {})) as { count?: number };
+    return typeof r?.count === "number" ? r.count : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function birthdayDateIdeas(birthday: string): Promise<{ birthday: string; daysAway: number; options: PartyDate[]; weekends?: PartyWeekend[] }> {
   return Parse.Cloud.run("birthdayDateIdeas", { birthday, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 }

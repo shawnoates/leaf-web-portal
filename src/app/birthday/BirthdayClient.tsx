@@ -27,7 +27,7 @@ import LeafSignIn from "@/components/LeafSignIn";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
 import { track } from "@/lib/track";
 import {
-  PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendDay, weekendDayIndex, weekendLine, miles, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, adAttribution, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
+  PARTY_KINDS, MONTH_NAMES, MAX_WEEKEND_PLANS, MIN_WEEKEND_PLANS, WEEKEND_SLOTS, addDays, draftWeekendPlans, weekendDay, weekendDayIndex, weekendLine, miles, birthdayCount, birthdayDateIdeas, birthdaySuggestions, clock, cleanPhone, createBirthdayParty, adAttribution, daysInMonth, daysUntil, mmdd, nextBirthdayDate,
   possessive, prettyPhone, shortDay, type PartyCreated, type PartyDate, type PartyPlace, type PartyWeekend, type WeekendPlan,
 } from "@/lib/birthday";
 import s from "./birthday.module.css";
@@ -1320,6 +1320,57 @@ function monthLabel(ymd: string) {
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
+/**
+ * Above the headline: the app's rating (the iPhone App Store average, as on
+ * the homepage's TrustPill; re-check it each release) and a running count of
+ * birthdays Leaf has planned, which counts up on arrival and stays current
+ * while the page is open. No count until it's read.
+ */
+function TrustPill() {
+  const [count, setCount] = useState<number | null>(null);
+  const [shown, setShown] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    const read = () => birthdayCount().then((n) => { if (live && n !== null && n > 0) setCount(n); });
+    read();
+    const every = setInterval(read, 2 * 60 * 1000);
+    return () => { live = false; clearInterval(every); };
+  }, []);
+  useEffect(() => {
+    if (count === null) return;
+    const from = shown ?? 0;
+    if (from === count || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(count); return; }
+    const t0 = performance.now();
+    const ms = shown === null ? 1400 : 600;
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setShown(Math.round(from + (count - from) * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count]);
+  return (
+    <div className={`inline-flex w-fit max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-fm-line bg-fm-surface px-3.5 py-2.5 text-[12px] font-semibold leading-none text-fm-ink sm:gap-2.5 sm:px-4 sm:text-[13px] ${s.rise}`}>
+      <span className="inline-flex items-center gap-1.5">
+        <Star size={14} className="fill-current" style={{ color: GOLD }} aria-hidden />
+        Rated 4.8<span className="hidden min-[400px]:inline"> by planners</span>
+      </span>
+      {shown !== null && (
+        <>
+          <span aria-hidden className="h-3.5 w-px shrink-0 bg-fm-line" />
+          <span className="inline-flex items-center gap-1.5" aria-live="off">
+            <span aria-hidden>🎂</span>
+            <span><span className="tabular-nums">{shown.toLocaleString()}</span> birthday{count === 1 ? "" : "s"} planned</span>
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, resume = null }: {
   /** They made it to sign-in before and left: one tap back there. */
   resume?: { label: string; onResume: () => void } | null;
@@ -1359,6 +1410,7 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, 
         </nav>
         <div className="grid flex-1 items-center gap-10 py-4 sm:py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div className="flex flex-col gap-5 sm:gap-6">
+            <TrustPill />
             <span className={`font-fm-mono text-[12px] uppercase tracking-[0.14em] ${s.rise}`} style={{ color: GOLD }}>Birthdays, by Leaf</span>
             <h1 className={`m-0 font-fm-serif text-[48px] font-normal leading-[0.95] sm:text-[80px] lg:text-[104px] ${s.rise}`} style={{ animationDelay: "80ms" }}>
               {hero.lead} <i className={s.cycle}>{hero.word}</i>{hero.tail}
