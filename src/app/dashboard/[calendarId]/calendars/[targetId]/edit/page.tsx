@@ -87,7 +87,7 @@ export default function EditCalendarPage() {
 
   const [hideVenue, setHideVenue] = useState(true);
   const [requireApprovalDefault, setRequireApprovalDefault] = useState(false);
-  const [showGuestList, setShowGuestList] = useState(false);
+  const [showGuestList, setShowGuestList] = useState(true);
   const [allowFollowersToHost, setAllowFollowersToHost] = useState(true);
   const [includeTicketedEvents, setIncludeTicketedEvents] = useState(true);
   const [isPrivate, setIsPrivate] = useState(false);
@@ -172,7 +172,7 @@ export default function EditCalendarPage() {
     setRemoveImage(false);
     setHideVenue(cal.hideVenueUntilRsvp !== false);
     setRequireApprovalDefault(cal.requireApprovalDefault === true);
-    setShowGuestList(cal.showGuestList === true);
+    setShowGuestList(cal.showGuestList !== false);
     setAllowFollowersToHost(cal.allowFollowersToHost !== false);
     setIncludeTicketedEvents(cal.includeTicketedEvents !== false);
     setIsPrivate(cal.isPrivate || false);
@@ -704,12 +704,12 @@ export default function EditCalendarPage() {
             onChange={setRequireApprovalDefault}
           />
           <ToggleRow
-            // Off by default. Read at request time, so it reaches the plans
-            // already on the calendar and the people already going to them;
-            // the hint says so because that is the part an owner can't undo
-            // in their guests' eyes. A plan can override it either way.
+            // On by default, because the iOS app has always shown guests each
+            // other. Read at request time, so turning it off reaches the plans
+            // already on the calendar. A plan can override it either way.
+            // Off only covers the web today: the app still shows the list.
             title="Guests can see who’s going"
-            hint="People with a confirmed RSVP see the first names and photos of the other guests. Good for groups who know each other. Applies to plans already on this calendar, and you can change it for any one plan."
+            hint="On by default. People with a confirmed RSVP see the first names and photos of the other guests on your calendar page. Turn it off to show only the count there; you can also change it for any one plan."
             checked={showGuestList}
             onChange={setShowGuestList}
           />
