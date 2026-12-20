@@ -255,6 +255,7 @@ function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, on
           // Who tapped it: everyone else's saved votes, and mine as it stands on screen.
           const voterIds = [...Object.entries(c.votes || {}).filter(([id, v]) => id !== meId && v.includes(i)).map(([id]) => id), ...(on && meId ? [meId] : [])];
           const voters = voterIds.map((id) => byId.get(id)).filter((m): m is Member => Boolean(m));
+          const fit = c.fit?.[i];
           const free = (c.freeBy?.[i] || []).map((id) => (id === meId ? "You" : byId.get(id) ? firstName(byId.get(id)!.name) : null)).filter((n): n is string => Boolean(n));
           return (
             <button key={i} type="button" aria-pressed={on} onClick={() => toggle(i)}
@@ -270,10 +271,10 @@ function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, on
                   {voters.length > 4 && <span className="ml-1 text-[11px]">+{voters.length - 4}</span>}
                 </span>
               ) : on ? <Check size={13} strokeWidth={2.6} aria-hidden /> : null}
-              {free.length > 0 && (
-                // Wraps instead of cutting off ("Free: You, G…" on a phone's narrow tile); past two names, a count.
-                <span className={`mt-0.5 w-full break-words text-[11px] leading-tight ${on ? "" : "text-fm-muted"}`}>
-                  Free: {free.length > 2 ? `${free.slice(0, 2).join(", ")} +${free.length - 2}` : free.join(", ")}
+              {fit && fit.known > 0 && (
+                // A count, not names: names cut off on a phone's narrow tile. Who is free stays in the label and in More on the vote.
+                <span className={`mt-0.5 w-full text-[11px] leading-tight ${on ? "" : "text-fm-muted"}`}>
+                  {fit.free} of {fit.known} free
                 </span>
               )}
             </button>
