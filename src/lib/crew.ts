@@ -255,6 +255,10 @@ export type CycleView = {
   myFree?: number[] | null;
   /** Per option: members Leaf knows about that night, and how many look free. */
   fit?: { free: number; known: number }[] | null;
+  /** While voting, per option: who looks free (user ids), from calendars and what they told Leaf. */
+  freeBy?: string[][] | null;
+  /** While voting: days this member's week note said they're free that didn't make the vote, and why. */
+  myWeekMisses?: WeekMiss[];
   /** The host said this night's place takes no bookings. */
   noBookingNeeded?: boolean;
   /** Dates (by index) another crew with some of the same people already has a night. */
@@ -266,6 +270,15 @@ export type CycleView = {
 };
 
 export type ThemeVote = { label: string; votes: number; myVote: boolean; byName: string | null };
+
+export type WeekMiss = {
+  date: string;
+  when: "day" | "evening" | "any";
+  /** before_close: the vote's still open then. opens/closed: the place's hours. crew: other days suited more of the crew. */
+  why: "before_close" | "opens" | "closed" | "crew";
+  place?: string | null;
+  opens?: string;
+};
 
 export type Member = {
   membershipId: string;

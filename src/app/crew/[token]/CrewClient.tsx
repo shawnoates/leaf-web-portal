@@ -39,7 +39,7 @@ import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini } from "@/components/crew/Crew02";
+import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
 import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
 import { dealDates, dealForNight, dealTime, samePlace, daysLabel, readDealWhen } from "@/lib/dealWhen";
@@ -50,7 +50,7 @@ import { FriendModeSwitch } from "@/components/crew/FriendModeGlyphs";
 import {
   type EventMatch,
   type MeetupOffer,
-  type ThemeVote, RHYTHM_LABELS, crewHref, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
+  RHYTHM_LABELS, crewHref, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
   type BookSpot, type CrewPlaceDeal, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
   type CrewAddOn, type CrewSplit, type LastNight, type QuickQuestion, type CrewAnswer,
 } from "@/lib/crew";
@@ -705,6 +705,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       <RoundMini
         key={c.cycleId}
         c={c}
+        members={members}
+        meId={me.userId}
         partyTitle={party ? crew.name : null}
         bookPhoto={c.venueLocationId ? [...book, ...happenings].find((b) => b.locationId === c.venueLocationId && b.photo)?.photo : null}
         nightDeal={nightDealFor(c)}
@@ -727,8 +729,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
 
   // One ask at a time under the carousel, most pressing first.
   const hostTurnShown = me.hostTurn && !(me.hostTurn.kind === "now" && !me.hostTurn.canPass);
-  const themeAsk = me.status === "in" && !crew.oneTime && !fixedPlace && crew.enabled !== false
-    && open.every((c) => c.state === "picking") && ((crew.themeVotes?.length ?? 0) > 0 || (crew.themeIdeas?.length ?? 0) > 0 || (crew.bookThemes?.length ?? 0) > 0 || (crew.birthdayThemes?.length ?? 0) > 0);
   const paceAsk = me.needsPace && !paceDone && !crew.oneTime;
   // Last time: "How was it?" leads the asks for a week after the night, until they rate it (only if they were there).
   const last = data.lastNight;
@@ -740,17 +740,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const ask = keepGoingAsk ? <KeepGoingCard auth={auth} crewName={crew.name} ownerName={me.name} kinds={party!.kinds || []} onDone={reload} />
     : rateShown && last ? <LastNightAsk night={last} auth={auth} hasBill={Boolean(split && split.cycleId === last.cycleId && (split.receipt || split.went))} onOpen={() => setLastOpen(true)} />
     : hostTurnShown ? <HostTurnCard turn={me.hostTurn!} busy={busy} onAct={act} auth={auth} />
-    : themeAsk ? (
-      <NextThemeCard
-        votes={crew.themeVotes || []}
-        ideas={crew.themeIdeas || []}
-        fromBook={crew.bookThemes || []}
-        birthdays={crew.birthdayThemes || []}
-        night={night}
-        busy={busy}
-        onVote={(label, on, birthdayOf) => act(`theme-${label}`, () => run("voteCrewTheme", auth, { label, on, ...(birthdayOf ? { birthdayOf } : {}) }))}
-      />
-    )
     : me.question && me.status === "in" && !party ? <QuickQuestionCard question={me.question} auth={auth} onSaved={reload} />
     : me.birthdayAsk ? <BirthdayPick ask={me.birthdayAsk} auth={auth} book={book} onDone={() => void reload()} />
     : me.needsBirthday ? <AddBirthday auth={auth} onDone={() => void reload()} />
@@ -2597,6 +2586,11 @@ function CycleCard({
                     <span className={`text-xs ${on ? "font-semibold" : "text-fm-muted"}`}>
                       {count} can
                       {c.fit?.[i] && c.fit[i].known > 0 ? ` · ${c.fit[i].free} of ${c.fit[i].known} free` : ""}
+                      {(c.freeBy?.[i] || []).length > 0 && (
+                        <span className="mt-0.5 block truncate">
+                          Free: {(c.freeBy![i]).map((id) => (id === meId ? "You" : (members.find((m) => m.userId === id)?.name || "").split(/\s+/)[0])).filter(Boolean).join(", ")}
+                        </span>
+                      )}
                       {clash && <span className={`mt-0.5 block truncate ${on ? "" : "text-fm-danger"}`}>Clashes with {clash.crewName}</span>}
                     </span>
                   </button>
@@ -2604,6 +2598,7 @@ function CycleCard({
               );
             })}
           </ul>
+          {weekMissLine(c.myWeekMisses) && <p className="m-0 text-xs leading-snug text-fm-muted">{weekMissLine(c.myWeekMisses)}</p>}
           {picked.size === 0 && (
             <button
               type="button"
@@ -3695,105 +3690,6 @@ function AddBirthday({ auth, onDone }: { auth: CrewAuth; onDone: () => void }) {
       </label>
       {error && <p className="mb-0 mt-2 text-sm text-fm-danger">{error}</p>}
     </section>
-  );
-}
-
-/**
- * Themes for the next night, like second stops: upvote one of Leaf's ideas
- * (made from the crew's name and history) or suggest your own. The most
- * upvoted is the night's theme when Leaf starts planning it, and Leaf picks
- * places that fit.
- */
-function NextThemeCard({ votes, ideas, fromBook, birthdays, night, busy, onVote }: {
-  votes: ThemeVote[];
-  ideas: string[];
-  /** Themes the book can fill: first, with how many of its places fit. */
-  fromBook: { label: string; count: number }[];
-  /** A member's birthday around the next night: "Shawn's Birthday Celebration", with its date. */
-  birthdays: { userId: string; label: string; date: string }[];
-  night: string;
-  busy: string | null;
-  onVote: (label: string, on: boolean, birthdayOf?: string) => Promise<void> | void;
-}) {
-  const [own, setOwn] = useState("");
-  const [typing, setTyping] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  // Your taps show at once; the server's answer (after the page reloads) takes over.
-  const [tapped, setTapped] = useState<Map<string, boolean>>(new Map());
-  const asTapped = (t: ThemeVote): ThemeVote => {
-    const on = tapped.get(t.label.toLowerCase());
-    return on === undefined || on === t.myVote ? t : { ...t, myVote: on, votes: Math.max(0, t.votes + (on ? 1 : -1)) };
-  };
-  const vote = (t: ThemeVote) => {
-    const key = t.label.toLowerCase();
-    setTapped((m) => new Map(m).set(key, !t.myVote));
-    void Promise.resolve(onVote(t.label, !t.myVote, birthdayOf.get(key)?.userId))
-      .finally(() => setTapped((m) => { const n = new Map(m); n.delete(key); return n; }));
-  };
-  const voted = new Set(votes.map((v) => v.label.toLowerCase()));
-  const bookCount = new Map(fromBook.map((b) => [b.label.toLowerCase(), b.count]));
-  const unvoted = (l: string) => !voted.has(l.toLowerCase());
-  const birthdayOf = new Map(birthdays.map((b) => [b.label.toLowerCase(), b]));
-  // Voted first, then birthdays coming up, then what the book can fill, then Leaf's other ideas.
-  const rows: ThemeVote[] = [
-    ...votes,
-    ...birthdays.map((b) => b.label).filter(unvoted),
-    ...fromBook.map((b) => b.label).filter(unvoted),
-    ...ideas.filter((l) => unvoted(l) && !bookCount.has(l.toLowerCase())),
-  ].map((t) => asTapped(typeof t === "string" ? { label: t, votes: 0, myVote: false, byName: null } : t));
-  const leading = votes[0]?.label || null;
-  // Four at a time (the leading one always among them); the rest behind "More ideas".
-  const SHOWN = 4;
-  const shown = showAll ? rows : rows.slice(0, SHOWN);
-  return (
-    <Card className="flex flex-col gap-3">
-      <div>
-        <Eyebrow>A theme for the next {night}?</Eyebrow>
-        <p className="mb-0 mt-2 text-[15px] text-fm-ink-2">
-          {leading ? <>Leading: <span className="font-semibold text-fm-ink">{leading}</span>. </> : null}
-          Upvote one or suggest your own. The top one is used when Leaf plans the {night}, and Leaf picks places that fit.
-        </p>
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {shown.map((t) => (
-          <li key={t.label} className="flex min-h-11 items-center gap-2.5 rounded-full border border-fm-line bg-fm-card py-1 pl-4 pr-1.5">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-semibold text-fm-ink">{t.label}</span>
-              {birthdayOf.has(t.label.toLowerCase())
-                ? <span className="truncate text-xs text-fm-accent">{birthdayOf.get(t.label.toLowerCase())!.date}</span>
-                : bookCount.has(t.label.toLowerCase())
-                ? <span className="truncate text-xs text-fm-accent">From the book · {bookCount.get(t.label.toLowerCase())} places</span>
-                : t.byName && <span className="truncate text-xs text-fm-muted">Suggested by {t.byName}</span>}
-            </span>
-            <button
-              type="button"
-              aria-pressed={t.myVote}
-              aria-label={t.myVote ? `Take back your upvote for ${t.label}` : `Upvote ${t.label}`}
-              disabled={tapped.has(t.label.toLowerCase())}
-              onClick={() => vote(t)}
-              className={`h-9 shrink-0 rounded-full px-3 text-xs font-bold disabled:opacity-60 ${t.myVote ? "bg-fm-accent text-fm-canvas" : "border border-fm-line text-fm-ink"}`}
-            >
-              ▲ {t.votes}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {rows.length > SHOWN && (
-        <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className="min-h-11 w-fit text-sm text-fm-muted underline underline-offset-4 hover:text-fm-ink">
-          {showAll ? "Fewer ideas" : `More ideas · ${rows.length - SHOWN}`}
-        </button>
-      )}
-      {typing ? (
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const l = own.trim(); if (l) void Promise.resolve(onVote(l, true)).then(() => { setOwn(""); setTyping(false); }); }}>
-          <input autoFocus value={own} onChange={(e) => setOwn(e.target.value)} maxLength={60} placeholder="Only nautical, Meals under $10…" aria-label="Suggest a theme" className="h-11 min-w-0 flex-1 rounded-xl border px-3 text-sm" />
-          <Button small type="submit" disabled={busy !== null || !own.trim()}>Suggest</Button>
-        </form>
-      ) : (
-        <button type="button" onClick={() => setTyping(true)} className="min-h-11 w-fit text-sm font-semibold text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">
-          Suggest your own
-        </button>
-      )}
-    </Card>
   );
 }
 

@@ -10,12 +10,12 @@
 import { Children, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
-import { Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
+import { Avatar, Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
   crewHref, cycleIsEvening, dayParts, run, spotHref, timeLabel, toDate,
-  type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot,
+  type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot, type Member, type WeekMiss,
 } from "@/lib/crew";
 
 /** A pop-up sheet: bottom on phones, centered on wider screens. Only the body scrolls. */
@@ -168,8 +168,35 @@ export function LastNightAsk({ night, auth, hasBill, onOpen }: { night: LastNigh
  * like, saved as you tap (crewVote / crewPlaceVote, as in the sheet). More
  * (add a night, connect a calendar, none of these) stays in the sheet.
  */
-function InlineVote({ c, onVoteDates, onVotePlace, onSaved }: {
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const firstName = (n: string) => n.split(/\s+/)[0] || n;
+
+/** "Your week note: Mon daytime is before the vote closes · Tue, Wed daytime: Oscar Wilde opens at 4pm". */
+export function weekMissLine(misses: WeekMiss[] | undefined): string | null {
+  if (!misses?.length) return null;
+  const groups = new Map<string, WeekMiss[]>();
+  for (const m of misses) {
+    const k = `${m.why}|${m.when}|${m.place || ""}|${m.opens || ""}`;
+    groups.set(k, [...(groups.get(k) || []), m]);
+  }
+  const parts = [...groups.values()].map((g) => {
+    const m = g[0];
+    const days = g.map((x) => DOW[new Date(`${x.date}T12:00:00Z`).getUTCDay()]).join(", ");
+    const when = m.when === "day" ? " daytime" : m.when === "evening" ? " evening" : "";
+    const place = m.place || "The place";
+    if (m.why === "before_close") return `${days}${when} is before the vote closes`;
+    if (m.why === "opens") return `${days}${when}: ${place} opens at ${m.opens}`;
+    if (m.why === "closed") return `${days}: ${place} is closed`;
+    return `${days}${when}: other days suited more of the crew`;
+  });
+  return `Your week note: ${parts.join(" · ")}`;
+}
+
+function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, onSaved }: {
   c: CycleView;
+  /** For names and faces on each date: who tapped it, who looks free. */
+  members?: Member[];
+  meId?: string | null;
   onVoteDates: (options: number[]) => Promise<unknown>;
   onVotePlace: (index: number | null) => Promise<unknown>;
   onSaved?: () => void;
@@ -212,6 +239,7 @@ function InlineVote({ c, onVoteDates, onVotePlace, onSaved }: {
   };
   const places = c.placeOptions || [];
   const ev = cycleIsEvening(c);
+  const byId = new Map(members.filter((m) => m.userId).map((m) => [m.userId as string, m]));
   return (
     <div onClick={(e) => e.stopPropagation()} className="flex cursor-default flex-col gap-3 pt-1">
       <div className="flex items-baseline justify-between gap-3">
@@ -224,16 +252,32 @@ function InlineVote({ c, onVoteDates, onVotePlace, onSaved }: {
         {c.options.map((o, i) => {
           const d = dayParts(o.date);
           const on = picked.has(i);
+          // Who tapped it: everyone else's saved votes, and mine as it stands on screen.
+          const voterIds = [...Object.entries(c.votes || {}).filter(([id, v]) => id !== meId && v.includes(i)).map(([id]) => id), ...(on && meId ? [meId] : [])];
+          const voters = voterIds.map((id) => byId.get(id)).filter((m): m is Member => Boolean(m));
+          const free = (c.freeBy?.[i] || []).map((id) => (id === meId ? "You" : byId.get(id) ? firstName(byId.get(id)!.name) : null)).filter((n): n is string => Boolean(n));
           return (
             <button key={i} type="button" aria-pressed={on} onClick={() => toggle(i)}
-              className={`flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2 text-left transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"}`}>
+              aria-label={`${d.dow} ${d.month} ${d.day}${voters.length ? `, ${voters.map((m) => firstName(m.name)).join(", ")} can go` : ""}${free.length ? `, free: ${free.join(", ")}` : ""}`}
+              className={`flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border px-3 py-2 text-left transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"}`}>
               <span className={`font-fm-mono text-[10px] uppercase tracking-[0.1em] ${on ? "" : "text-fm-muted"}`}>{d.dow}{o.time ? ` ${timeLabel(o.time)}` : ""}</span>
               <span className="font-fm-serif text-[24px] leading-none">{d.month} {d.day}</span>
-              {on && <Check size={13} strokeWidth={2.6} aria-hidden />}
+              {voters.length > 0 ? (
+                <span className="mt-1 flex items-center">
+                  {voters.slice(0, 4).map((m, k) => (
+                    <span key={m.membershipId} className={k ? "-ml-1.5" : ""}><Avatar name={m.name} src={m.avatar} size={18} ring={on ? "ring-2 ring-fm-ink" : "ring-2 ring-fm-canvas"} /></span>
+                  ))}
+                  {voters.length > 4 && <span className="ml-1 text-[11px]">+{voters.length - 4}</span>}
+                </span>
+              ) : on ? <Check size={13} strokeWidth={2.6} aria-hidden /> : null}
+              {free.length > 0 && (
+                <span className={`w-full truncate text-[11px] leading-tight ${on ? "" : "text-fm-muted"}`}>Free: {free.join(", ")}</span>
+              )}
             </button>
           );
         })}
       </div>
+      {weekMissLine(c.myWeekMisses) && <p className="m-0 text-[12px] leading-snug text-fm-muted">{weekMissLine(c.myWeekMisses)}</p>}
       {places.length > 1 && (
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-semibold text-fm-ink">Where? Pick the spot you&rsquo;d like.</span>
@@ -305,7 +349,9 @@ function WaitingVote({ c }: { c: CycleView }) {
   );
 }
 
-export function RoundMini({ c, partyTitle, bookPhoto, nightDeal = null, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
+export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal = null, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
+  /** The crew and me: names and faces on the vote's dates. */
+  members?: Member[]; meId?: string | null;
   /** Vote right on the card (crewVote / crewPlaceVote); onVoted reloads the page once saved. */
   onVoteDates?: (options: number[]) => Promise<unknown>; onVotePlace?: (index: number | null) => Promise<unknown>; onVoted?: () => void;
   /** A set night: the place's deal that runs then (dealForNight), or one it misses ("Ends at 6pm…"). */
@@ -332,7 +378,7 @@ export function RoundMini({ c, partyTitle, bookPhoto, nightDeal = null, onOpen, 
         needsYou={needsYou}
         title={label || "Vote on the next night"}
         sub={[`${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
-        detail={!satOut && onVoteDates && onVotePlace && c.options.length > 0 ? <InlineVote c={c} onVoteDates={onVoteDates} onVotePlace={onVotePlace} onSaved={onVoted} /> : undefined}
+        detail={!satOut && onVoteDates && onVotePlace && c.options.length > 0 ? <InlineVote c={c} members={members} meId={meId} onVoteDates={onVoteDates} onVotePlace={onVotePlace} onSaved={onVoted} /> : undefined}
         // With the vote on the card, the sheet is for the rest (who's answered, add a night, none of these).
         action={satOut ? "See the vote" : onVoteDates && c.options.length > 0 ? "More on the vote" : voted ? "Change your vote" : "Vote now"}
         footer={satOut && onSitOut ? (
