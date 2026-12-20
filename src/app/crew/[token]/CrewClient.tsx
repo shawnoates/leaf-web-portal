@@ -27,6 +27,7 @@ import {
 } from "@/components/crew/CrewShell";
 import { LeafPerks } from "@/components/crew/LeafPerks";
 import ProposeNight from "@/components/crew/ProposeNight";
+import { AddGame, MAX_GAMES } from "@/components/crew/ScheduleGames";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
 import CrewMoneyCard from "@/components/crew/CrewMoneyCard";
@@ -2579,8 +2580,11 @@ function CycleCard({
               const baseCount = c.votes ? Object.values(c.votes).filter((v) => v.includes(i)).length : 0;
               // The count including this member's own taps, saved or not.
               const count = baseCount - (c.myVotes?.includes(i) ? 1 : 0) + (on ? 1 : 0);
+              // Whoever added it, or the organizer or host, can take it off while nobody else has voted for it.
+              const othersFor = c.votes ? Object.entries(c.votes).filter(([id, v]) => id !== o.addedBy && v.includes(i)).length : 0;
+              const canRemove = c.options.length > 1 && othersFor === 0 && (o.addedBy === meId || isOwner || c.isHost);
               return (
-                <li key={i}>
+                <li key={`${o.date}|${o.time || ""}`} className="relative">
                   <button
                     type="button"
                     aria-pressed={on}
@@ -2591,6 +2595,7 @@ function CycleCard({
                   >
                     <Mono className={`whitespace-nowrap ${on ? "" : "text-fm-muted"}`}>{p.dow}{o.time ? ` ${timeLabel(o.time)}` : ""}</Mono>
                     <span className="font-fm-serif text-[34px] leading-none lg:text-[38px]">{p.month} {p.day}</span>
+                    {o.label && <span className={`w-full truncate text-[13px] font-semibold ${on ? "" : "text-fm-ink"}`}>{o.label}</span>}
                     {c.weather?.[o.date] && <WeatherLine w={c.weather[o.date]} on={on} />}
                     <span className={`text-xs ${on ? "font-semibold" : "text-fm-muted"}`}>
                       {count} can
@@ -2603,6 +2608,17 @@ function CycleCard({
                       {clash && <span className={`mt-0.5 block truncate ${on ? "" : "text-fm-danger"}`}>Clashes with {clash.crewName}</span>}
                     </span>
                   </button>
+                  {canRemove && (
+                    <button
+                      type="button"
+                      aria-label={`Take ${p.month} ${p.day}${o.label ? ` ${o.label}` : ""} off the vote`}
+                      disabled={busy !== null}
+                      onClick={() => { if (window.confirm(`Take ${p.dow} ${p.month} ${p.day}${o.label ? ` (${o.label})` : ""} off the vote?`)) void onAct("removeDate", () => run("removeCrewPollDate", auth, { cycleId: c.cycleId, index: i })); }}
+                      className={`absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full ${on ? "text-fm-canvas/70 hover:text-fm-canvas" : "text-fm-muted hover:text-fm-ink"} disabled:opacity-50`}
+                    >
+                      <X size={14} strokeWidth={2.2} aria-hidden />
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -2619,7 +2635,9 @@ function CycleCard({
               {c.satOut ? "You're sitting this one out" : c.myVotes !== null && c.myVotes.length === 0 ? "You said none of these work" : "None of these work for me"}
             </button>
           )}
-          {c.options.length < 5 && <SuggestDate cycle={c} auth={auth} busy={busy} onAct={onAct} />}
+          {c.schedule
+            ? c.options.length < MAX_GAMES && <AddGame cycle={c} auth={auth} busy={busy} onAct={onAct} />
+            : c.options.length < 5 && <SuggestDate cycle={c} auth={auth} busy={busy} onAct={onAct} />}
         </>
       )}
 

@@ -11,6 +11,7 @@ import { X } from "lucide-react";
 import VenueSearch from "@/components/VenueSearch";
 import { Button } from "@/components/crew/CrewShell";
 import { run, type BookSpot, type CrewAuth } from "@/lib/crew";
+import { GamePicker } from "@/components/crew/ScheduleGames";
 
 /** A searched place (Google placeId) or one from the crew's book (Leaf locationId). */
 type Venue = { name: string; address: string; placeId: string | null; locationId?: string | null };
@@ -60,6 +61,8 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Going to a game: the vote's options come from a team's schedule instead.
+  const [games, setGames] = useState(false);
 
   // Places only (not a shared plan still waiting on one, not a passed event).
   // A deal is at its own place: the rest of the book isn't offered.
@@ -95,6 +98,8 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
     }
   };
 
+  if (games) return <GamePicker auth={auth} onDone={onDone} onBack={() => setGames(false)} />;
+
   return (
     <div>
       {deal ? (
@@ -103,7 +108,14 @@ export default function ProposeNight({ auth, book = [], initialDate = "", initia
           <p className="m-0 mt-0.5 text-xs text-fm-muted">{[deal.when, "Filled in from the deal. Change anything."].filter(Boolean).join(" · ")}</p>
         </div>
       ) : (
-        <p className="m-0 text-sm text-zinc-600">Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote.</p>
+        <>
+          <p className="m-0 text-sm text-zinc-600">Pick a place and up to 3 dates. One date goes straight to IN/OUT; more become a vote.</p>
+          {!initialVenue && (
+            <button type="button" onClick={() => setGames(true)} className="mt-1 min-h-10 text-sm text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">
+              Going to a game? Pick from a team&rsquo;s schedule
+            </button>
+          )}
+        </>
       )}
       {places.length > 0 && (
         <div className="mt-3">

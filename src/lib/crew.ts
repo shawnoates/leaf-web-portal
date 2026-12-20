@@ -87,7 +87,25 @@ export type PartyDeal = {
   arrival?: string | null;
 };
 
-export type DateOption = { date: string; time: string | null };
+/** One date on a vote. A game from a team's schedule says who it's against ("vs. Heat"); `addedBy` is who put it there. */
+export type DateOption = { date: string; time: string | null; label?: string | null; addedBy?: string | null };
+
+/** A game from a team's schedule (getCrewTeamSchedule). */
+export type ScheduleGame = {
+  date: string;
+  time: string | null;
+  title: string;
+  label: string | null;
+  opponent: string | null;
+  home: boolean | null;
+  venueName: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  image: string | null;
+  /** Too far to go: an away game. */
+  watchParty: boolean;
+};
 
 export type Venue = {
   name: string;
@@ -208,6 +226,8 @@ export type CycleView = {
   /** Voting, nobody has voted, and a place was added since: offer it instead. */
   swapOffer?: { spotId: string; name: string } | null;
   options: DateOption[];
+  /** A vote on games from a team's schedule: what was looked up, so members can add more games from it. */
+  schedule?: { query: string } | null;
   chosenOption: DateOption | null;
   startsAt: string | { iso: string } | null;
   pollClosesAt: string | { iso: string } | null;
