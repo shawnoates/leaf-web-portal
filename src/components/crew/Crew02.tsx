@@ -642,7 +642,8 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
   if (!hasIdea || !ideas) return front;
   const idea = ideas[ideaAt % ideas.length];
   const back = (
-    <div onClick={(e) => e.stopPropagation()} className="flex w-full flex-col gap-2 overflow-hidden rounded-[24px] border border-fm-accent/60 bg-fm-card p-4">
+    // Tapped while the week card leans aside: the idea comes to the front.
+    <div onClick={(e) => { e.stopPropagation(); if (lean && !flipped) { setLean(false); setFlipped(true); } }} className={`flex w-full flex-col gap-2 overflow-hidden rounded-[24px] border border-fm-accent/60 bg-fm-card p-4 ${lean && !flipped ? "cursor-pointer" : ""}`}>
       <span className="flex items-center justify-between gap-2">
         <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-fm-accent">Leaf&rsquo;s idea</span>
         <button type="button" onClick={() => setFlipped(false)} className="-my-1 shrink-0 rounded-full border border-fm-line px-3 py-1 text-[12px] font-bold text-fm-ink">↺ Back</button>
