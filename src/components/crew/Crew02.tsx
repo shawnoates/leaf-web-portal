@@ -663,10 +663,10 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
         <button type="button" onClick={() => setFlipped(false)} className="-my-1 shrink-0 rounded-full border border-fm-line px-3 py-1 text-[12px] font-bold text-fm-ink">↺ Back</button>
       </span>
       <span className="font-fm-serif text-[22px] leading-[1.08] text-fm-ink">{idea.title}</span>
-      <span className="text-[12px] leading-snug text-fm-ink-2">{idea.stops.length} places nobody&rsquo;s been to yet, a short walk apart.</span>
+      <span className="text-[12px] leading-snug text-fm-ink-2">{idea.blurb || `${idea.stops.length} places nobody’s been to yet, a short walk apart.`}</span>
       <ol className="m-0 flex list-none flex-col p-0">
         {idea.stops.map((st, i) => (
-          <li key={st.locationId} className="flex flex-col">
+          <li key={st.locationId || st.placeId || st.name} className="flex flex-col">
             {i > 0 && st.walkMin != null && (
               <span className="ml-[17px] border-l border-fm-line-dim py-1 pl-3 font-fm-mono text-[10px] text-fm-muted">{st.walkMin} min walk</span>
             )}

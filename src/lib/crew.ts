@@ -149,7 +149,12 @@ export type LineupSlot = {
 /** Leaf's idea for an open week: a night of stops from the book's places nobody's been to yet. */
 export type BestPlan = {
   title: string;
-  stops: { locationId: string; name: string; kind: string; kindLabel: string; time: string; walkMin: number | null; photo: string | null; neighborhood: string | null }[];
+  /** The line under the title (an idea for after a crew's one place); else "N places nobody's been to yet". */
+  blurb?: string | null;
+  /** Somewhere for after the crew's one place (its first stop is that place, as usual). */
+  after?: boolean;
+  /** locationId is null for a place close by that isn't in the book yet (placeId instead). */
+  stops: { locationId: string | null; placeId?: string | null; name: string; kind: string; kindLabel: string; time: string; walkMin: number | null; photo: string | null; neighborhood: string | null }[];
 };
 
 export type CycleView = {

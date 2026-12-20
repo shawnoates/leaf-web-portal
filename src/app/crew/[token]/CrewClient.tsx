@@ -693,7 +693,12 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             topBusy={busy === `lineup-${t.week.date}` || busy === `week-${monday}`}
             ideas={crew.bestPlans?.date === t.week.date ? crew.bestPlans.plans : null}
             // The organizer pins the idea's first place for the week; its stops go on the plan when the night is set.
-            onPlanIdea={canDragPlaces ? (p) => void act(`idea-${t.week.date}`, () => run("editCrewLineup", auth, { calendarId: crew.id, date: t.week.date, action: "place", locationId: p.stops[0].locationId, stops: p.stops.slice(1).map((x) => x.locationId) })) : undefined}
+            // (A crew that always meets at one place keeps it, with the stop for after.)
+            onPlanIdea={me.isOwner && !party ? (p) => void act(`idea-${t.week.date}`, () => run("editCrewLineup", auth, {
+              calendarId: crew.id, date: t.week.date, action: "place", locationId: p.stops[0].locationId,
+              stops: p.stops.slice(1).map((x) => x.locationId).filter(Boolean),
+              stopPlaces: p.stops.slice(1).filter((x) => !x.locationId && x.placeId).map((x) => ({ placeId: x.placeId, name: x.name })),
+            })) : undefined}
             ideaBusy={busy === `idea-${t.week.date}`}
           />
           {drop && (
