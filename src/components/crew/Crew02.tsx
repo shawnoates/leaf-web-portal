@@ -7,7 +7,7 @@
  * card, past nights as text, and the latest photos.
  */
 
-import { Children, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { Avatar, Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
@@ -15,7 +15,7 @@ import PlacePhoto from "@/components/crew/PlacePhoto";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
   crewHref, cycleIsEvening, dayParts, run, spotHref, timeLabel, toDate,
-  type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot, type Member, type WeekMiss,
+  type BestPlan, type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot, type Member, type WeekMiss,
 } from "@/lib/crew";
 
 /** A pop-up sheet: bottom on phones, centered on wider screens. Only the body scrolls. */
@@ -493,7 +493,10 @@ export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal =
  * Top right: the organizer's Skip this week (asks first), or a member's I'm
  * out this week; a skipped week's Undo.
  */
-export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing = false, onSkip, onUndoSkip, onOut, topBusy = false }: {
+/** Leaf's idea leans out once per page load (the first open week that has one). */
+let ideaLeaned = false;
+
+export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing = false, onSkip, onUndoSkip, onOut, topBusy = false, ideas = null, onPlanIdea, ideaBusy = false }: {
   s: LineupSlot; onOpen: () => void;
   /** What you said about this week (Update preferences), read back. */
   mine?: { summary: string } | null;
@@ -504,8 +507,25 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
   /** A member: out all week (their note for it). */
   onOut?: () => void;
   topBusy?: boolean;
+  /** Leaf's ideas for this week (nights of stops from the book): on the card's back. */
+  ideas?: BestPlan[] | null;
+  /** The organizer: plan the week as this idea (its first place, then its stops). */
+  onPlanIdea?: (p: BestPlan) => void;
+  ideaBusy?: boolean;
 }) {
   const [confirmSkip, setConfirmSkip] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [lean, setLean] = useState(false);
+  const [ideaAt, setIdeaAt] = useState(0);
+  const hasIdea = Boolean(ideas?.length) && !s.skipped;
+  useEffect(() => {
+    if (!hasIdea || ideaLeaned) return;
+    ideaLeaned = true;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const a = window.setTimeout(() => setLean(true), 1200);
+    const b = window.setTimeout(() => setLean(false), 1200 + 5500);
+    return () => { window.clearTimeout(a); window.clearTimeout(b); };
+  }, [hasIdea]);
   // Its week (Mon–Sun), not a day: Leaf picks the night with the crew later.
   const d = new Date(`${s.date}T12:00:00`);
   const monday = new Date(d);
@@ -552,11 +572,17 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
   const closes = new Date(start);
   closes.setDate(start.getDate() + 2);
   const steps: [string, string][] = [
-    [md(start), place ? `Leaf sends a vote on nights at ${s.place?.name || place}` : "Leaf picks a place and sends a vote on nights"],
+    [md(start), place ? `Leaf sends a vote on nights at ${s.place?.name || place}${s.place?.stops?.length ? `, then ${s.place.stops.map((x) => x.name).join(", then ")}` : ""}` : "Leaf picks a place and sends a vote on nights"],
     [md(closes), "The vote closes and the night is set"],
     ["That week", "You go"],
   ];
-  return (
+  const ideaLine = hasIdea ? (
+    <button type="button" onClick={(e) => { e.stopPropagation(); setFlipped(true); }}
+      className="flex items-center gap-1.5 self-center text-[12px] font-semibold text-fm-accent">
+      <span aria-hidden>↻</span> Leaf has an idea for this week
+    </button>
+  ) : null;
+  const front = (
     <MiniCard
       tone="tentative"
       eyebrow={day}
@@ -604,10 +630,63 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
           <button type="button" onClick={onPrefs} className={`flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold ${mine?.summary ? "border border-fm-line text-fm-ink" : "bg-fm-accent text-fm-canvas"}`}>
             Update preferences
           </button>
+          {ideaLine}
         </div>
-      ) : undefined}
+      ) : ideaLine ?? undefined}
       onOpen={onOpen}
     />
+  );
+  if (!hasIdea || !ideas) return front;
+  const idea = ideas[ideaAt % ideas.length];
+  const back = (
+    <div onClick={(e) => e.stopPropagation()} className="flex w-full flex-col gap-2 overflow-hidden rounded-[24px] border border-fm-accent/60 bg-fm-card p-4">
+      <span className="flex items-center justify-between gap-2">
+        <span className="font-fm-mono text-[11px] uppercase tracking-[0.12em] text-fm-accent">Leaf&rsquo;s idea</span>
+        <button type="button" onClick={() => setFlipped(false)} className="-my-1 shrink-0 rounded-full border border-fm-line px-3 py-1 text-[12px] font-bold text-fm-ink">↺ Back</button>
+      </span>
+      <span className="font-fm-serif text-[22px] leading-[1.08] text-fm-ink">{idea.title}</span>
+      <span className="text-[12px] leading-snug text-fm-ink-2">{idea.stops.length} places nobody&rsquo;s been to yet, a short walk apart.</span>
+      <ol className="m-0 flex list-none flex-col p-0">
+        {idea.stops.map((st, i) => (
+          <li key={st.locationId} className="flex flex-col">
+            {i > 0 && st.walkMin != null && (
+              <span className="ml-[17px] border-l border-fm-line-dim py-1 pl-3 font-fm-mono text-[10px] text-fm-muted">{st.walkMin} min walk</span>
+            )}
+            <span className="flex items-center gap-2.5">
+              <span className="size-9 shrink-0 overflow-hidden rounded-lg bg-fm-surface">
+                {st.photo && <img src={st.photo} alt="" className="size-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="font-fm-mono text-[10px] uppercase tracking-[0.12em] text-fm-accent">{i === 0 ? st.kindLabel : `Then ${st.kindLabel}`}</span>
+                <span className="truncate text-[14px] font-bold text-fm-ink">{st.name}</span>
+                {st.neighborhood && <span className="truncate text-[12px] text-fm-muted">{st.neighborhood}</span>}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <span className="mt-auto flex items-center gap-2 pt-1">
+        {onPlanIdea && (
+          <button type="button" disabled={ideaBusy} onClick={() => onPlanIdea(idea)} className="flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-fm-accent px-4 text-sm font-bold text-fm-canvas disabled:opacity-60">
+            {ideaBusy ? "…" : "Plan this one"}
+          </button>
+        )}
+        {ideas.length > 1 && (
+          <button type="button" onClick={() => setIdeaAt((n) => n + 1)} className={`flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-fm-line px-4 text-sm font-bold text-fm-ink ${onPlanIdea ? "" : "flex-1"}`}>Another</button>
+        )}
+      </span>
+      {!onPlanIdea && <span className="text-[12px] text-fm-muted">Or leave it: Leaf still plans this week on its own.</span>}
+    </div>
+  );
+  // One cell for both faces, so the back is the front's height. Leaning out,
+  // the back sits flat under the front so the idea shows; flipped, it turns.
+  return (
+    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] [perspective:1400px]">
+      <div className={`grid w-full min-w-0 grid-cols-[minmax(0,1fr)] transition-transform duration-500 [grid-area:1/1] [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
+        <div className={`flex w-full min-w-0 rounded-[24px] bg-fm-canvas [backface-visibility:hidden] [grid-area:1/1] ${lean ? "relative z-10 animate-[fmLean_5.5s_cubic-bezier(.3,.7,.3,1)_1] origin-bottom-left" : ""}`}>{front}</div>
+        <div className={`flex w-full min-w-0 [backface-visibility:hidden] [grid-area:1/1] ${lean && !flipped ? "" : "[transform:rotateY(180deg)]"}`}>{back}</div>
+      </div>
+    </div>
   );
 }
 

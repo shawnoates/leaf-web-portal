@@ -691,6 +691,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             onUndoSkip={me.isOwner && !party ? () => lineupEdit("unskip") : undefined}
             onOut={!me.isOwner && canTell ? () => void act(`week-${monday}`, () => run("crewWeekPrefs", auth, { week: monday, text: "Out all week" })) : undefined}
             topBusy={busy === `lineup-${t.week.date}` || busy === `week-${monday}`}
+            ideas={crew.bestPlans?.date === t.week.date ? crew.bestPlans.plans : null}
+            // The organizer pins the idea's first place for the week; its stops go on the plan when the night is set.
+            onPlanIdea={canDragPlaces ? (p) => void act(`idea-${t.week.date}`, () => run("editCrewLineup", auth, { calendarId: crew.id, date: t.week.date, action: "place", locationId: p.stops[0].locationId, stops: p.stops.slice(1).map((x) => x.locationId) })) : undefined}
+            ideaBusy={busy === `idea-${t.week.date}`}
           />
           {drop && (
             <span aria-hidden className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-[24px] border-2 transition ${drop === "over" ? "border-fm-accent bg-fm-canvas/80" : "border-dashed border-fm-accent/70"}`}>

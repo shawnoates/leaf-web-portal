@@ -143,7 +143,13 @@ export type LineupSlot = {
   cycle: { cycleId: string; state: string; mine: boolean; startedById: string | null; venueName: string | null; title: string | null } | null;
   skipped: boolean;
   /** Picked ahead from the book; a happening (spotId) keeps its title. */
-  place: { locationId: string; name: string; spotId?: string | null; title?: string | null } | null;
+  place: { locationId: string; name: string; spotId?: string | null; title?: string | null; stops?: { locationId: string; name: string }[] } | null;
+};
+
+/** Leaf's idea for an open week: a night of stops from the book's places nobody's been to yet. */
+export type BestPlan = {
+  title: string;
+  stops: { locationId: string; name: string; kind: string; kindLabel: string; time: string; walkMin: number | null; photo: string | null; neighborhood: string | null }[];
 };
 
 export type CycleView = {
@@ -413,6 +419,8 @@ export type CrewPage = {
     nextRoundAt?: string | null;
     /** The next few nights on the crew's rhythm (server crew-lineup.js); null for one-time, trigger-only and party crews. */
     lineup?: LineupSlot[] | null;
+    /** Leaf's ideas for the next open week (its date), on the back of its card. */
+    bestPlans?: { date: string; plans: BestPlan[] } | null;
     /** A one-time crew after its night: offer "Do it again?". */
     lastOneTime?: { happened: boolean; venue: string | null; at: string | { iso: string } | null } | null;
     /** A venue's offer for this crew (admin sends it), while it lasts: everyone who's in sees it. */
