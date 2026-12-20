@@ -1362,13 +1362,13 @@ function PlansCounter() {
   }, [count]);
   if (shown === null) return null;
   return (
-    <p className="m-0 inline-flex items-center gap-2 text-[14px] font-semibold text-fm-ink-2">
+    <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-fm-ink-2">
       <span aria-hidden className="relative flex h-2 w-2">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fm-accent opacity-60 motion-reduce:hidden" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-fm-accent" />
       </span>
       <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> plans made on Leaf</span>
-    </p>
+    </span>
   );
 }
 
@@ -1446,12 +1446,15 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, 
               </button>
             )}
             <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5 ${s.rise}`} style={{ animationDelay: "240ms" }}>
-              <button ref={ctaRef} type="button" onClick={onStart} className="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
+              <button ref={ctaRef} type="button" onClick={onStart} className="inline-flex h-[58px] shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
                 {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
               </button>
-              <span className="text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app needed</span>
+              {/* One block by the button: the running count, then what it costs. */}
+              <div className="flex flex-col items-center gap-1 sm:items-start">
+                <PlansCounter />
+                <span className="whitespace-nowrap text-[13px] text-fm-muted">Free · works over text, no app</span>
+              </div>
             </div>
-            <div className={`-mt-1 flex justify-center sm:justify-start ${s.rise}`} style={{ animationDelay: "260ms" }}><PlansCounter /></div>
             {/* What Leaf does past the vote, as one strip: two rows of two on phones, one row on wider screens. */}
             <ul className={`m-0 grid max-w-[560px] list-none grid-cols-2 gap-x-3 gap-y-2.5 border-y border-fm-line-dim px-1.5 py-2.5 sm:grid-cols-4 ${s.rise}`} style={{ animationDelay: "280ms" }} aria-label="What Leaf handles">
               {[
