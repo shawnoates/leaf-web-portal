@@ -1348,10 +1348,11 @@ function TrustPill() {
 }
 
 /**
- * By the button: a running count of every plan made with Leaf. Counts up on
- * arrival and stays current while the page is open. Nothing until it's read.
+ * A running count of every plan made with Leaf: counts up on arrival and stays
+ * current while the page is open. Null until it's read. Read once per page,
+ * shown in the top bar on desktop and by the button on phones.
  */
-function PlansCounter() {
+function usePlansCount() {
   const [count, setCount] = useState<number | null>(null);
   const [shown, setShown] = useState<number | null>(null);
   useEffect(() => {
@@ -1377,14 +1378,19 @@ function PlansCounter() {
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);
-  if (shown === null) return null;
+  return shown;
+}
+
+function PlansCounter({ n, className = "" }: { n: number | null; className?: string }) {
+  if (n === null) return null;
   return (
-    <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-fm-ink-2">
+    // `className` sets the display (inline-flex, or hidden at some widths).
+    <span className={`items-center gap-2 whitespace-nowrap text-[14px] font-semibold text-fm-ink-2 ${className}`}>
       <span aria-hidden className="relative flex h-2 w-2">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fm-accent opacity-60 motion-reduce:hidden" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-fm-accent" />
       </span>
-      <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> nights out planned with Leaf</span>
+      <span><span className="tabular-nums text-fm-ink">{n.toLocaleString()}</span> nights out planned with Leaf</span>
     </span>
   );
 }
@@ -1413,6 +1419,7 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, 
     return () => { io.disconnect(); clearTimeout(timer); window.removeEventListener("scroll", onScroll); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const plans = usePlansCount();
   const bdayAt = month && day ? nextBirthdayDate(mmdd(month, day)) : null;
   const away = bdayAt ? daysUntil(bdayAt) : null;
   const pick = "h-[58px] rounded-full border border-fm-line bg-fm-surface px-5 text-[17px] font-bold text-fm-ink focus:border-fm-accent focus:outline-none";
@@ -1424,7 +1431,11 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, 
           <Link href="/" aria-label="Leaf home" className="flex items-center no-underline">
             <img src="/leaf-logo-white.svg" alt="Leaf" className="h-7 w-auto" />
           </Link>
-          <a href="/sign-in" className="text-sm font-semibold text-fm-ink-2 no-underline hover:text-fm-ink">Sign in</a>
+          <div className="flex items-center gap-6">
+            {/* Desktop: the running count sits up here, by Sign in. */}
+            <PlansCounter n={plans} className={`hidden lg:inline-flex ${s.rise}`} />
+            <a href="/sign-in" className="text-sm font-semibold text-fm-ink-2 no-underline hover:text-fm-ink">Sign in</a>
+          </div>
         </nav>
         <div className="grid flex-1 items-center gap-10 py-4 sm:py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div className="flex flex-col gap-5 sm:gap-6">
@@ -1466,9 +1477,9 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, 
               <button ref={ctaRef} type="button" onClick={onStart} className="inline-flex h-[58px] shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
                 {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
               </button>
-              {/* One block by the button: the running count, then what it costs. */}
+              {/* By the button: the running count (phones; desktop has it in the top bar), then what it costs. */}
               <div className="flex flex-col items-center gap-1 sm:items-start">
-                <PlansCounter />
+                <PlansCounter n={plans} className="inline-flex lg:hidden" />
                 <span className="whitespace-nowrap text-[13px] text-fm-muted">Free · works over text, no app</span>
               </div>
             </div>
