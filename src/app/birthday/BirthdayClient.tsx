@@ -1320,21 +1320,14 @@ function monthLabel(ymd: string) {
 }
 
 /** The first screen: the headline, drifting party photos, one button. */
-/** Above the headline: the app's rating (the iPhone App Store average, as on the homepage's TrustPill; re-check it each release). */
-function TrustPill() {
-  return (
-    <div className={`inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border border-fm-line bg-fm-surface px-4 py-2.5 text-[13px] font-semibold leading-none text-fm-ink ${s.rise}`}>
-      <Star size={14} className="fill-current" style={{ color: GOLD }} aria-hidden />
-      Rated 4.8
-    </div>
-  );
-}
-
 /**
- * By the button: a running count of every plan made on Leaf. Counts up on
- * arrival and stays current while the page is open. Nothing until it's read.
+ * Above the headline, one pill: a running count of every plan people have
+ * made on Leaf, then the app's rating (the iPhone App Store average, as on
+ * the homepage's TrustPill; re-check it each release). The count ticks up on
+ * arrival and stays current while the page is open; until it's read, the
+ * pill is just the rating.
  */
-function PlansCounter() {
+function TrustPill() {
   const [count, setCount] = useState<number | null>(null);
   const [shown, setShown] = useState<number | null>(null);
   useEffect(() => {
@@ -1360,15 +1353,25 @@ function PlansCounter() {
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);
-  if (shown === null) return null;
   return (
-    <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-fm-ink-2">
-      <span aria-hidden className="relative flex h-2 w-2">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fm-accent opacity-60 motion-reduce:hidden" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-fm-accent" />
+    <div className={`inline-flex w-fit max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-fm-line bg-fm-surface px-3.5 py-2.5 text-[12px] font-semibold leading-none text-fm-ink-2 sm:gap-2.5 sm:px-4 sm:text-[13px] ${s.rise}`}>
+      {shown !== null && (
+        <>
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden className="relative flex h-2 w-2 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fm-accent opacity-60 motion-reduce:hidden" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-fm-accent" />
+            </span>
+            <span><span className="tabular-nums font-bold text-fm-ink">{shown.toLocaleString()}</span> plans made on Leaf</span>
+          </span>
+          <span aria-hidden className="h-3.5 w-px shrink-0 bg-fm-line" />
+        </>
+      )}
+      <span className="inline-flex items-center gap-1.5 text-fm-ink">
+        <Star size={14} className="fill-current" style={{ color: GOLD }} aria-hidden />
+        {shown !== null ? "4.8" : "Rated 4.8"}
       </span>
-      <span><span className="tabular-nums text-fm-ink">{shown.toLocaleString()}</span> plans made on Leaf</span>
-    </span>
+    </div>
   );
 }
 
@@ -1449,11 +1452,7 @@ function Landing({ hero, forOther, month, day, onMonth, onDay, onStart, onSeen, 
               <button ref={ctaRef} type="button" onClick={onStart} className="inline-flex h-[58px] shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-fm-accent px-8 text-[17px] font-extrabold text-fm-canvas transition hover:brightness-105">
                 {hero.cta || "Plan my birthday"} <ArrowRight size={18} aria-hidden />
               </button>
-              {/* One block by the button: the running count, then what it costs. */}
-              <div className="flex flex-col items-center gap-1 sm:items-start">
-                <PlansCounter />
-                <span className="whitespace-nowrap text-[13px] text-fm-muted">Free · works over text, no app</span>
-              </div>
+              <span className="whitespace-nowrap text-center text-[14px] text-fm-muted sm:text-left">Free · works over text, no app</span>
             </div>
             {/* What Leaf does past the vote, as one strip: two rows of two on phones, one row on wider screens. */}
             <ul className={`m-0 grid max-w-[560px] list-none grid-cols-2 gap-x-3 gap-y-2.5 border-y border-fm-line-dim px-1.5 py-2.5 sm:grid-cols-4 ${s.rise}`} style={{ animationDelay: "280ms" }} aria-label="What Leaf handles">
