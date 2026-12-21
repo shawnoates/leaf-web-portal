@@ -288,6 +288,8 @@ export type CycleView = {
   myPlaceVote?: number | null;
   /** Dates this person looks free for (synced calendar / Leaf plans); pre-selected, never auto-voted. */
   myFree?: number[] | null;
+  /** The counts and Free: leave this viewer out (a birthday they planned); their own nights are in myFree. */
+  meLeftOut?: boolean;
   /** Per option: members Leaf knows about that night, and how many look free. */
   fit?: { free: number; known: number }[] | null;
   /** While voting, per option: who looks free (user ids), from calendars and what they told Leaf. */

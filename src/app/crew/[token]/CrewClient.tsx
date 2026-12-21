@@ -29,6 +29,7 @@ import { LeafPerks } from "@/components/crew/LeafPerks";
 import ProposeNight from "@/components/crew/ProposeNight";
 import StartCrewForm from "@/components/crew/StartCrewForm";
 import BirthdayPlanSheet from "@/components/crew/BirthdayPlanSheet";
+import DayCalendar, { addDays, todayYmd } from "@/components/crew/DayCalendar";
 import { AddGame, MAX_GAMES } from "@/components/crew/ScheduleGames";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
@@ -1687,7 +1688,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                 </section>
               );
             })()}
-            <CycleCard key={`${sheetRound.cycleId}:${sheetRound.options.length}`} cycle={sheetRound} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} book={book} canAddPlace={me.status === "in"} meId={me.userId || ""} />
+            <CycleCard key={sheetRound.cycleId} cycle={sheetRound} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} book={book} canAddPlace={me.status === "in"} meId={me.userId || ""} />
             {costs[sheetRound.cycleId] && (
               <CrewMoneyCard kind="cost" split={costs[sheetRound.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [sheetRound.cycleId]: next }))} />
             )}
@@ -2809,6 +2810,7 @@ function CycleCard({
                           Free: {(c.freeBy![i]).map((id) => (id === meId ? "You" : (members.find((m) => m.userId === id)?.name || "").split(/\s+/)[0])).filter(Boolean).join(", ")}
                         </span>
                       )}
+                      {c.meLeftOut && c.myFree && <span className="mt-0.5 block truncate">{c.myFree.includes(i) ? "You\u2019re free" : "You\u2019re busy"}</span>}
                       {clash && <span className={`mt-0.5 block truncate ${on ? "" : "text-fm-danger"}`}>Clashes with {clash.crewName}</span>}
                     </span>
                   </button>
@@ -2855,7 +2857,7 @@ function CycleCard({
           )}
           {c.schedule
             ? c.options.length < MAX_GAMES && <AddGame cycle={c} auth={auth} busy={busy} onAct={onAct} />
-            : c.options.length < 5 && <SuggestDate cycle={c} auth={auth} busy={busy} onAct={onAct} />}
+            : <AddDates cycle={c} auth={auth} meId={meId} isOwner={isOwner} onAct={onAct} />}
         </>
       )}
 
@@ -3220,70 +3222,131 @@ export function LastNightCard({ night, meId, auth, split, onSplit, nextRoundAt, 
   );
 }
 
+const MAX_POLL_DATES = 5;
+
 /**
- * Suggest another date: anyone in the crew adds one to the poll (up to 5).
- * One-tap dates from their own calendar when it's connected, or any day and
- * time. It goes on the end, so everyone's votes stay.
+ * Add dates: anyone in the crew taps days on a calendar to put them on the
+ * vote (5 dates in all), and taps one again to take it off (one they added,
+ * or as organizer or host, while nobody else has voted for it). Each tap
+ * saves by itself, in order, and the page refreshes once they're all in. A
+ * dot: their calendar shows them free that day. New dates go on the end at
+ * the vote's time (or the one they set), counted as theirs.
  */
-function SuggestDate({ cycle: c, auth, busy, onAct }: { cycle: CycleView; auth: CrewAuth; busy: string | null; onAct: (key: string, fn: () => Promise<unknown>) => Promise<void> }) {
+function AddDates({ cycle: c, auth, meId, isOwner, onAct }: { cycle: CycleView; auth: CrewAuth; meId: string; isOwner: boolean; onAct: (key: string, fn: () => Promise<unknown>) => Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [free, setFree] = useState<{ date: string; time: string }[] | null>(null);
-  const [synced, setSynced] = useState(false);
-  const usualTime = c.options.find((o) => o.time)?.time || "19:00";
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState(usualTime);
-  const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toLocaleDateString("en-CA"); })();
-  const add = (d: string, t: string) => onAct("addDate", () => run("addCrewPollDate", auth, { cycleId: c.cycleId, date: d, time: t }));
+  const [time, setTime] = useState(c.options.find((o) => o.time)?.time || "19:00");
+  const [freeDays, setFreeDays] = useState<string[] | null>(null);
+  // Taps not on the page yet: date -> what it'll be.
+  const [pending, setPending] = useState<Record<string, "add" | "remove">>({});
+  const [error, setError] = useState("");
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const inFlight = useRef(0);
+  // The vote's dates as the server has them, ahead of the page's next refresh.
+  const serverDates = useRef<string[]>(c.options.map((o) => o.date));
+  useEffect(() => {
+    if (inFlight.current === 0) serverDates.current = c.options.map((o) => o.date);
+  }, [c.options]);
+
+  const onVote = (d: string) => c.options.some((o) => o.date === d);
+  const isOn = (d: string) => (pending[d] ? pending[d] === "add" : onVote(d));
+  const first = addDays(todayYmd(), 1);
+  const latest = c.options.reduce((m, o) => (o.date > m ? o.date : m), "");
+  const last = [addDays(first, 41), latest].sort().pop()!;
+  const days = (() => { const out: string[] = []; for (let d = first; d <= last; d = addDays(d, 1)) out.push(d); return out; })();
+  const count = days.filter(isOn).length + c.options.filter((o) => o.date < first || o.date > last).length;
+
+  // Whoever added a date (one the round came with: whoever started it), or the
+  // organizer or host, can take it off while nobody else has voted for it.
+  // Null when they can, else why not.
+  const whyNotOff = (d: string) => {
+    if (pending[d] === "add") return null;
+    const i = c.options.findIndex((o) => o.date === d);
+    if (i < 0) return null;
+    if (c.options.length <= 1) return "The vote needs at least one date.";
+    const adder = c.options[i].addedBy || c.startedById || null;
+    const othersFor = c.votes ? Object.entries(c.votes).filter(([id, v]) => id !== adder && v.includes(i)).length : 0;
+    if (othersFor > 0) return "Others voted for that one, so it stays.";
+    return adder === meId || isOwner || c.isHost ? null : "Only whoever added that one can take it off.";
+  };
+
+  const save = (d: string, kind: "add" | "remove") => {
+    setError("");
+    setPending((p) => ({ ...p, [d]: kind }));
+    inFlight.current += 1;
+    const at = time;
+    chain.current = chain.current.then(async () => {
+      try {
+        if (kind === "add") {
+          await run("addCrewPollDate", auth, { cycleId: c.cycleId, date: d, time: at });
+          serverDates.current = [...serverDates.current, d];
+        } else {
+          const index = serverDates.current.indexOf(d);
+          if (index >= 0) {
+            await run("removeCrewPollDate", auth, { cycleId: c.cycleId, index });
+            serverDates.current = serverDates.current.filter((_, i) => i !== index);
+          }
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Couldn\u2019t save that date");
+      }
+      inFlight.current -= 1;
+      if (inFlight.current === 0) {
+        await onAct("addDate", async () => {});
+        setPending({});
+      }
+    });
+  };
+
+  const tap = (d: string) => {
+    if (isOn(d)) {
+      const why = whyNotOff(d);
+      if (why) setError(why);
+      else save(d, "remove");
+    } else if (count < MAX_POLL_DATES) save(d, "add");
+  };
+
   const show = async () => {
     setOpen(true);
-    if (free === null) {
-      const r = await run<{ synced: boolean; dates: { date: string; time: string }[] }>("getCrewFreeDates", auth, { cycleId: c.cycleId }).catch(() => ({ synced: false, dates: [] }));
-      setFree(r.dates || []);
-      setSynced(Boolean(r.synced));
+    if (freeDays === null) {
+      const r = await run<{ days?: string[] | null }>("getCrewFreeDates", auth, { cycleId: c.cycleId, days: 42 }).catch(() => ({ days: null }));
+      setFreeDays(r.days || []);
     }
   };
-  const label = (d: string) => { const p = dayParts(d); return `${p.dow} ${p.month} ${p.day}`; };
+
   if (!open) {
     return (
       <button type="button" onClick={() => void show()} className="flex min-h-11 w-fit items-center gap-1.5 text-sm text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">
-        <Plus size={15} aria-hidden /> Suggest another date
+        <Plus size={15} aria-hidden /> Add dates
       </button>
     );
   }
+  const free = new Set(freeDays || []);
   return (
     <div className="flex flex-col gap-2.5 rounded-[18px] border border-fm-line p-3.5">
-      <span className="text-sm font-semibold text-fm-ink">Suggest another date</span>
-      {free && free.length > 0 && (
-        <>
-          <Mono className="text-fm-muted">{synced ? "You look free" : "Good days for the crew"}</Mono>
-          <div className="flex flex-wrap gap-2">
-            {free.map((f) => (
-              <button
-                key={f.date}
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void add(f.date, f.time)}
-                className="inline-flex min-h-10 items-center rounded-full border border-fm-line px-3.5 text-sm text-fm-ink hover:border-fm-ink-2 disabled:opacity-60"
-              >
-                {label(f.date)}{f.time ? ` · ${timeLabel(f.time)}` : ""}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      <Mono className="text-fm-muted">{free && free.length > 0 ? "Or any day" : "Pick a day"}</Mono>
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(e) => { e.preventDefault(); if (date) void add(date, time); }}
-      >
-        <input type="date" min={tomorrow} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date"
-          className="h-11 rounded-xl border border-fm-line bg-fm-canvas px-3 text-[16px] text-fm-ink [color-scheme:dark] focus:border-fm-accent focus:outline-none" />
-        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time"
-          className="h-11 rounded-xl border border-fm-line bg-fm-canvas px-3 text-[16px] text-fm-ink [color-scheme:dark] focus:border-fm-accent focus:outline-none" />
-        <Button small type="submit" disabled={busy !== null || !date}>{busy === "addDate" ? "Adding…" : "Add it"}</Button>
-      </form>
-      <p className="m-0 text-xs text-fm-muted">It joins the poll for everyone, counted as yours. Votes on the other dates stay.</p>
-      <button type="button" onClick={() => setOpen(false)} className="min-h-11 w-fit text-sm text-fm-muted underline underline-offset-4">Never mind</button>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-fm-ink">Add dates</span>
+        <label className="flex items-center gap-1.5 text-sm text-fm-muted">
+          at
+          <input type="time" value={time} onChange={(e) => setTime(e.target.value || time)} aria-label="Time for new dates"
+            className="h-9 rounded-lg border border-fm-line bg-fm-canvas px-2 text-[15px] text-fm-ink [color-scheme:dark] focus:border-fm-accent focus:outline-none" />
+        </label>
+      </div>
+      <DayCalendar
+        first={first}
+        last={last}
+        label="Add dates"
+        day={(d) => {
+          const on = isOn(d);
+          return { on, saving: Boolean(pending[d]), dot: free.has(d), disabled: !on && count >= MAX_POLL_DATES };
+        }}
+        onTap={tap}
+      />
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-fm-muted">
+        <span>{count >= MAX_POLL_DATES ? `${MAX_POLL_DATES} dates is the most. Tap one to take it off.` : `Tap days to add them. Up to ${MAX_POLL_DATES}.`}</span>
+        {free.size > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-fm-accent" /> You look free</span>}
+      </span>
+      {error && <span className="text-[13px] text-fm-danger">{error}</span>}
+      <button type="button" onClick={() => setOpen(false)} className="min-h-11 w-fit text-sm font-semibold text-fm-accent">Done</button>
     </div>
   );
 }
