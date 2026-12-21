@@ -1286,7 +1286,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
           )}
 
           {step === "sent" && created && (
-            <Sent first={first} forOther={forOther} bdayAt={bdayAt} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} decider={decider} weekend={weekendMode} nights={pageNights} spots={pageSpots} onShare={share} onSms={() => inviteEvent("invite_sms")} onHeld={() => inviteEvent("invite_held")} onCrew={() => inviteEvent("far_crew")} onSeen={sentSeen} onRemind={() => inviteEvent("invite_remind")} onLeaf={(count) => inviteEvent("invite_leaf", count)} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
+            <Sent first={first} forOther={forOther} bdayAt={bdayAt} created={created} copied={copied} smsHref={smsHref} inviteText={inviteText} firstNight={firstNight} decider={decider} weekend={weekendMode} nights={pageNights} spots={pageSpots} spotNames={pageSpotNames} poll={!weekendMode && (dates.length > 1 || pageSpotCount > 1)} onShare={share} onSms={() => inviteEvent("invite_sms")} onHeld={() => inviteEvent("invite_held")} onCrew={() => inviteEvent("far_crew")} onSeen={sentSeen} onRemind={() => inviteEvent("invite_remind")} onLeaf={(count) => inviteEvent("invite_leaf", count)} onOpen={() => { inviteEvent("party_page"); router.push(`/birthday/${encodeURIComponent(created.token)}`); }} />
           )}
 
           {error && <p className="m-0 rounded-2xl bg-[#3a2321] px-4 py-3 text-sm text-fm-danger" role="alert">{error}</p>}
@@ -1690,7 +1690,7 @@ function PeekStrip({ first, daysAway, picked, dates }: { first: string; daysAway
  * then the party's four steps with the planner's one left to do (send the
  * link) open in the middle, and a confetti burst.
  */
-function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, inviteText, firstNight, decider, weekend, nights, spots, onShare, onSms, onHeld, onCrew, onOpen, onSeen, onRemind, onLeaf }: { first: string; forOther?: boolean; bdayAt: Date | null; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; nights: string; spots: string; onShare: () => void; onSms: () => void; onHeld: () => void; onCrew: () => void; onOpen: () => void; onSeen: () => void; onRemind: () => void; onLeaf: (count: number) => void }) {
+function Sent({ first, forOther = false, created, copied, smsHref, inviteText, firstNight, decider, weekend, nights, spotNames, poll, onShare, onSms, onHeld, onCrew, onOpen, onSeen, onRemind, onLeaf }: { first: string; forOther?: boolean; bdayAt: Date | null; created: PartyCreated; copied: boolean; smsHref: string; inviteText: string; firstNight: string; decider: "host" | "vote"; weekend: boolean; nights: string; spots: string; spotNames: string[]; poll: boolean; onShare: () => void; onSms: () => void; onHeld: () => void; onCrew: () => void; onOpen: () => void; onSeen: () => void; onRemind: () => void; onLeaf: (count: number) => void }) {
   // Far off (Dec 13, 2026): nobody sends a link for a birthday months away. Dec 20: the main button is
   // "Remind me" (the server's 3-weeks-out text, partyNobodyHold, is that reminder); Leaf can also hold numbers.
   const far = Boolean(firstNight) && daysUntil(new Date(`${firstNight}T00:00:00`)) > FAR_PARTY_DAYS;
@@ -1710,15 +1710,15 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, invit
   const ghost = "flex h-11 w-full items-center justify-center gap-2 rounded-full border border-fm-line text-[14px] font-bold text-fm-ink transition hover:bg-fm-surface";
   const small = "inline-flex items-center gap-1.5 text-[13.5px] font-bold text-fm-ink-2 hover:text-fm-ink";
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
-  const dot = (n: number | null, state: "done" | "busy" | "now" | "next") => (
-    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold ${state === "done" ? "bg-fm-accent text-fm-canvas" : state === "busy" ? "border-2 border-fm-accent" : state === "now" ? "border-2" : "border-2 border-fm-line text-fm-muted"}`} style={state === "now" ? { borderColor: GOLD, color: GOLD } : undefined}>
-      {state === "done" ? <Check size={15} strokeWidth={3} aria-hidden /> : state === "busy" ? <span className="h-2 w-2 animate-pulse rounded-full bg-fm-accent motion-reduce:animate-none" aria-hidden /> : n}
-    </span>
-  );
-  // Leaf's ask to the spots is a step of its own when there are spots to ask.
-  const asking = Boolean(spots) || weekend;
-  let n = 1;
-  const step = () => ++n;
+  // Dec 21: one screen, no scrolling. What's done is two short lines, the card is the one thing to do, what's next is two lines.
+  const daysOut = firstNight ? daysUntil(new Date(`${firstNight}T00:00:00`)) : null;
+  const doneLine = [nights, daysOut !== null && daysOut > 0 ? `${daysOut} day${daysOut === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ");
+  const andNames = spotNames.length <= 1 ? spotNames[0] || "" : `${spotNames.slice(0, -1).join(", ")} and ${spotNames[spotNames.length - 1]}`;
+  const dealLine = weekend ? "Leaf is asking your spots for a group deal" : andNames ? `Leaf is asking ${andNames} for a group deal` : "";
+  const nextLines = weekend
+    ? ["Friends join and pick the plans they're in for.", "The weekend comes together. Leaf can help book it."]
+    : [poll ? "Friends join and select their preferences." : "Friends join and say they're in.",
+      !poll ? "The night is set. Leaf can help book it." : decider === "vote" ? "The most votes wins. Leaf can help book it." : "You lock in the night. Leaf can help book it."];
   const textBtn = phone ? (
     <a href={smsHref} onClick={() => { trackMarketingEvent("birthday_invite_sms"); onSms(); }} className={far ? ghost : primary}>
       <MessageCircle size={16} aria-hidden /> {far ? "Text a friend now" : "Text a friend"}
@@ -1728,111 +1728,88 @@ function Sent({ first, forOther = false, bdayAt, created, copied, smsHref, invit
       {copied ? <><Check size={16} aria-hidden /> Link copied</> : <><Copy size={16} aria-hidden /> Copy the invite link</>}
     </button>
   );
+  const ring = "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full";
   return (
-    <div className={`relative flex flex-1 flex-col gap-5 ${s.rise}`}>
+    <div className={`relative flex flex-1 flex-col gap-4 ${s.rise}`}>
       <Burst />
-      <div className="flex flex-col gap-2.5">
-        <h1 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.02] lg:text-[48px]">{first ? `${possessive(first)} birthday is saved.` : "The birthday is saved."}</h1>
-        {/* Phones: the countdown desktop shows in the live preview. */}
-        {bdayAt && <CountdownPill target={bdayAt} className="self-start lg:hidden" />}
-      </div>
-      <ol className="m-0 flex list-none flex-col gap-4 p-0">
-        <li className="flex gap-3">
-          {dot(1, "done")}
-          <div className="flex min-w-0 flex-col gap-0.5 pt-1">
-            <span className="text-[15px] text-fm-muted line-through">{weekend ? "Pick the weekend's plans" : "Pick spots and nights"}</span>
-            {(nights || spots) && <span className="text-[13px] leading-snug text-fm-ink-2">{[nights, spots].filter(Boolean).join(" · ")}</span>}
-          </div>
-        </li>
-        {asking && (
-          <li className="flex gap-3">
-            {dot(step(), "busy")}
-            <div className="flex flex-col gap-0.5 pt-1">
-              <b className="text-[15px]">Leaf asks your spots for a group deal</b>
-              <span className="text-[13px] leading-snug text-fm-muted">On it now. Nothing for you to do: a deal shows up on your page, and Leaf texts you.</span>
-            </div>
+      <h1 className="m-0 font-fm-serif text-[32px] font-normal leading-none lg:text-[48px]">{first ? `${possessive(first)} birthday is saved.` : "The birthday is saved."}</h1>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13.5px] leading-snug text-fm-ink-2">
+        {doneLine && (
+          <li className="flex items-center gap-2.5">
+            <span className={`${ring} bg-fm-accent text-fm-canvas`}><Check size={11} strokeWidth={3.5} aria-hidden /></span>{doneLine}
           </li>
         )}
-        <li className="flex gap-3">
-          {dot(step(), "now")}
-          <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-[20px] border bg-fm-surface p-4" style={{ borderColor: "#3a3115" }}>
-            <span className="-mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>Your turn</span>
-            <b className="font-fm-serif text-[28px] font-normal leading-none">{far ? "Send it now, or closer to the day?" : "Who should see it first?"}</b>
-            <span className="-mt-1 text-[14px] leading-snug text-fm-ink-2">
-              {far
-                ? "Most people send a birthday invite 3 to 4 weeks out. Leaf can remind you then."
-                : created.invited > 0
-                  ? `Leaf texted ${created.invited} already. Send it to anyone else: when someone taps a night, the vote opens.`
-                  : "Start with one friend. When they tap a night, the vote opens."}
-            </span>
-            {far && remindOn && (reminded ? (
-              <p className="m-0 flex items-start gap-2 text-[14px] leading-snug text-fm-ink">
-                <Check size={16} className="mt-0.5 shrink-0 text-fm-accent" aria-hidden />
-                <span>Leaf texts you on {remindOn.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} with the invite ready to send.</span>
-              </p>
-            ) : (
-              <button type="button" onClick={() => { setReminded(true); onRemind(); }} className={primary}>
-                <Clock size={16} aria-hidden /> Remind me {remindLabel}
-              </button>
-            ))}
-            {/* What the friend gets: the text Messages opens with. */}
-            {!far && <p className="m-0 max-w-[92%] self-end rounded-[18px] rounded-br-[6px] bg-[#2b6cf0] px-3.5 py-2.5 text-[13px] leading-snug text-white [overflow-wrap:anywhere]">{inviteText}</p>}
-            {textBtn}
-            <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
-              {phone && (
-                <button type="button" onClick={onShare} className={small}>
-                  {copied ? <><Check size={14} aria-hidden /> Link copied</> : <>{canShare ? <Share size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {canShare ? "Share" : "Copy link"}</>}
-                </button>
-              )}
-            </div>
-            {created.textYourself.length > 0 && (
-              <p className="m-0 text-[13px] text-fm-muted">
-                Leaf couldn&apos;t text {created.textYourself.map((p) => prettyPhone(p.replace(/\D/g, "").slice(-10))).join(", ")}. Send them the link yourself.
-              </p>
-            )}
-            {forOther && <PlannerName honoree={first} />}
-            <div className="flex flex-col gap-2.5 border-t border-fm-line pt-3">
-              {byLeaf ? (
-                far ? <HoldInvites crewId={created.crewId} firstNight={firstNight} onHeld={onHeld} />
-                  : <InviteByLeaf crewId={created.crewId} onSent={onLeaf} />
-              ) : (
-                <span className="text-[13.5px] text-fm-ink-2">
-                  Rather not ask yourself?{" "}
-                  <button type="button" onClick={() => setByLeaf(true)} className="font-bold text-fm-accent underline underline-offset-2">Have Leaf text them</button>
-                </span>
-              )}
-            </div>
+        {dealLine && (
+          <li className="flex items-center gap-2.5">
+            <span className={`${ring} border-2 border-fm-accent`}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fm-accent motion-reduce:animate-none" aria-hidden /></span>{dealLine}
+          </li>
+        )}
+      </ul>
+      <section className="flex flex-col gap-3 rounded-[22px] border bg-fm-surface p-[18px]" style={{ borderColor: "#3a3115" }}>
+        <span className="-mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>Your turn</span>
+        <h2 className="m-0 font-fm-serif text-[30px] font-normal leading-none">{far ? "Send it now, or closer to the day?" : "Who should see it first?"}</h2>
+        <p className="-mt-1 m-0 text-[14px] leading-snug text-fm-ink-2">
+          {far
+            ? "Most people send a birthday invite 3 to 4 weeks out. Leaf can remind you then."
+            : created.invited > 0
+              ? `Leaf texted ${created.invited} already. Invite anyone else${poll ? " to kick off the poll" : ""}.`
+              : poll || weekend ? "Invite one or more friends to kick off the poll." : "Invite friends so they can say they're in."}
+        </p>
+        {far && remindOn && (reminded ? (
+          <p className="m-0 flex items-start gap-2 text-[14px] leading-snug text-fm-ink">
+            <Check size={16} className="mt-0.5 shrink-0 text-fm-accent" aria-hidden />
+            <span>Leaf texts you on {remindOn.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} with the invite ready to send.</span>
+          </p>
+        ) : (
+          <button type="button" onClick={() => { setReminded(true); onRemind(); }} className={primary}>
+            <Clock size={16} aria-hidden /> Remind me {remindLabel}
+          </button>
+        ))}
+        {/* What the friend gets: the text Messages opens with. */}
+        {!far && <p className="m-0 max-w-[92%] self-end rounded-[18px] rounded-br-[6px] bg-[#2b6cf0] px-3.5 py-2.5 text-[13px] leading-snug text-white [overflow-wrap:anywhere]">{inviteText}</p>}
+        {textBtn}
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+          {phone && (
+            <button type="button" onClick={onShare} className={small}>
+              {copied ? <><Check size={14} aria-hidden /> Copied</> : <>{canShare ? <Share size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {canShare ? "Share" : "Copy"}</>}
+            </button>
+          )}
+          {!byLeaf && (
+            <button type="button" onClick={() => setByLeaf(true)} className="text-[13.5px] font-bold text-fm-accent underline underline-offset-2">Have Leaf text them</button>
+          )}
+        </div>
+        {byLeaf && (
+          <div className="flex flex-col gap-2.5 border-t border-fm-line pt-3">
+            {far ? <HoldInvites crewId={created.crewId} firstNight={firstNight} onHeld={onHeld} /> : <InviteByLeaf crewId={created.crewId} onSent={onLeaf} />}
           </div>
-        </li>
-        <li className="flex gap-3">
-          {dot(step(), "next")}
-          <div className="flex flex-col gap-0.5 pt-1">
-            <b className="text-[15px]">{weekend ? "Friends pick their plans, in a few taps" : "Friends pick, in a few taps"}</b>
-            <span className="text-[13px] leading-snug text-fm-muted">No app for them. Leaf keeps count and texts you as they answer.</span>
-          </div>
-        </li>
-        <li className="flex gap-3">
-          {dot(step(), "next")}
-          <div className="flex flex-col gap-0.5 pt-1">
-            <b className="text-[15px]">{weekend ? "The weekend comes together, Leaf books it" : decider === "vote" ? "The most votes wins, Leaf books it" : "You lock the night, Leaf books it"}</b>
-            <span className="text-[13px] leading-snug text-fm-muted">{asking ? "With the deal if a spot said yes. " : ""}Leaf texts everyone the plan, then splits the bill after.</span>
-          </div>
-        </li>
-      </ol>
-      {/* Months to wait: get the same people together before then (a crew, from /friends). */}
+        )}
+        {created.textYourself.length > 0 && (
+          <p className="m-0 text-[13px] text-fm-muted">
+            Leaf couldn&apos;t text {created.textYourself.map((p) => prettyPhone(p.replace(/\D/g, "").slice(-10))).join(", ")}. Send them the link yourself.
+          </p>
+        )}
+        {forOther && <PlannerName honoree={first} />}
+      </section>
+      <div className="flex flex-col gap-2 text-[13.5px] leading-snug text-fm-muted">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em]">What&apos;s next</span>
+        {nextLines.map((t) => (
+          <span key={t} className="flex items-center gap-2.5"><span className={`${ring} border-[1.5px] border-fm-line`} aria-hidden />{t}</span>
+        ))}
+      </div>
+      <p className="m-0 text-center text-[13.5px] text-fm-muted">
+        Not ready to invite?{" "}
+        <button type="button" onClick={onOpen} className="font-bold text-fm-accent underline underline-offset-2">
+          {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"}
+        </button>
+      </p>
+      {/* Months to wait: get the same people together before then (a crew, from /friends). Below the fold. */}
       {far && !forOther && (
-        <Link href="/friends?utm_source=leaf&utm_campaign=bday_far" onClick={onCrew} className="flex flex-col gap-1 rounded-[20px] border border-fm-line bg-fm-surface p-4 no-underline transition hover:border-fm-accent">
+        <Link href="/friends?utm_source=leaf&utm_campaign=bday_far" onClick={onCrew} className="mt-2 flex flex-col gap-1 rounded-[20px] border border-fm-line bg-fm-surface p-4 no-underline transition hover:border-fm-accent">
           <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-fm-accent">Before then</span>
           <b className="text-[15px] text-fm-ink">Get your people together this month too</b>
           <span className="text-[13.5px] leading-snug text-fm-muted">Start a crew and Leaf plans a night out for the group every month, free. <span className="font-bold text-fm-ink">Start a crew →</span></span>
         </Link>
       )}
-      <p className="m-0 mt-auto text-center text-[13.5px] text-fm-muted">
-        Not ready?{" "}
-        <button type="button" onClick={onOpen} className="font-bold text-fm-accent underline underline-offset-2">
-          {forOther ? `See ${possessive(first)} birthday page` : "See my birthday page"}
-        </button>
-      </p>
     </div>
   );
 }
