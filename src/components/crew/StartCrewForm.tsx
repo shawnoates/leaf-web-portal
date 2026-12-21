@@ -50,7 +50,7 @@ type Found = { kind: "team" | "event" | null; title: string | null; short: strin
 
 const KINDS: { kind: Kind; title: string; sub: string; icon: ReactNode; tag?: string }[] = [
   { kind: "regular", title: "Get together regularly", sub: "Every week, every month. Leaf finds a night that works.", icon: <Repeat size={20} aria-hidden /> },
-  { kind: "follow", title: "Follow a team or a show", sub: "76ers home games, a comic\u2019s tour. Each date can be a get-together.", icon: <Ticket size={20} aria-hidden />, tag: "NEW" },
+  { kind: "follow", title: "Follow a team or a show", sub: "Your team\u2019s games, a comedian\u2019s tour. Each date can be a get-together.", icon: <Ticket size={20} aria-hidden />, tag: "NEW" },
   { kind: "once", title: "Plan one night", sub: "A birthday, a reunion, a send-off. It can keep going after.", icon: <PartyPopper size={20} aria-hidden /> },
   { kind: "weather", title: "When it\u2019s nice out", sub: "A rooftop or a beach, when the forecast looks good.", icon: <Sun size={20} aria-hidden />, tag: "BETA" },
 ];
@@ -462,7 +462,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
             <input
               value={followQuery}
               onChange={(e) => setFollowQuery(e.target.value)}
-              placeholder="76ers home games, a comedian…"
+              placeholder="A team, a comedian, a band…"
               aria-label="A team or a show"
               autoComplete="off"
               maxLength={80}
