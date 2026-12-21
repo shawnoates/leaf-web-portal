@@ -42,7 +42,7 @@ import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, FollowGamesCard, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
+import { AddPlanTile, BookStrip, Carousel, FollowGamesCard, LastNightAsk, LatestPhotos, MiniCard, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
 import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
 import { dealDates, dealForNight, dealTime, samePlace, daysLabel, readDealWhen } from "@/lib/dealWhen";
@@ -769,20 +769,21 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   };
   // A member's birthday coming up that the crew isn't planning yet.
   const bdaySoon = !party && me.status === "in" ? (crew.birthdaysSoon || [])[0] : undefined;
+  // The carousel's own card: their photo on top, the day, Plan it.
+  const bdayPhoto = bdaySoon ? members.find((m) => m.userId === bdaySoon.userId)?.avatar || null : null;
   const birthdayCard = bdaySoon ? (
-    <section key={`bday-${bdaySoon.userId}`} className="flex w-full items-center gap-4 rounded-[24px] border border-fm-line bg-fm-card p-5">
-      <div className="min-w-0 flex-1">
-        <Eyebrow>{`\ud83c\udf82 ${dayLabel(bdaySoon.date)}`}</Eyebrow>
-        <h2 className="m-0 mt-1 font-fm-serif text-[26px] font-normal leading-[1.05]">{`${bdaySoon.name}\u2019s birthday`}</h2>
-      </div>
-      <button
-        type="button"
-        onClick={() => setBirthdayFor(bdaySoon.userId)}
-        className="flex h-11 shrink-0 items-center justify-center rounded-full bg-fm-accent px-5 text-[15px] font-bold text-fm-canvas transition hover:brightness-105"
-      >
-        Plan it
-      </button>
-    </section>
+    <MiniCard
+      key={`bday-${bdaySoon.userId}`}
+      eyebrow={`Birthday \u00b7 ${dayLabel(bdaySoon.date)}`}
+      badge={<span aria-hidden className="text-[18px] leading-none">{"\ud83c\udf82"}</span>}
+      // eslint-disable-next-line @next/next/no-img-element
+      photo={bdayPhoto ? <span className="relative flex h-full w-full items-center justify-center overflow-hidden"><img src={bdayPhoto} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl" /><img src={bdayPhoto} alt="" className="relative h-[72px] w-[72px] rounded-full object-cover ring-2 ring-fm-accent" /></span> : undefined}
+      title={`${bdaySoon.name}\u2019s birthday`}
+      sub="Pick nights you\u2019re all free. The crew votes."
+      action="Plan it"
+      needsYou
+      onOpen={() => setBirthdayFor(bdaySoon.userId)}
+    />
   ) : null;
   const upNext = [
     directionCard,
