@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import PayHandlesForm, { describeHandles, type PayHandles } from "@/components/p2p/PayHandlesForm";
 import ReceiptForwarding from "@/components/p2p/ReceiptForwarding";
 
@@ -249,7 +250,7 @@ export default function PayHostClient({
     const to = roster?.handToHost;
     if (!to) return;
     const where = to.handles ? ` Guests keep paying ${describeHandles(to.handles)}.` : "";
-    if (!window.confirm(`Make ${to.firstName} the one guests pay? Guests will see "Pay ${to.firstName}", and ${to.firstName} confirms each payment instead of you.${where} We'll let ${to.firstName} know.`)) return;
+    if (!(await confirmDialog(`Make ${to.firstName} the one guests pay? Guests will see "Pay ${to.firstName}", and ${to.firstName} confirms each payment instead of you.${where} We'll let ${to.firstName} know.`, { yes: `Make it ${to.firstName}` }))) return;
     setBusyId("hand");
     setError(null);
     try {
@@ -576,7 +577,7 @@ function Setup({
 
   // Stop collecting: only while nobody has paid (the server refuses after).
   const stop = async () => {
-    if (!window.confirm("Stop collecting money for this plan? Guests holding a spot won't owe anything.")) return;
+    if (!(await confirmDialog("Stop collecting money for this plan? Guests holding a spot won't owe anything.", { yes: "Stop collecting", danger: true }))) return;
     setBusy(true);
     setError(null);
     try {

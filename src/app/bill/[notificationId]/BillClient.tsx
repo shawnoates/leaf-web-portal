@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import { openPayApp } from "@/lib/p2p";
 import type { PayOption } from "@/lib/crew";
 import { photoToBase64 } from "@/components/crew/CrewMoneyCard";
@@ -371,17 +372,17 @@ export default function BillClient({ notificationId, token }: { notificationId: 
               {r.canEdit && (
                 <div className="bl-picks">
                   <button type="button" className="bl-link" disabled={busy !== null}
-                    onClick={() => {
+                    onClick={async () => {
                       const picked = r.items.some((it) => it.userIds.length > 0);
-                      if (picked && !window.confirm("Split every item evenly between everyone? This replaces what people have picked.")) return;
+                      if (picked && !(await confirmDialog("Split every item evenly between everyone? This replaces what people have picked.", { yes: "Split evenly" }))) return;
                       void run("even", "claimPlanBillItems", { evenly: true });
                     }}>
                     Split all evenly
                   </button>
                   {r.items.some((it) => it.userIds.length > 0) && (
                     <button type="button" className="bl-link" disabled={busy !== null}
-                      onClick={() => {
-                        if (!window.confirm("Clear everyone's picks? People who have already paid keep theirs.")) return;
+                      onClick={async () => {
+                        if (!(await confirmDialog("Clear everyone's picks? People who have already paid keep theirs.", { yes: "Clear picks", danger: true }))) return;
                         void run("clear", "claimPlanBillItems", { clear: true });
                       }}>
                       Clear picks
@@ -605,7 +606,7 @@ export default function BillClient({ notificationId, token }: { notificationId: 
             <div className="bl-card" id="paid" style={{ scrollMarginTop: 12 }}>
               <div className="bl-row">
                 <p className="bl-h">{paidCount} of {owing.length} paid</p>
-                {!anyPaid && <button type="button" className="bl-link" disabled={busy !== null} onClick={() => { if (window.confirm("Remove this bill and start over?")) void run("remove", "removePlanBill"); }}>Start over</button>}
+                {!anyPaid && <button type="button" className="bl-link" disabled={busy !== null} onClick={async () => { if (await confirmDialog("Remove this bill and start over?", { yes: "Start over", danger: true })) void run("remove", "removePlanBill"); }}>Start over</button>}
               </div>
               <ul className="bl-people">
                 {r.people.map((p) => {
@@ -653,7 +654,7 @@ export default function BillClient({ notificationId, token }: { notificationId: 
 
         {!r.isPayer && !anyPaid && (
           <button type="button" className="bl-link bl-center" disabled={busy !== null}
-            onClick={() => { if (window.confirm(`Everyone will pay you back instead of ${payer}. Continue?`)) void run("payer", "setPlanBillPayer"); }}>
+            onClick={async () => { if (await confirmDialog(`Everyone will pay you back instead of ${payer}. Continue?`, { yes: "Continue" })) void run("payer", "setPlanBillPayer"); }}>
             I paid the bill, not {payer}
           </button>
         )}
