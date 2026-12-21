@@ -41,7 +41,7 @@ import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
+import { AddPlanTile, BookStrip, Carousel, FollowGamesCard, LastNightAsk, LatestPhotos, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
 import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
 import { dealDates, dealForNight, dealTime, samePlace, daysLabel, readDealWhen } from "@/lib/dealWhen";
@@ -784,6 +784,21 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         );
       }
       const c = t.round;
+      // A crew's picked games: one card, where the first of them sits.
+      if (c.followBatch && (c.state === "polling" || c.state === "picking")) {
+        const batch = timeline.flatMap((x) => ("round" in x && x.round.followBatch && (x.round.state === "polling" || x.round.state === "picking") ? [x.round] : []));
+        if (batch[0]?.cycleId !== c.cycleId) return null;
+        return (
+          <FollowGamesCard
+            key={`games-${c.cycleId}`}
+            rounds={batch}
+            meId={me.userId}
+            onOpen={(id) => setSheetCycle(id)}
+            onVote={c.invited !== false && me.status === "in" ? (cycleId, going) => run("crewVote", auth, { cycleId, options: going ? [0] : [] }) : undefined}
+            onSaved={() => void reload()}
+          />
+        );
+      }
       return (
       <RoundMini
         key={c.cycleId}

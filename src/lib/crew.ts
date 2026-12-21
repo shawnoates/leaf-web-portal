@@ -189,6 +189,8 @@ export type CycleView = {
   canPickNight?: boolean;
   /** One plan of a birthday weekend. */
   weekendPlan?: { index: number; kind: string | null; label: string } | null;
+  /** One of a crew's picked games (it follows a team or a show): the crew page shows them all on one card. */
+  followBatch?: { index: number; of: number; query: string | null } | null;
   /** When the vote closed and the birthday person was asked to pick. */
   hostAskedAt?: string | { iso: string } | null;
   /** "Have Leaf book it": Leaf's team is booking a party's table. */

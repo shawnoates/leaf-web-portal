@@ -353,6 +353,85 @@ function WaitingVote({ c }: { c: CycleView }) {
   );
 }
 
+/**
+ * A crew's picked games (it follows a team or a show): one card, every game
+ * on it, a tap on each one you'll go to. Each game is its own round underneath
+ * (its vote stays open until about a week before it, then it's set and invited).
+ */
+export function FollowGamesCard({ rounds, meId = null, onOpen, onVote, onSaved }: {
+  rounds: CycleView[]; meId?: string | null;
+  onOpen: (cycleId: string) => void;
+  /** Yes (or not) to a game: its round's one date. */
+  onVote?: (cycleId: string, going: boolean) => Promise<unknown>;
+  onSaved?: () => void;
+}) {
+  const [mine, setMine] = useState<Record<string, boolean>>(() => Object.fromEntries(rounds.map((c) => [c.cycleId, (c.myVotes || []).includes(0)])));
+  const [saving, setSaving] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const sorted = [...rounds].sort((a, b) => (a.options[0]?.date || "").localeCompare(b.options[0]?.date || ""));
+  const open = sorted.filter((c) => c.state === "polling");
+  const unanswered = open.filter((c) => !mine[c.cycleId]).length;
+  const what = sorted.find((c) => c.followBatch?.query)?.followBatch?.query || "The games";
+  const venue = sorted.find((c) => c.venue?.name)?.venue?.name || null;
+  const tap = (c: CycleView) => {
+    if (!onVote || saving) return;
+    const next = !mine[c.cycleId];
+    setMine((m) => ({ ...m, [c.cycleId]: next }));
+    setSaving(c.cycleId);
+    setFailed(null);
+    onVote(c.cycleId, next)
+      .then(() => onSaved?.())
+      .catch(() => { setMine((m) => ({ ...m, [c.cycleId]: !next })); setFailed(c.cycleId); })
+      .finally(() => setSaving(null));
+  };
+  return (
+    <MiniCard
+      id={`plan-${sorted[0]?.cycleId}`}
+      eyebrow={unanswered && onVote ? `Needs you · ${unanswered} ${unanswered === 1 ? "game" : "games"}` : "The games"}
+      needsYou={Boolean(unanswered && onVote)}
+      title={what.charAt(0).toUpperCase() + what.slice(1)}
+      sub={[`${sorted.length} ${sorted.length === 1 ? "game" : "games"}`, venue, "tap the ones you'll go to"].filter(Boolean).join(" · ")}
+      detail={
+        <div onClick={(e) => e.stopPropagation()} className="flex cursor-default flex-col">
+          {sorted.map((c) => {
+            const o = c.options[0];
+            const on = Boolean(mine[c.cycleId]);
+            const others = Object.entries(c.votes || {}).filter(([id, v]) => id !== meId && v.includes(0)).length;
+            const going = others + (on ? 1 : 0);
+            const ready = c.state === "polling";
+            const d = o ? dayParts(o.date) : null;
+            return (
+              <div key={c.cycleId} className="flex items-center gap-3 border-t border-fm-line-dim py-2.5 first:border-t-0">
+                <button type="button" onClick={() => onOpen(c.cycleId)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                  <span className="w-[76px] shrink-0 whitespace-nowrap font-fm-mono text-[11px] uppercase leading-tight text-fm-ink-2">
+                    {d ? <>{d.dow} {d.month} {d.day}<br /><span className="text-fm-muted">{o?.time ? timeLabel(o.time) : ""}</span></> : null}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{o?.label || (o ? optionLabel(o) : "")}</span>
+                    <span className="block text-[12px] text-fm-muted">{failed === c.cycleId ? "Didn't save, tap again" : !ready ? "Opening soon" : going ? `${going} going` : "Nobody yet"}</span>
+                  </span>
+                </button>
+                {ready && onVote && (
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    disabled={saving === c.cycleId}
+                    onClick={() => tap(c)}
+                    className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition disabled:opacity-60 ${on ? "bg-fm-accent text-fm-canvas" : "border border-fm-line text-fm-ink hover:border-fm-ink-2"}`}
+                  >
+                    {on && <Check size={13} strokeWidth={3} aria-hidden />}{on ? "I'm in" : "I'll go"}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      }
+      onOpen={() => sorted[0] && onOpen(sorted[0].cycleId)}
+    />
+  );
+}
+
 export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal = null, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
   /** The crew and me: names and faces on the vote's dates. */
   members?: Member[]; meId?: string | null;
