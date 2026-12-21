@@ -513,8 +513,10 @@ export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal =
 /** Leaf's idea leans out once per page load (the first open week that has one). */
 let ideaLeaned = false;
 
-export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing = false, onSkip, onUndoSkip, onOut, topBusy = false, ideas = null, onPlanIdea, ideaBusy = false }: {
+export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing = false, onSkip, onUndoSkip, onOut, topBusy = false, ideas = null, onPlanIdea, ideaBusy = false, onAddPlan }: {
   s: LineupSlot; onOpen: () => void;
+  /** The organizer, on a skipped week: Add a plan for that week instead. */
+  onAddPlan?: () => void;
   /** What you said about this week (Update preferences), read back. */
   mine?: { summary: string } | null;
   /** Update preferences: what this one week looks like for you. Members only. */
@@ -573,10 +575,17 @@ export function WeekMini({ s, onOpen, mine = null, onPrefs, onUndoPrefs, undoing
         detail={
           <span className="flex flex-1 items-center justify-center py-2" aria-hidden>
             <img src="/friend-mode/weeks/skipped.webp" alt="" width={160} height={160}
-              className="size-[160px] object-contain"
+              className={`${onAddPlan ? "size-[120px]" : "size-[160px]"} object-contain`}
               onError={(e) => { e.currentTarget.style.display = "none"; }} />
           </span>
         }
+        // The organizer can still put a different night on the week: their place, their dates.
+        footer={onAddPlan ? (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onAddPlan(); }}
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-fm-line px-4 text-sm font-bold text-fm-ink hover:border-fm-ink-2">
+            <Plus size={15} strokeWidth={2.6} aria-hidden /> Add a plan instead
+          </button>
+        ) : undefined}
         onOpen={onOpen}
       />
     );

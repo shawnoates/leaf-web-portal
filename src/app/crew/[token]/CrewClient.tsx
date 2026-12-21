@@ -690,6 +690,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             // The organizer skips the week for the crew; a member is out all week (their note for it).
             onSkip={me.isOwner && !party ? () => lineupEdit("skip") : undefined}
             onUndoSkip={me.isOwner && !party ? () => lineupEdit("unskip") : undefined}
+            // A skipped week stays skipped; the organizer can add their own plan on it instead.
+            onAddPlan={me.isOwner && canStart && !party && !fixedPlace ? () => { setProposeDate(t.week.date); setProposeVenue(null); setProposeDeal(null); setProposing(true); } : undefined}
             onOut={!me.isOwner && canTell ? () => void act(`week-${monday}`, () => run("crewWeekPrefs", auth, { week: monday, text: "Out all week" })) : undefined}
             topBusy={busy === `lineup-${t.week.date}` || busy === `week-${monday}`}
             ideas={crew.bestPlans?.date === t.week.date ? crew.bestPlans.plans : null}
