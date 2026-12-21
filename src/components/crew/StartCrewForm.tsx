@@ -15,6 +15,11 @@
  * exists. The last step hands back the invite link to send the group and the
  * organizer's own crew page, plus texts for anyone who signed in without a
  * phone, and calendar availability after Google.
+ *
+ * `repurpose`: What's next for a crew that already exists (its page, after a
+ * one-night crew's night): the same questions, then its name instead of
+ * who's in; no sign-in and no invites. The people stay, and everyone else
+ * hears what's next (repurposeCrew).
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -37,7 +42,7 @@ const TRIGGER_TIMES = [{ time: "14:00", label: "Afternoon" }, { time: "18:00", l
 
 /** What the crew is for: the first question, and which ones follow. */
 type Kind = "regular" | "follow" | "once" | "weather";
-type Question = "what" | "pace" | "where" | "team" | "often" | "watch" | "weather" | "who";
+type Question = "what" | "pace" | "where" | "team" | "often" | "watch" | "weather" | "who" | "name";
 type Step = Question | "signin" | "done";
 /** Following a team or a show: how the crew runs it (crew-follow.js on the server). */
 type FollowMode = "vote" | "each" | "picked";
@@ -86,7 +91,7 @@ const timeLabel = (hhmm: string | null) => {
 /** A game's other team, shorter: "vs. Hawks" → "Hawks"; a show: its venue. */
 const shortLabel = (g: FollowDate) => (g.label || g.venueName || "").replace(/^(vs\.|at)\s+/, "");
 
-export default function StartCrewForm({ onOpenCrew, people = [], suggestedName = "", source = "landing", fromCalendar = null }: {
+export default function StartCrewForm({ onOpenCrew, people = [], suggestedName = "", source = "landing", fromCalendar = null, repurpose = null }: {
   /** In the dashboard: open the new crew there instead of leaving for its page. */
   onOpenCrew?: (crewId: string) => void;
   /** Invited by account when the crew is made ("Start a crew with Maya and Dev"). */
@@ -96,14 +101,17 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
   source?: string;
   /** Started from a calendar's prompt: credited to it, and its places can start the book. */
   fromCalendar?: { id: string; name: string | null } | null;
+  /** What's next for an existing crew: its name now, and what saves the new direction. */
+  repurpose?: { crewName: string; submit: (params: Record<string, unknown>) => Promise<void> } | null;
 } = {}) {
   const [kind, setKind] = useState<Kind | null>(null);
   const [step, setStep] = useState<Step>("what");
 
   const [seedBook, setSeedBook] = useState(true);
-  const [crewName, setCrewName] = useState(suggestedName);
+  const [crewName, setCrewName] = useState(repurpose ? repurpose.crewName : suggestedName);
   // The name Leaf filled in (from the team), replaced when what's followed changes, never once typed over.
-  const autoName = useRef(suggestedName ? null : "");
+  // A crew that's getting a new direction keeps its name unless it follows a team now.
+  const autoName = useRef(repurpose ? repurpose.crewName : suggestedName ? null : "");
   const [pace, setPace] = useState(14);
   // Where a regular or one-night crew goes: its kinds of place, roughly where, and the places tapped to start the book.
   const [starter, setStarter] = useState<StarterPlace[]>([]);
@@ -145,7 +153,9 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
 
   const isTeam = found?.kind === "team";
   // Following a show (not a team): no at-the-game-or-a-bar question.
-  const flow = kind === "follow" && found && !isTeam ? FLOWS.follow.filter((q) => q !== "watch") : FLOWS[kind || "regular"];
+  const flow = (kind === "follow" && found && !isTeam ? FLOWS.follow.filter((q) => q !== "watch") : FLOWS[kind || "regular"])
+    // An existing crew: its people stay; the last question is its name.
+    .map((q): Question => (repurpose && q === "who" ? "name" : q));
   const at = flow.indexOf(step as Question);
   const atBar = kind === "follow" && isTeam && watchAt === "bar";
   // Goes somewhere Leaf picks from a book: the places to start it with.
@@ -201,7 +211,8 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
     setError("");
     setStep(to);
     const el = box.current;
-    if (el && el.getBoundingClientRect().top < 0) {
+    // In a sheet (an existing crew), the sheet scrolls back to the top.
+    if (el && (repurpose || el.getBoundingClientRect().top < 0)) {
       el.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
   };
@@ -219,6 +230,11 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
     if (step === "often" && mode === "picked" && !picked.length) { setError(`Tick at least one ${noun}.`); return; }
     if (step === "weather" && !place) { setError("Pick the place to go when it's nice."); return; }
     if (step === "weather" && days.length === 0) { setError("Pick at least one day."); return; }
+    if (step === "name") {
+      if (crewName.trim().length < 2) { setError("Give the crew a name."); return; }
+      await create();
+      return;
+    }
     if (step === "who") {
       if (!crewName.trim()) { setError("Give the crew a name, like \"Thursday dinners\"."); return; }
       setError("");
@@ -229,7 +245,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
     }
     const to = flow[at + 1];
     // The name from what's followed ("76ers crew"), until they type their own.
-    if (to === "who" && kind === "follow" && autoName.current !== null && (crewName === autoName.current || !crewName.trim())) {
+    if ((to === "who" || to === "name") && kind === "follow" && autoName.current !== null && (crewName === autoName.current || !crewName.trim())) {
       const name = `${found?.short || savedQuery} crew`.slice(0, 60);
       autoName.current = name;
       setCrewName(name);
@@ -243,7 +259,8 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
       const follow = kind === "follow"
         ? { kind: "event", query: savedQuery, mode, where: atBar ? "bar" : "game", ...(mode === "picked" ? { picked } : {}) }
         : null;
-      const r = (await Parse.Cloud.run("createFriendCrew", {
+      // What the crew is for, and where: the same for a new crew and a new direction.
+      const setup = {
         name: crewName.trim(),
         rhythmDays: kind === "regular" ? pace : 28,
         oneTime: kind === "once",
@@ -254,14 +271,22 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
         } : {}),
         // By vote it's a regular crew; every date or the picked ones, only the follow starts nights.
         ...(follow ? { trigger: follow, ...(mode !== "vote" ? { triggerOnly: true } : {}) } : {}),
-        invitees: people.map((p) => ({ userId: p.userId })),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        source,
-        ...(fromCalendar ? { fromCalendarId: fromCalendar.id, seedFromCalendar: seedBook } : {}),
         ...((kind === "regular" || kind === "once") && samePlace && onePlace
           ? { fixedPlace: { placeId: onePlace.placeId, label: onePlace.name, address: onePlace.address, kind: onePlace.kind || "place" } }
           : usesBook ? { placeKinds, area, starterPlaces: starter } : {}),
         ...(canTakeTurns && takeTurns ? { hostRotation: true } : {}),
+      };
+      if (repurpose) {
+        await repurpose.submit(setup);
+        trackMarketingEvent("friend_mode_crew_repurposed", { kind: kind || "regular", ...(follow ? { followMode: mode } : {}) });
+        return;
+      }
+      const r = (await Parse.Cloud.run("createFriendCrew", {
+        ...setup,
+        invitees: people.map((p) => ({ userId: p.userId })),
+        source,
+        ...(fromCalendar ? { fromCalendarId: fromCalendar.id, seedFromCalendar: seedBook } : {}),
       })) as Created;
       setCreated(r);
       setHasPhone(Boolean(Parse.User.current()?.get("phone")));
@@ -323,7 +348,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
   const question = step !== "signin" && step !== "done";
 
   return (
-    <div ref={box} className="flex scroll-mt-24 flex-col gap-5 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 text-left sm:p-7">
+    <div ref={box} className={repurpose ? "flex scroll-mt-4 flex-col gap-5 text-left" : "flex scroll-mt-24 flex-col gap-5 rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 text-left sm:p-7"}>
       {question && (
         <div className="flex min-h-11 items-center justify-between gap-3">
           {at > 0 ? (
@@ -331,7 +356,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               <ChevronLeft size={20} aria-hidden />
             </button>
           ) : (
-            <span className="font-fm-mono text-[11px] uppercase tracking-[0.1em] text-fm-muted">Start a crew · free</span>
+            <span className="font-fm-mono text-[11px] uppercase tracking-[0.1em] text-fm-muted">{repurpose ? "Same people, something new" : "Start a crew · free"}</span>
           )}
           {kind && <span className="font-fm-mono text-[11px] tracking-[0.1em] text-fm-muted">{at + 1} / {flow.length}</span>}
         </div>
@@ -339,9 +364,9 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
 
       {step === "what" && (
         <>
-          <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-tight">What brings you together?</h2>
+          <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-tight">{repurpose ? "What\u2019s next?" : "What brings you together?"}</h2>
           <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="What the crew is for">
-            {KINDS.map((k) => (
+            {(repurpose ? KINDS.map((k) => (k.kind === "once" ? { ...k, title: "One more night", sub: "Somewhere new, or a place you know." } : k)) : KINDS).map((k) => (
               <button key={k.kind} type="button" role="radio" aria-checked={kind === k.kind} onClick={() => { setKind(k.kind); setError(""); }}
                 className={`${choiceBase} ${kind === k.kind ? choiceOn : choiceOff}`}>
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${kind === k.kind ? "bg-fm-accent text-fm-canvas" : "bg-fm-card text-fm-accent"}`}>{k.icon}</span>
@@ -376,7 +401,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
       {step === "where" && (
         <>
           <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-tight">{kind === "once" ? "Where to?" : "Where do you meet?"}</h2>
-          {kind === "once" && (
+          {kind === "once" && !repurpose && (
             // A one-time night for a birthday has its own setup (/birthday): whose day, a vote or the host decides, the guests' perks.
             <Link
               href="/birthday?utm_source=crew_setup"
@@ -672,9 +697,30 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
         </>
       )}
 
+      {step === "name" && (
+        <>
+          <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-tight">Keep the name?</h2>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="crew-rename" className="text-sm font-semibold text-fm-ink-2">The crew&rsquo;s name</label>
+            <input id="crew-rename" className={field} value={crewName} onChange={(e) => { setCrewName(e.target.value); autoName.current = null; }} maxLength={60} autoComplete="off" />
+          </div>
+          {kind === "follow" && (
+            <div className="flex flex-col gap-0 rounded-2xl border border-fm-line-dim bg-fm-canvas p-4">
+              <span className="pb-2 font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">What&rsquo;s next</span>
+              <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink first:border-t-0">{savedQuery}</span>
+              <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink">
+                {mode === "vote" ? "About one a month, by vote" : mode === "each" ? `Every ${noun}, a week ahead` : `${picked.length} ${noun}${picked.length === 1 ? "" : "s"} picked`}
+              </span>
+              <span className="border-t border-fm-line-dim pt-2 text-[15px] font-bold text-fm-ink">{atBar ? "At a bar near you" : arena && isTeam ? `At ${arena}` : "At the venue"}</span>
+            </div>
+          )}
+          <p className="m-0 text-sm leading-relaxed text-fm-ink-2">Everyone in the crew gets a note with what&rsquo;s next. They stay in, or they can leave. Leaf starts planning right away.</p>
+        </>
+      )}
+
       {question && (
         <button type="button" className={primary} onClick={next} disabled={busy || (step === "team" && looking && !dates.length)}>
-          {busy ? "Starting…" : step === "who" ? `Start ${crewName.trim() || "the crew"}` : "Next"}
+          {busy ? "Starting…" : step === "who" ? `Start ${crewName.trim() || "the crew"}` : step === "name" ? "Start what\u2019s next" : "Next"}
         </button>
       )}
 

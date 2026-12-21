@@ -450,8 +450,10 @@ export type CrewPage = {
     lineup?: LineupSlot[] | null;
     /** Leaf's ideas for the next open week (its date), on the back of its card. */
     bestPlans?: { date: string; plans: BestPlan[] } | null;
-    /** A one-time crew after its night: offer "Do it again?". */
+    /** A one-time crew after its night: offer "What's next?". */
     lastOneTime?: { happened: boolean; venue: string | null; at: string | { iso: string } | null } | null;
+    /** Someone else picked what's next (repurposeCrew): shown until Stay in (seenCrewDirection), for two weeks. */
+    newDirection?: { by: string | null; label: string; renamedFrom: string | null; at: string } | null;
     /** A venue's offer for this crew (admin sends it), while it lasts: everyone who's in sees it. */
     venueOffer?: CrewVenueOffer | null;
     /** Every venue offer still running, newest first (servers from Dec 18, 2026); `venueOffer` is the newest. */

@@ -27,6 +27,7 @@ import {
 } from "@/components/crew/CrewShell";
 import { LeafPerks } from "@/components/crew/LeafPerks";
 import ProposeNight from "@/components/crew/ProposeNight";
+import StartCrewForm from "@/components/crew/StartCrewForm";
 import { AddGame, MAX_GAMES } from "@/components/crew/ScheduleGames";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
@@ -192,6 +193,10 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [busy, setBusy] = useState<string | null>(null);
   // Turning a one-time crew back on asks how often first (AgainChooser).
   const [askAgain, setAskAgain] = useState(false);
+  // What's next for this crew (anyone who's in): the Start a crew questions, then its name.
+  const [whatsNext, setWhatsNext] = useState(false);
+  // Someone else's What's next: Leave the crew asks once more.
+  const [leavingForGood, setLeavingForGood] = useState(false);
   // "It's a go" on an event another crew already has a night for: this crew joined it.
   const [eventNote, setEventNote] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -612,24 +617,72 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const weeksAhead = crew.lineup && me.status === "in" && !party
     ? crew.lineup.filter((s) => !(s.cycle && rounds.some((r) => r.cycleId === s.cycle!.cycleId)))
     : [];
+  // A one-time crew after its night: anyone who's in picks what's next (a
+  // new direction, maybe a new name); the organizer can also run the same again.
   const lastOneTimeCard = crew.lastOneTime && !party ? (
     <section key="again" className="flex w-full flex-col gap-3 rounded-[24px] border border-fm-line bg-fm-card p-5">
       <Eyebrow>{crew.lastOneTime.happened ? `That was the ${ev ? "night" : "day"}` : "It didn't come together"}</Eyebrow>
-      <h2 className="m-0 font-fm-serif text-[28px] font-normal leading-[1.05]">
-        {me.isOwner ? "Do it again?" : ev ? "One night out" : "One get-together"}
-      </h2>
+      <h2 className="m-0 font-fm-serif text-[28px] font-normal leading-[1.05]">What&rsquo;s next?</h2>
       <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
-        {me.isOwner
-          ? `This crew was for one ${night}. Same people${crew.lastOneTime.venue ? `, and ${crew.lastOneTime.venue} is still in the book` : ""}: turn Friend Mode back on and pick how often.`
-          : `${(names[crew.ownerId || ""] || "The organizer").split(" ")[0]} can plan another one.`}
+        {`This crew was for one ${night}. Keep the same people and pick something new: a regular ${night}, a team\u2019s games, one more ${night} somewhere else, or a day when it\u2019s nice out.`}
       </p>
-      {me.isOwner && (
-        <div className="flex items-center gap-4 rounded-full border border-fm-line bg-fm-surface py-2 pl-5 pr-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-[15px] font-semibold">Friend Mode</div>
-            <div className="truncate text-[12px] text-fm-muted">Off · nothing is planned or texted</div>
-          </div>
-          <FriendModeSwitch label="Friend Mode" checked={false} disabled={busy !== null} onChange={(v) => { if (v) setAskAgain(true); }} />
+      {me.status === "in" ? (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <button
+            type="button"
+            onClick={() => setWhatsNext(true)}
+            className="flex h-12 items-center justify-center rounded-full bg-fm-accent px-6 text-[15px] font-bold text-fm-canvas transition hover:brightness-105"
+          >
+            Plan what&rsquo;s next
+          </button>
+          {me.isOwner && (
+            <button type="button" onClick={() => setAskAgain(true)} className="min-h-11 text-left text-sm font-semibold text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">
+              {crew.lastOneTime.venue ? `Same again at ${crew.lastOneTime.venue}` : "The same again"}
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="m-0 text-sm text-fm-muted">Join the crew to pick what&rsquo;s next.</p>
+      )}
+    </section>
+  ) : null;
+  // Someone else picked what's next: everyone else who's in stays in, or leaves.
+  const direction = crew.newDirection && me.status === "in" ? crew.newDirection : null;
+  const directionCard = direction ? (
+    <section key="direction" className="flex w-full flex-col gap-3 rounded-[24px] border border-fm-accent bg-fm-card p-5">
+      <Eyebrow>{`What\u2019s next${direction.by ? ` \u00b7 from ${direction.by}` : ""}`}</Eyebrow>
+      <h2 className="m-0 font-fm-serif text-[28px] font-normal leading-[1.05]">{direction.label.charAt(0).toUpperCase() + direction.label.slice(1)}</h2>
+      <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
+        {`${direction.by || "Someone"} picked what\u2019s next for this crew${direction.renamedFrom ? ` and renamed it (it was ${direction.renamedFrom})` : ""}. `}
+        {me.isOwner ? "You\u2019re still the organizer." : "You\u2019re still in, so Leaf will ask when you\u2019re free."}
+      </p>
+      {leavingForGood ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => act("leave", async () => { await run("leaveCrew", auth); window.location.reload(); })}
+            className="h-11 rounded-full bg-fm-danger px-4 text-sm font-semibold text-fm-canvas disabled:opacity-60"
+          >
+            {busy === "leave" ? "Leaving\u2026" : `Yes, leave ${crew.name}`}
+          </button>
+          <button type="button" onClick={() => setLeavingForGood(false)} className="h-11 rounded-full px-3 text-sm font-medium text-fm-ink-2 hover:bg-fm-surface">Stay</button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => act("direction", () => run("seenCrewDirection", auth))}
+            className="flex h-12 items-center justify-center rounded-full bg-fm-accent px-6 text-[15px] font-bold text-fm-canvas transition hover:brightness-105 disabled:opacity-60"
+          >
+            {busy === "direction" ? "Saving\u2026" : me.isOwner ? "Got it" : "Stay in"}
+          </button>
+          {!me.isOwner && (
+            <button type="button" onClick={() => setLeavingForGood(true)} className="min-h-11 text-sm font-semibold text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">
+              Leave the crew
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -687,6 +740,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     return { text: hit.deal.text, detail: hit.deal.detail, source: hit.deal.source, missed: hit.missed, how: isOwn ? "Their regular deal. Nothing to book, just go." : "Nothing to do. Just go." };
   };
   const upNext = [
+    directionCard,
     lastOneTimeCard,
     ...timeline.map((t) => {
       if ("week" in t) {
@@ -1603,6 +1657,22 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             initialVenue={proposeVenue}
             deal={proposeDeal}
             onDone={async () => { setProposing(false); await reload(); }}
+          />
+        </Sheet02>
+      )}
+
+      {/* What's next for this crew: the Start a crew questions, then its name. Everyone else hears it. */}
+      {whatsNext && me.status === "in" && (
+        <Sheet02 title={`What\u2019s next for ${crew.name}`} sub="Same people, something new" onClose={() => setWhatsNext(false)}>
+          <StartCrewForm
+            repurpose={{
+              crewName: crew.name,
+              submit: async (params) => {
+                await run("repurposeCrew", auth, params);
+                setWhatsNext(false);
+                await reload();
+              },
+            }}
           />
         </Sheet02>
       )}
