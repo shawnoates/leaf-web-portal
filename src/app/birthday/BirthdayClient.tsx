@@ -478,8 +478,17 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
       trackMarketingEvent("birthday_party_created", { whose: forOther ? "someone_else" : "mine", places: picked.length, dates: weekendMode ? plans.length : dates.length, guests: phones.length, decider, variant, weekend: weekendMode });
       go("sent");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't plan the party. Try again.");
-      funnel("error", variant, e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      funnel("error", variant, msg);
+      // Their phone is the planner's own number: the fix is back on the first
+      // screen (their number, or "It's my birthday"), so take them there.
+      if (forOther && /^That's your number/.test(msg)) {
+        setDir("back");
+        setStep("about");
+        setError(`That's the number you signed in with. Put ${first ? possessive(first) : "their"} number in Their phone, or if it's your own birthday, choose "It's my birthday" up top.`);
+        return;
+      }
+      setError(msg || "Couldn't plan the party. Try again.");
       if (step === "signin") setStep(FLOW[FLOW.length - 1]);
     } finally {
       setBusy(false);
