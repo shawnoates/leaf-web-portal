@@ -221,6 +221,21 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // ahead, the full Pulse, past nights and every night's photos.
   const [tellOpen, setTellOpen] = useState(false);
   const [sheetCycle, setSheetCycle] = useState<string | null>(null);
+  // "+ Add a game": the team's other dates (crewGameChoices), null while loading.
+  type GameChoice = { key: string; date: string; time: string | null; label: string | null; title: string | null; venueName: string | null };
+  const [gamePicker, setGamePicker] = useState<{ games: GameChoice[] | null; query: string | null; adding: string | null; error: string | null } | null>(null);
+  const openGamePicker = () => {
+    setGamePicker({ games: null, query: null, adding: null, error: null });
+    run<{ games: GameChoice[]; query?: string }>("crewGameChoices", auth)
+      .then((r) => setGamePicker((g) => (g ? { ...g, games: r.games || [], query: r.query || null } : g)))
+      .catch(() => setGamePicker((g) => (g ? { ...g, games: [], error: "Couldn't load the games. Try again." } : g)));
+  };
+  const addGame = (key: string) => {
+    setGamePicker((g) => (g ? { ...g, adding: key, error: null } : g));
+    run("addCrewGame", auth, { key })
+      .then(async () => { await reload(); setGamePicker(null); })
+      .catch((e: Error) => setGamePicker((g) => (g ? { ...g, adding: null, error: e.message || "Couldn't add it. Try again." } : g)));
+  };
   const [lastOpen, setLastOpen] = useState(false);
   const [slotOpen, setSlotOpen] = useState<string | null>(null);
   // Update preferences on a week ahead: the week's date, while its box is open.
@@ -797,6 +812,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             onOpen={(id) => setSheetCycle(id)}
             onVote={c.invited !== false && me.status === "in" ? (cycleId, going) => run("crewVote", auth, { cycleId, options: going ? [0] : [] }) : undefined}
             onSaved={() => void reload()}
+            onAddGame={me.status === "in" ? openGamePicker : undefined}
+            calendarSynced={Boolean(me.calendarSynced)}
+            onConnectCalendar={me.status === "in" ? connectCalendar : undefined}
           />
         );
       }
@@ -1568,6 +1586,35 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             </div>
           </div>
         </div>
+      )}
+
+      {gamePicker && (
+        <Sheet02 title="Add a game" sub={gamePicker.query ? gamePicker.query.charAt(0).toUpperCase() + gamePicker.query.slice(1) : undefined} onClose={() => setGamePicker(null)}>
+          <div className="flex flex-col">
+            {gamePicker.error && <p className="m-0 pb-3 text-[13px] text-fm-danger">{gamePicker.error}</p>}
+            {gamePicker.games === null ? (
+              <p className="m-0 text-[15px] text-fm-muted">Finding the games…</p>
+            ) : gamePicker.games.length === 0 ? (
+              <p className="m-0 text-[15px] text-fm-muted">No other games on the schedule right now.</p>
+            ) : gamePicker.games.map((g) => {
+              const d = dayParts(g.date);
+              return (
+                <button key={g.key} type="button" disabled={gamePicker.adding !== null} onClick={() => addGame(g.key)}
+                  className="flex items-center gap-4 border-t border-fm-line-dim py-3 text-left first:border-t-0 disabled:opacity-60">
+                  <span className="w-[92px] shrink-0 whitespace-nowrap">
+                    <span className="block font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">{d.dow}{g.time ? ` ${timeLabel(g.time)}` : ""}</span>
+                    <span className="block font-fm-serif text-[22px] leading-none">{d.month} {d.day}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">{g.label || g.title}</span>
+                    {g.venueName && <span className="block truncate text-[12px] text-fm-muted">{g.venueName}</span>}
+                  </span>
+                  <span className="shrink-0 text-[13px] font-semibold text-fm-ink-2">{gamePicker.adding === g.key ? "Adding…" : <Plus size={18} aria-hidden />}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Sheet02>
       )}
 
       {/* A round's full card: the vote, RSVP, the place and the date, what to split. */}

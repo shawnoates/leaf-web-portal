@@ -358,8 +358,13 @@ function WaitingVote({ c }: { c: CycleView }) {
  * on it, a tap on each one you'll go to. Each game is its own round underneath
  * (its vote stays open until about a week before it, then it's set and invited).
  */
-export function FollowGamesCard({ rounds, members = [], meId = null, onOpen, onVote, onSaved }: {
+export function FollowGamesCard({ rounds, members = [], meId = null, onOpen, onVote, onSaved, onAddGame, calendarSynced = true, onConnectCalendar }: {
   rounds: CycleView[]; members?: Member[]; meId?: string | null;
+  /** "+ Add a game": the team's other dates. */
+  onAddGame?: () => void;
+  calendarSynced?: boolean;
+  /** Not synced yet: connect, and each tile says who's free. */
+  onConnectCalendar?: (provider: "google" | "outlook") => void;
   onOpen: (cycleId: string) => void;
   /** Yes (or not) to a game: its round's one date. */
   onVote?: (cycleId: string, going: boolean) => Promise<unknown>;
@@ -427,7 +432,25 @@ export function FollowGamesCard({ rounds, members = [], meId = null, onOpen, onV
                 </button>
               );
             })}
+            {onAddGame && (
+              <button type="button" onClick={onAddGame}
+                className="flex min-h-[88px] min-w-0 flex-col items-start justify-center gap-1 rounded-2xl border border-dashed border-fm-line px-3 py-2 text-left text-fm-ink-2 transition hover:border-fm-ink-2 hover:text-fm-ink">
+                <Plus size={16} aria-hidden />
+                <span className="text-[13px] font-semibold">Add a game</span>
+              </button>
+            )}
           </div>
+          {!calendarSynced && onConnectCalendar && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-fm-line-dim px-3.5 py-2.5">
+              <p className="m-0 basis-full text-[13px] leading-snug text-fm-ink-2">Connect your calendar so the crew sees which games you&rsquo;re free for.</p>
+              {(["google", "outlook"] as const).map((p) => (
+                <button key={p} type="button" onClick={() => onConnectCalendar(p)}
+                  className="h-9 shrink-0 rounded-full border border-fm-line px-3.5 text-[13px] font-semibold text-fm-ink hover:bg-fm-card">
+                  {p === "google" ? "Google" : "Outlook"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       }
       onOpen={() => sorted[0] && onOpen(sorted[0].cycleId)}
