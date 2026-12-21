@@ -378,13 +378,15 @@ export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal =
     const closes = c.pollClosesAt ? shortDate(c.pollClosesAt) : "";
     const places = c.placeOptions?.length ?? 0;
     const needsYou = !voted && c.invited !== false;
+    const game = c.options.length === 1 && c.options[0].label ? c.options[0].label : null;
     return (
       <MiniCard
         id={`plan-${c.cycleId}`}
         eyebrow={needsYou ? "Needs you · the vote" : satOut ? "Voting · you're sitting out" : "Voting"}
         needsYou={needsYou}
-        title={label || "Vote on the next night"}
-        sub={[`${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
+        // One game or show date ("vs. Heat"): the card is that game, not a vote on dates.
+        title={label || (game ? game : "Vote on the next night")}
+        sub={[game ? c.venue?.name || null : `${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
         detail={!satOut && onVoteDates && onVotePlace && c.options.length > 0 && voted && !voteOpen ? (
           <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-2 rounded-full bg-fm-accent/10 py-1.5 pl-2 pr-3">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Check size={12} strokeWidth={3} /></span>
