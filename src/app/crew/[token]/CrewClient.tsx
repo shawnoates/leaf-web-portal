@@ -1761,6 +1761,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         <BirthdayPlanSheet
           auth={auth}
           birthdayOf={birthdayFor}
+          name={(members.find((m) => m.userId === birthdayFor)?.name || "").split(" ")[0] || null}
           onClose={() => setBirthdayFor(null)}
           onStarted={async () => { setBirthdayFor(null); await reload(); }}
         />

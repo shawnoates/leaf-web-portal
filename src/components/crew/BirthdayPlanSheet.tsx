@@ -11,9 +11,8 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, MapPin, Plus } from "lucide-react";
+import { Check, Loader2, MapPin, Plus } from "lucide-react";
 import { Sheet02 } from "@/components/crew/Crew02";
-import { Spinner } from "@/components/crew/CrewShell";
 import { dayLabel, run, timeLabel, type CrewAuth } from "@/lib/crew";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
 
@@ -41,9 +40,11 @@ function tomorrowYmd() {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 }
 
-export default function BirthdayPlanSheet({ auth, birthdayOf, onClose, onStarted }: {
+export default function BirthdayPlanSheet({ auth, birthdayOf, name = null, onClose, onStarted }: {
   auth: CrewAuth;
   birthdayOf: string;
+  /** Their first name, from the crew page, so the title is right while it loads. */
+  name?: string | null;
   onClose: () => void;
   onStarted: () => Promise<void>;
 }) {
@@ -114,7 +115,8 @@ export default function BirthdayPlanSheet({ auth, birthdayOf, onClose, onStarted
     }
   };
 
-  const title = ideas ? `${ideas.name}\u2019s birthday` : "Plan the birthday";
+  const who = ideas?.name || name;
+  const title = who ? `${who}\u2019s birthday` : "Plan the birthday";
   const sub = ideas ? `${dayLabel(ideas.birthday)} \u00b7 the nights most of you are free` : undefined;
   const places = ideas?.places || [];
   const chosen = places.filter((p) => placesPicked.includes(p.locationId));
@@ -125,7 +127,14 @@ export default function BirthdayPlanSheet({ auth, birthdayOf, onClose, onStarted
   return (
     <Sheet02 title={title} sub={sub} onClose={onClose}>
       {!ideas && !error && (
-        <div className="flex items-center gap-3 py-6 text-sm text-fm-muted"><Spinner /> Checking who&rsquo;s free&hellip;</div>
+        <div className="flex flex-col gap-3" aria-busy="true">
+          <div className="grid grid-cols-2 gap-2">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-[68px] animate-pulse rounded-2xl border border-fm-line bg-fm-card motion-reduce:animate-none" />)}
+          </div>
+          <p className="m-0 flex items-center gap-2 text-sm text-fm-muted">
+            <Loader2 size={15} aria-hidden className="animate-spin motion-reduce:animate-none" /> Checking who&rsquo;s free&hellip;
+          </p>
+        </div>
       )}
       {ideas?.started && <p className="m-0 py-2 text-[15px] text-fm-ink-2">The crew is already planning it.</p>}
       {ideas && !ideas.started && (
@@ -151,7 +160,7 @@ export default function BirthdayPlanSheet({ auth, birthdayOf, onClose, onStarted
             })}
             {/* The phone's own date picker, under a tile. */}
             <label className={`relative flex min-h-[68px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-dashed border-fm-line p-3 text-sm font-semibold text-fm-accent ${picked.length >= MAX_NIGHTS ? "pointer-events-none opacity-40" : ""}`}>
-              {adding ? <Spinner /> : <><Plus size={15} strokeWidth={2.6} aria-hidden /> Add a night</>}
+              {adding ? <Loader2 size={16} aria-label="Adding" className="animate-spin motion-reduce:animate-none" /> : <><Plus size={15} strokeWidth={2.6} aria-hidden /> Add a night</>}
               <input
                 type="date"
                 aria-label="Add a night"
