@@ -101,8 +101,8 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
   source?: string;
   /** Started from a calendar's prompt: credited to it, and its places can start the book. */
   fromCalendar?: { id: string; name: string | null } | null;
-  /** What's next for an existing crew: its name now, and what saves the new direction. */
-  repurpose?: { crewName: string; submit: (params: Record<string, unknown>) => Promise<void> } | null;
+  /** What's next for an existing crew: its name now, what saves the new direction, and whether this person takes over organizing it. */
+  repurpose?: { crewName: string; takesOver?: boolean; submit: (params: Record<string, unknown>) => Promise<void> } | null;
 } = {}) {
   const [kind, setKind] = useState<Kind | null>(null);
   const [step, setStep] = useState<Step>("what");
@@ -714,7 +714,10 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               <span className="border-t border-fm-line-dim pt-2 text-[15px] font-bold text-fm-ink">{atBar ? "At a bar near you" : arena && isTeam ? `At ${arena}` : "At the venue"}</span>
             </div>
           )}
-          <p className="m-0 text-sm leading-relaxed text-fm-ink-2">Everyone in the crew gets a note with what&rsquo;s next. They stay in, or they can leave. Leaf starts planning right away.</p>
+          <p className="m-0 text-sm leading-relaxed text-fm-ink-2">
+            Everyone in the crew gets a note with what&rsquo;s next. They stay in, or they can leave. Leaf starts planning right away.
+            {repurpose?.takesOver && " You\u2019ll be the crew\u2019s organizer, so Leaf asks you to book the nights."}
+          </p>
         </>
       )}
 

@@ -624,7 +624,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       <Eyebrow>{crew.lastOneTime.happened ? `That was the ${ev ? "night" : "day"}` : "It didn't come together"}</Eyebrow>
       <h2 className="m-0 font-fm-serif text-[28px] font-normal leading-[1.05]">What&rsquo;s next?</h2>
       <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
-        {`This crew was for one ${night}. Keep the same people and pick something new: a regular ${night}, a team\u2019s games, one more ${night} somewhere else, or a day when it\u2019s nice out.`}
+        {`This crew was for one ${night}. Keep the same people and pick something new: a regular ${night}, a team\u2019s games, one more ${night} somewhere else, or a day when it\u2019s nice out. Whoever picks it organizes it.`}
       </p>
       {me.status === "in" ? (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -653,8 +653,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       <Eyebrow>{`What\u2019s next${direction.by ? ` \u00b7 from ${direction.by}` : ""}`}</Eyebrow>
       <h2 className="m-0 font-fm-serif text-[28px] font-normal leading-[1.05]">{direction.label.charAt(0).toUpperCase() + direction.label.slice(1)}</h2>
       <p className="m-0 text-[15px] leading-relaxed text-fm-ink-2">
-        {`${direction.by || "Someone"} picked what\u2019s next for this crew${direction.renamedFrom ? ` and renamed it (it was ${direction.renamedFrom})` : ""}. `}
-        {me.isOwner ? "You\u2019re still the organizer." : "You\u2019re still in, so Leaf will ask when you\u2019re free."}
+        {`${direction.by || "Someone"} picked what\u2019s next for this crew${direction.renamedFrom ? ` and renamed it (it was ${direction.renamedFrom})` : ""}${direction.organizing ? `. ${direction.by || "They"}\u2019s organizing it now` : ""}. You\u2019re still in, so Leaf will ask when you\u2019re free.`}
       </p>
       {leavingForGood ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -676,8 +675,9 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             onClick={() => act("direction", () => run("seenCrewDirection", auth))}
             className="flex h-12 items-center justify-center rounded-full bg-fm-accent px-6 text-[15px] font-bold text-fm-canvas transition hover:brightness-105 disabled:opacity-60"
           >
-            {busy === "direction" ? "Saving\u2026" : me.isOwner ? "Got it" : "Stay in"}
+            {busy === "direction" ? "Saving\u2026" : "Stay in"}
           </button>
+          {/* Whoever picked it is the organizer, so everyone who sees this can leave (the old organizer too). */}
           {!me.isOwner && (
             <button type="button" onClick={() => setLeavingForGood(true)} className="min-h-11 text-sm font-semibold text-fm-ink-2 underline underline-offset-4 hover:text-fm-ink">
               Leave the crew
@@ -1667,6 +1667,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           <StartCrewForm
             repurpose={{
               crewName: crew.name,
+              // A member who picks it organizes it from now on.
+              takesOver: !me.isOwner,
               submit: async (params) => {
                 await run("repurposeCrew", auth, params);
                 setWhatsNext(false);

@@ -453,7 +453,7 @@ export type CrewPage = {
     /** A one-time crew after its night: offer "What's next?". */
     lastOneTime?: { happened: boolean; venue: string | null; at: string | { iso: string } | null } | null;
     /** Someone else picked what's next (repurposeCrew): shown until Stay in (seenCrewDirection), for two weeks. */
-    newDirection?: { by: string | null; label: string; renamedFrom: string | null; at: string } | null;
+    newDirection?: { by: string | null; label: string; renamedFrom: string | null; organizing?: boolean; at: string } | null;
     /** A venue's offer for this crew (admin sends it), while it lasts: everyone who's in sees it. */
     venueOffer?: CrewVenueOffer | null;
     /** Every venue offer still running, newest first (servers from Dec 18, 2026); `venueOffer` is the newest. */
