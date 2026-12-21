@@ -2411,6 +2411,8 @@ function CycleCard({
   // Nothing pre-ticked: Leaf already picked these dates around everyone's
   // calendars, so a tap here is a preference, and it saves by itself.
   const [picked, setPicked] = useState<Set<number>>(new Set(c.myVotes ?? []));
+  // A date's ✕ asks on the tile (window.confirm is always false in the app's web view).
+  const [removingDate, setRemovingDate] = useState<number | null>(null);
   const [voteState, setVoteState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   // The page paints its saved copy first, then the fresh one: follow the
   // fresh votes when they arrive (unless a tap is still being saved), or a
@@ -2781,8 +2783,10 @@ function CycleCard({
               // The count including this member's own taps, saved or not.
               const count = baseCount - (c.myVotes?.includes(i) ? 1 : 0) + (on ? 1 : 0);
               // Whoever added it, or the organizer or host, can take it off while nobody else has voted for it.
-              const othersFor = c.votes ? Object.entries(c.votes).filter(([id, v]) => id !== o.addedBy && v.includes(i)).length : 0;
-              const canRemove = c.options.length > 1 && othersFor === 0 && (o.addedBy === meId || isOwner || c.isHost);
+              // A date with no adder came with the round: it's whoever started it.
+              const adder = o.addedBy || c.startedById || null;
+              const othersFor = c.votes ? Object.entries(c.votes).filter(([id, v]) => id !== adder && v.includes(i)).length : 0;
+              const canRemove = c.options.length > 1 && othersFor === 0 && (adder === meId || isOwner || c.isHost);
               return (
                 <li key={`${o.date}|${o.time || ""}`} className="relative">
                   <button
@@ -2808,12 +2812,26 @@ function CycleCard({
                       {clash && <span className={`mt-0.5 block truncate ${on ? "" : "text-fm-danger"}`}>Clashes with {clash.crewName}</span>}
                     </span>
                   </button>
-                  {canRemove && (
+                  {canRemove && removingDate === i && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-[18px] border border-fm-line bg-fm-surface p-2 text-center lg:rounded-[20px]">
+                      <span className="text-[13px] font-semibold">{`Take ${p.month} ${p.day} off?`}</span>
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => { setRemovingDate(null); void onAct("removeDate", () => run("removeCrewPollDate", auth, { cycleId: c.cycleId, index: i })); }}
+                        className="h-9 w-full rounded-full bg-fm-danger text-[13px] font-semibold text-fm-canvas disabled:opacity-50"
+                      >
+                        Take it off
+                      </button>
+                      <button type="button" onClick={() => setRemovingDate(null)} className="h-8 w-full rounded-full text-[13px] font-medium text-fm-ink-2">Keep</button>
+                    </div>
+                  )}
+                  {canRemove && removingDate !== i && (
                     <button
                       type="button"
                       aria-label={`Take ${p.month} ${p.day}${o.label ? ` ${o.label}` : ""} off the vote`}
                       disabled={busy !== null}
-                      onClick={() => { if (window.confirm(`Take ${p.dow} ${p.month} ${p.day}${o.label ? ` (${o.label})` : ""} off the vote?`)) void onAct("removeDate", () => run("removeCrewPollDate", auth, { cycleId: c.cycleId, index: i })); }}
+                      onClick={() => setRemovingDate(i)}
                       className={`absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full ${on ? "text-fm-canvas/70 hover:text-fm-canvas" : "text-fm-muted hover:text-fm-ink"} disabled:opacity-50`}
                     >
                       <X size={14} strokeWidth={2.2} aria-hidden />

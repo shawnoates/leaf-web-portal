@@ -16,7 +16,7 @@ import { Sheet02 } from "@/components/crew/Crew02";
 import { dayLabel, run, timeLabel, type CrewAuth } from "@/lib/crew";
 import { trackMarketingEvent } from "@/components/marketing/analytics";
 
-type Night = { date: string; time: string; free: number | null; known: number | null; birthday?: boolean };
+type Night = { date: string; time: string; free: number | null; known: number | null; birthday?: boolean; added?: boolean; checking?: boolean };
 type Place = { locationId: string; name: string; kind: string | null };
 type Ideas = {
   honoreeId: string;
@@ -33,11 +33,32 @@ type Ideas = {
 const MAX_NIGHTS = 6;
 const MAX_PLACES = 4;
 
-/** Tomorrow, 'YYYY-MM-DD' in the viewer's own time. */
-function tomorrowYmd() {
+/** Today, 'YYYY-MM-DD' in the viewer's own time. */
+function todayYmd() {
   const d = new Date();
-  d.setDate(d.getDate() + 1);
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+const addDays = (ymd: string, n: number) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+const weekdayOf = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * The days to add from, as calendar weeks (Sunday first): tomorrow through
+ * three weeks past the birthday, at least four weeks. Null pads the first week.
+ */
+function calendarWeeks(birthday: string) {
+  const first = addDays(todayYmd(), 1);
+  const lastByBirthday = addDays(birthday, 21);
+  const lastByLength = addDays(first, 27);
+  const last = lastByBirthday > lastByLength ? lastByBirthday : lastByLength;
+  const days: (string | null)[] = Array(weekdayOf(first)).fill(null);
+  for (let d = first; d <= last; d = addDays(d, 1)) days.push(d);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  return weeks;
 }
 
 export default function BirthdayPlanSheet({ auth, birthdayOf, name = null, onClose, onStarted }: {
@@ -52,7 +73,8 @@ export default function BirthdayPlanSheet({ auth, birthdayOf, name = null, onClo
   const [nights, setNights] = useState<Night[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [placesPicked, setPlacesPicked] = useState<string[]>([]);
-  const [adding, setAdding] = useState(false);
+  // The calendar under the nights: tap days to add them (any number), tap again to take them off.
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -75,25 +97,27 @@ export default function BirthdayPlanSheet({ auth, birthdayOf, name = null, onClo
   const toggleNight = (d: string) => setPicked((p) => (p.includes(d) ? p.filter((x) => x !== d) : p.length >= MAX_NIGHTS ? p : [...p, d]));
   const togglePlace = (id: string) => setPlacesPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_PLACES ? p : [...p, id]));
 
-  // + Add a night: who's free then, at the crew's usual time.
-  const addNight = async (date: string) => {
-    if (!ideas || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-    if (nights.some((n) => n.date === date)) {
-      setPicked((p) => (p.includes(date) || p.length >= MAX_NIGHTS ? p : [...p, date]));
+  // A day tapped on the calendar: on the vote (it shows at once; who's free
+  // fills in when Leaf has checked), or off it again.
+  const tapDay = (date: string) => {
+    if (!ideas) return;
+    if (picked.includes(date)) {
+      setPicked((p) => p.filter((x) => x !== date));
+      // One added by hand goes away again; Leaf's own stay as tiles to tap back on.
+      setNights((ns) => ns.filter((n) => n.date !== date || !n.added));
       return;
     }
-    setAdding(true);
-    setError("");
-    try {
-      const r = await run<{ nights: Night[] }>("crewNightsFree", auth, { dates: [date] });
-      const night = r.nights[0] || { date, time: ideas.time, free: null, known: null };
-      setNights((ns) => [...ns, { ...night, birthday: date === ideas.birthday }].sort((a, b) => a.date.localeCompare(b.date)));
-      setPicked((p) => (p.length >= MAX_NIGHTS ? p : [...p, date]));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn\u2019t add that night.");
-    } finally {
-      setAdding(false);
-    }
+    if (picked.length >= MAX_NIGHTS) return;
+    setPicked((p) => [...p, date]);
+    if (nights.some((n) => n.date === date)) return;
+    setNights((ns) => [...ns, { date, time: ideas.time, free: null, known: null, birthday: date === ideas.birthday, added: true, checking: true }]
+      .sort((a, b) => a.date.localeCompare(b.date)));
+    run<{ nights: Night[] }>("crewNightsFree", auth, { dates: [date] })
+      .then((r) => {
+        const n = r.nights[0];
+        setNights((ns) => ns.map((x) => (x.date === date ? { ...x, ...(n ? { time: n.time, free: n.free, known: n.known } : {}), checking: false } : x)));
+      })
+      .catch(() => setNights((ns) => ns.map((x) => (x.date === date ? { ...x, checking: false } : x))));
   };
 
   const start = async () => {
@@ -152,25 +176,55 @@ export default function BirthdayPlanSheet({ auth, birthdayOf, name = null, onClo
                 >
                   <span className="text-[15px] font-semibold">{dayLabel(o.date)}{o.birthday ? " \ud83c\udf82" : ""}</span>
                   <span className="text-[13px] text-fm-muted">
-                    {timeLabel(o.time)}{o.known ? ` \u00b7 ${o.free} of ${o.known} free` : ""}
+                    {timeLabel(o.time)}{o.checking ? " \u00b7 checking\u2026" : o.known ? ` \u00b7 ${o.free} of ${o.known} free` : ""}
                   </span>
                   {on && <Check aria-hidden className="absolute right-3 top-3 h-4 w-4 text-fm-accent" />}
                 </button>
               );
             })}
-            {/* The phone's own date picker, under a tile. */}
-            <label className={`relative flex min-h-[68px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-dashed border-fm-line p-3 text-sm font-semibold text-fm-accent ${picked.length >= MAX_NIGHTS ? "pointer-events-none opacity-40" : ""}`}>
-              {adding ? <Loader2 size={16} aria-label="Adding" className="animate-spin motion-reduce:animate-none" /> : <><Plus size={15} strokeWidth={2.6} aria-hidden /> Add a night</>}
-              <input
-                type="date"
-                aria-label="Add a night"
-                min={tomorrowYmd()}
-                disabled={adding || picked.length >= MAX_NIGHTS}
-                onChange={(e) => { const v = e.target.value; e.target.value = ""; void addNight(v); }}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              />
-            </label>
+            <button
+              type="button"
+              aria-expanded={calendarOpen}
+              onClick={() => setCalendarOpen((v) => !v)}
+              className="flex min-h-[68px] items-center justify-center gap-1.5 rounded-2xl border border-dashed border-fm-line p-3 text-sm font-semibold text-fm-accent"
+            >
+              {calendarOpen ? "Done adding" : <><Plus size={15} strokeWidth={2.6} aria-hidden /> Add nights</>}
+            </button>
           </div>
+
+          {calendarOpen && (
+            <div className="flex flex-col gap-1.5" role="group" aria-label="Add nights">
+              <div className="grid grid-cols-7 gap-1 text-center font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">
+                {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i}>{d}</span>)}
+              </div>
+              {calendarWeeks(ideas.birthday).map((week, w) => (
+                <div key={w} className="grid grid-cols-7 gap-1">
+                  {week.map((d, i) => {
+                    if (!d) return <span key={i} />;
+                    const on = picked.includes(d);
+                    const day = Number(d.slice(8));
+                    const monthStart = day === 1 || (w === 0 && week.findIndex(Boolean) === i);
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={dayLabel(d)}
+                        disabled={!on && picked.length >= MAX_NIGHTS}
+                        onClick={() => tapDay(d)}
+                        className={`relative flex h-11 flex-col items-center justify-center rounded-xl text-[14px] transition disabled:opacity-40 ${on ? "bg-fm-accent font-bold text-fm-canvas" : "bg-fm-card text-fm-ink"} ${d === ideas.birthday && !on ? "ring-1 ring-fm-accent" : ""}`}
+                      >
+                        {monthStart && <span className={`text-[9px] leading-none ${on ? "" : "text-fm-muted"}`}>{MONTHS[Number(d.slice(5, 7)) - 1]}</span>}
+                        <span className="leading-none">{day}</span>
+                        {d === ideas.birthday && <span aria-hidden className="absolute -right-1 -top-1.5 text-[11px]">{"\ud83c\udf82"}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+              <span className="text-[13px] text-fm-muted">{`Tap any days to add them. Up to ${MAX_NIGHTS} nights.`}</span>
+            </div>
+          )}
 
           {ideas.fixedPlace ? (
             <p className="m-0 flex items-center gap-2 text-[15px] text-fm-ink-2">

@@ -239,6 +239,8 @@ export type CycleView = {
   sessionId: string | null;
   hostId: string | null;
   isHost: boolean;
+  /** Who started the round: the dates it came with are theirs to take off. */
+  startedById?: string | null;
   waitingForQuorum: boolean;
   /** false when this member sat the cycle out (their own pace); they can still answer from the page */
   invited?: boolean;
