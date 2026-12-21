@@ -1573,7 +1573,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       {/* A round's full card: the vote, RSVP, the place and the date, what to split. */}
       {sheetRound && (
         <Sheet02
-          title={sheetRound.weekendPlan?.label || (sheetRound.state === "polling" ? "The vote" : sheetRound.venue?.name || (party ? crew.name : `The ${night}`))}
+          title={sheetRound.weekendPlan?.label || (sheetRound.followBatch && sheetRound.options[0]?.label) || (sheetRound.state === "polling" ? "The vote" : sheetRound.venue?.name || (party ? crew.name : `The ${night}`))}
           sub={cycleStatusLine(sheetRound, names)}
           onClose={() => setSheetCycle(null)}
         >
@@ -2465,7 +2465,7 @@ function CycleCard({
               <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name}</h2>
             </a>
           ) : (
-            <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || (partyVote ? `Help pick the ${ev ? "night" : "day"}` : "Picking a place…")}</h2>
+            <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || (c.followBatch && c.options[0]?.label) || (partyVote ? `Help pick the ${ev ? "night" : "day"}` : "Picking a place…")}</h2>
           )}
           {placeUnder && (
             <a href={placeHref || undefined} target={inApp ? undefined : "_blank"} rel="noreferrer" className="mt-0.5 flex w-fit min-w-0 items-start gap-1.5 text-[15px] text-fm-ink hover:underline underline-offset-4">
@@ -2597,7 +2597,9 @@ function CycleCard({
       )}
       {c.state === "picking" && !(partySize !== undefined && c.options.length > 0) && (
         <p className="m-0 text-[15px] text-fm-ink-2">
-          {c.waitingForQuorum
+          {c.followBatch
+            ? `${c.options[0] ? optionLabel(c.options[0]) : "This game"}. It opens for votes shortly.`
+            : c.waitingForQuorum
             ? `${joined} of ${quorum} needed have joined. Leaf starts planning as soon as the rest say IN.`
             : c.placeSuggestion || !isOwner
               ? "Waiting on a place. Once it's in the book, Leaf finds dates that work for everyone."

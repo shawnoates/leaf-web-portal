@@ -421,6 +421,9 @@ export function FollowGamesCard({ rounds, members = [], meId = null, onOpen, onV
                       {voters.length > 4 && <span className="ml-1 text-[11px]">+{voters.length - 4}</span>}
                     </span>
                   ) : on ? <Check size={13} strokeWidth={2.6} aria-hidden /> : null}
+                  {c.fit?.[0] && c.fit[0].known > 0 && (
+                    <span className={`mt-0.5 w-full text-[11px] leading-tight ${on ? "" : "text-fm-muted"}`}>{c.fit[0].free} of {c.fit[0].known} free</span>
+                  )}
                 </button>
               );
             })}

@@ -818,6 +818,7 @@ export async function run<T = unknown>(name: string, auth: CrewAuth, params: Rec
 
 /** Plain-English status for a cycle, used on the crew page and the /me rail. */
 export function cycleStatusLine(c: CycleView, names: Record<string, string>): string {
+  if (c.state === "picking" && c.followBatch) return "Opening for votes shortly";
   if (c.state === "picking") return c.waitingForQuorum ? "Waiting for more people to join" : "Leaf is picking a place";
   if (c.state === "polling") {
     const answered = c.votes ? Object.keys(c.votes).length : 0;
