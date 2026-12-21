@@ -340,6 +340,10 @@ export type BookSpot = {
   upvotes: number;
   upvotedByMe: boolean;
   triedAt: string | { iso: string } | null;
+  /** You've been (a crew night there, or a check-in). triedAt is the crew's: half its members have been. */
+  beenByMe?: boolean;
+  /** How many people have been; null before Leaf kept track per person. */
+  beenCount?: number | null;
   /** Set when the entry came from a dated event (an Eventbrite link, a post with a real date). */
   eventTitle?: string | null;
   eventDate?: string | { iso: string } | null;

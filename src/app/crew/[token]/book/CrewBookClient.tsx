@@ -602,7 +602,10 @@ function SpotItem({ s, busy, act, auth, isOwner }: {
 }) {
   const inApp = useInApp();
   const tried = toDate(s.triedAt);
-  const triedLabel = tried ? `Tried ${tried.toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : null;
+  // The crew's mark (half of it has been) with its date; or just you.
+  const triedLabel = tried
+    ? `${s.beenByMe === false ? "Crew tried" : "Tried"} ${tried.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+    : s.beenByMe ? "You've been" : null;
   // A dated event: its name and day while it's ahead; once passed, a tag and
   // a dimmed row (the server has already moved it to the bottom).
   const eventLabel = s.eventPassed

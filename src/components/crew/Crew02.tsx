@@ -778,10 +778,12 @@ export function BookStrip({ book, happenings, total, auth, inApp, dragSource }: 
   dragSource?: (s: BookSpot) => Record<string, unknown> | null;
 }) {
   const when = (b: BookSpot) => toDate(b.addedAt ?? null)?.getTime() ?? 0;
+  // You've been (older places, before Leaf kept track per person: the crew's mark).
+  const been = (b: BookSpot) => b.beenByMe ?? Boolean(b.triedAt);
   const all = [...book, ...happenings.filter((h) => !book.some((b) => b.spotId === h.spotId))]
     .map((b, i) => ({ b, i }))
-    // Places the crew hasn't been yet first (a night there sets triedAt), then the newest.
-    .sort((x, y) => (Number(Boolean(x.b.triedAt)) - Number(Boolean(y.b.triedAt))) || (when(y.b) - when(x.b)) || (x.i - y.i))
+    // Places the crew hasn't been yet first (triedAt: half the crew has been), then ones you haven't, then the newest.
+    .sort((x, y) => (Number(Boolean(x.b.triedAt)) - Number(Boolean(y.b.triedAt))) || (Number(been(x.b)) - Number(been(y.b))) || (when(y.b) - when(x.b)) || (x.i - y.i))
     .map((x) => x.b)
     .slice(0, 10);
   const isHappening = (b: BookSpot) => Boolean(b.kind && b.kind !== "place") || happenings.some((h) => h.spotId === b.spotId);
@@ -813,8 +815,8 @@ export function BookStrip({ book, happenings, total, auth, inApp, dragSource }: 
                   locationId={s.locationId}
                   fallback={<span aria-hidden className="absolute bottom-2 left-3 font-fm-serif text-[40px] leading-[0.8] text-fm-line">{(s.plan?.title || s.name).charAt(0)}</span>}
                 />
-                {s.triedAt && !isHappening(s) && (
-                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-fm-canvas/85 px-1.5 py-0.5 font-fm-mono text-[9px] font-bold uppercase tracking-[0.06em] text-fm-ink-2"><Check size={10} strokeWidth={3} aria-hidden /> Been</span>
+                {(been(s) || s.triedAt) && !isHappening(s) && (
+                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-fm-canvas/85 px-1.5 py-0.5 font-fm-mono text-[9px] font-bold uppercase tracking-[0.06em] text-fm-ink-2"><Check size={10} strokeWidth={3} aria-hidden /> {been(s) ? "Been" : "Crew's been"}</span>
                 )}
                 {isHappening(s) && (
                   <span className="absolute left-2 top-2 rounded-md bg-[#FEF3C7] px-1.5 py-0.5 font-fm-mono text-[9px] font-bold uppercase tracking-[0.06em] text-[#92400E]">Happening</span>
