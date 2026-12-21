@@ -7244,10 +7244,12 @@ export default function OrgCalendarClient() {
                       {selectedEvent.guests.map((g, i) => (
                         <li key={i} className="flex items-center gap-2 min-w-0">
                           <GuestFace guest={g} className="h-7 w-7 flex-shrink-0" />
-                          <span className="text-sm text-zinc-800 truncate">
-                            {g.name}
-                            {g.isYou ? <span className="text-zinc-400"> · you</span> : g.isHost ? <span className="text-zinc-400"> · host</span> : null}
-                          </span>
+                          {/* The name gives way before its tag does: "Shawn O. · you"
+                              cut to "Shawn O. …" hid the one word that mattered. */}
+                          <span className="text-sm text-zinc-800 truncate">{g.name}</span>
+                          {(g.isYou || g.isHost) && (
+                            <span className="text-sm text-zinc-400 flex-shrink-0 -ml-1">· {g.isYou ? "you" : "host"}</span>
+                          )}
                         </li>
                       ))}
                     </ul>
