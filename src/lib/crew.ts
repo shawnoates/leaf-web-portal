@@ -446,6 +446,8 @@ export type CrewPage = {
     bookThemes?: { label: string; count: number }[];
     /** A member's birthday around the next night, as a theme idea ("Shawn's Birthday Celebration", "Sat, Nov 8"). */
     birthdayThemes?: { userId: string; label: string; date: string }[];
+    /** Someone else's birthday in the next four weeks the crew isn't planning yet: "Plan Micah's birthday" (BirthdayPlanSheet). */
+    birthdaysSoon?: { userId: string; name: string; date: string }[];
     /** When Leaf starts the next round on its own (recurring crews that are on). */
     nextRoundAt?: string | null;
     /** The next few nights on the crew's rhythm (server crew-lineup.js); null for one-time, trigger-only and party crews. */

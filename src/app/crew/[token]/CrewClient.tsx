@@ -28,6 +28,7 @@ import {
 import { LeafPerks } from "@/components/crew/LeafPerks";
 import ProposeNight from "@/components/crew/ProposeNight";
 import StartCrewForm from "@/components/crew/StartCrewForm";
+import BirthdayPlanSheet from "@/components/crew/BirthdayPlanSheet";
 import { AddGame, MAX_GAMES } from "@/components/crew/ScheduleGames";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
@@ -52,7 +53,7 @@ import { FriendModeSwitch } from "@/components/crew/FriendModeGlyphs";
 import {
   type EventMatch,
   type MeetupOffer,
-  RHYTHM_LABELS, crewHref, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
+  RHYTHM_LABELS, crewHref, dayLabel, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
   type BookSpot, type CrewPlaceDeal, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
   type CrewAddOn, type CrewSplit, type LastNight, type QuickQuestion, type CrewAnswer,
 } from "@/lib/crew";
@@ -183,6 +184,18 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     setProposeVenue(spot ? { name: spot.name, address: spot.address || "", placeId: spot.placeId, locationId: spot.locationId } : null);
     setProposeDeal(null);
     setProposing(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // "Plan Micah's birthday": Home's birthday card opens it (?birthday=<their id>),
+  // and so does the card below. Once; the URL is cleaned.
+  const [birthdayFor, setBirthdayFor] = useState<string | null>(null);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("birthday");
+    if (!id) return;
+    url.searchParams.delete("birthday");
+    window.history.replaceState(null, "", url.toString());
+    if (/^[A-Za-z0-9]{6,20}$/.test(id) && me.status === "in") setBirthdayFor(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const inApp = useInApp();
@@ -754,8 +767,26 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
     const isOwn = hit === own;
     return { text: hit.deal.text, detail: hit.deal.detail, source: hit.deal.source, missed: hit.missed, how: isOwn ? "Their regular deal. Nothing to book, just go." : "Nothing to do. Just go." };
   };
+  // A member's birthday coming up that the crew isn't planning yet.
+  const bdaySoon = !party && me.status === "in" ? (crew.birthdaysSoon || [])[0] : undefined;
+  const birthdayCard = bdaySoon ? (
+    <section key={`bday-${bdaySoon.userId}`} className="flex w-full items-center gap-4 rounded-[24px] border border-fm-line bg-fm-card p-5">
+      <div className="min-w-0 flex-1">
+        <Eyebrow>{`\ud83c\udf82 ${dayLabel(bdaySoon.date)}`}</Eyebrow>
+        <h2 className="m-0 mt-1 font-fm-serif text-[26px] font-normal leading-[1.05]">{`${bdaySoon.name}\u2019s birthday`}</h2>
+      </div>
+      <button
+        type="button"
+        onClick={() => setBirthdayFor(bdaySoon.userId)}
+        className="flex h-11 shrink-0 items-center justify-center rounded-full bg-fm-accent px-5 text-[15px] font-bold text-fm-canvas transition hover:brightness-105"
+      >
+        Plan it
+      </button>
+    </section>
+  ) : null;
   const upNext = [
     directionCard,
+    birthdayCard,
     lastOneTimeCard,
     ...timeline.map((t) => {
       if ("week" in t) {
@@ -1722,6 +1753,16 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             onDone={async () => { setProposing(false); await reload(); }}
           />
         </Sheet02>
+      )}
+
+      {/* Plan a member's birthday: the nights most of the crew is free, then the vote. */}
+      {birthdayFor && (
+        <BirthdayPlanSheet
+          auth={auth}
+          birthdayOf={birthdayFor}
+          onClose={() => setBirthdayFor(null)}
+          onStarted={async () => { setBirthdayFor(null); await reload(); }}
+        />
       )}
 
       {/* What's next for this crew: the Start a crew questions, then its name. Everyone else hears it. */}
