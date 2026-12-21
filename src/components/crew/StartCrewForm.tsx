@@ -714,9 +714,8 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               <span className="border-t border-fm-line-dim pt-2 text-[15px] font-bold text-fm-ink">{atBar ? "At a bar near you" : arena && isTeam ? `At ${arena}` : "At the venue"}</span>
             </div>
           )}
-          <p className="m-0 text-sm leading-relaxed text-fm-ink-2">
-            Everyone in the crew gets a note with what&rsquo;s next. They stay in, or they can leave. Leaf starts planning right away.
-            {repurpose?.takesOver && " You\u2019ll be the crew\u2019s organizer, so Leaf asks you to book the nights."}
+          <p className="m-0 text-sm text-fm-ink-2">
+            Everyone gets a note and can stay or leave.{repurpose?.takesOver && " You\u2019ll organize it."}
           </p>
         </>
       )}
