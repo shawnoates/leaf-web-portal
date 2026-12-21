@@ -65,7 +65,7 @@ export default function AddGuestForm({
     "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900";
 
   return (
-    <form onSubmit={submit} className="border-t border-zinc-100 px-3.5 py-3 space-y-2.5">
+    <form onSubmit={submit} className="space-y-2.5">
       <p className="text-xs text-zinc-500">
         For someone who told you they&apos;re coming. They get a confirmed spot and one text saying you added them.
       </p>

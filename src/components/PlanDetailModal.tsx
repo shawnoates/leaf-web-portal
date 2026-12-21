@@ -1392,15 +1392,6 @@ export default function PlanDetailModal({
                   >
                     <RefreshCw className={`w-4 h-4 ${planRsvpsLoading ? "animate-spin" : ""}`} />
                   </button>
-                  {canInvite && !addingGuest && (
-                    <button
-                      type="button"
-                      onClick={() => setAddingGuest(true)}
-                      className={`h-8 px-3 rounded-lg border border-zinc-200 text-zinc-700 text-[13px] font-medium inline-flex items-center hover:bg-zinc-50 ${FOCUS_RING}`}
-                    >
-                      Add guest
-                    </button>
-                  )}
                   {sharingPhones.length > 0 && (
                     <a
                       href={messageAllHref}
@@ -1412,16 +1403,6 @@ export default function PlanDetailModal({
                   )}
                 </div>
               </div>
-              {addingGuest && (
-                <AddGuestForm
-                  eventGroupId={plan.objectId}
-                  onAdded={() => {
-                    setPlanRsvpsRefreshTick((n) => n + 1);
-                    onChanged();
-                  }}
-                  onClose={() => setAddingGuest(false)}
-                />
-              )}
               {planRsvpsError && (
                 <div className="mx-3.5 mb-3 border border-red-200 bg-red-50 text-red-700 rounded-lg px-3 py-2 text-xs">
                   Couldn&apos;t load attendees: {planRsvpsError}
@@ -1509,6 +1490,36 @@ export default function PlanDetailModal({
                         {linkCopied ? "Copied" : "Copy"}
                       </span>
                     </button>
+                  </div>
+                  {/* Third way the list grows: the host enters someone who said
+                      yes in person. Down here with the other two, not in the
+                      header, which only has room for the count and two buttons. */}
+                  <div className="mt-3 pt-3 border-t border-zinc-100">
+                    {addingGuest ? (
+                      <>
+                        <p className="text-xs font-semibold text-zinc-900 mb-2">Add someone yourself</p>
+                        <AddGuestForm
+                          eventGroupId={plan.objectId}
+                          onAdded={() => {
+                            setPlanRsvpsRefreshTick((n) => n + 1);
+                            onChanged();
+                          }}
+                          onClose={() => setAddingGuest(false)}
+                        />
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setAddingGuest(true)}
+                        className={`w-full flex items-center justify-between gap-3 rounded-lg text-left ${FOCUS_RING}`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-zinc-900">Or add someone yourself</span>
+                          <span className="block text-xs text-zinc-500">They said yes in person. They get a confirmed spot and a text.</span>
+                        </span>
+                        <UserPlus className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden />
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
