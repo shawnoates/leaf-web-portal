@@ -167,6 +167,23 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   // Plan it on a deal: what Add a plan is filled in with.
   const [proposeDeal, setProposeDeal] = useState<{ place: string; name: string; text: string; when: string | null; days: number[] | null; dates: string[]; time: string | null; freeBy: Record<string, { free: number; known: number }> | null; checking: boolean } | null>(null);
   const [proposeVenue, setProposeVenue] = useState<{ name: string; address: string; placeId: string | null; locationId: string | null } | null>(null);
+  // From Home's birthday card: ?propose=<date>&spot=<locationId> opens Add a plan
+  // on the birthday with the crew's dinner spot picked. Once; the URL is cleaned.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const date = url.searchParams.get("propose");
+    if (!date) return;
+    const spotId = url.searchParams.get("spot");
+    ["propose", "spot", "time"].forEach((k) => url.searchParams.delete(k));
+    window.history.replaceState(null, "", url.toString());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || crew.enabled === false || me.status !== "in") return;
+    const spot = spotId ? (book || []).find((b) => b.locationId === spotId && !b.needsPlace) : null;
+    setProposeDate(date);
+    setProposeVenue(spot ? { name: spot.name, address: spot.address || "", placeId: spot.placeId, locationId: spot.locationId } : null);
+    setProposeDeal(null);
+    setProposing(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const inApp = useInApp();
   const [confirmLeave, setConfirmLeave] = useState(false);
   // Whoever started a crew deletes it rather than leaving it.
