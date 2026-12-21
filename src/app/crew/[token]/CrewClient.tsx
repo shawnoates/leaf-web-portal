@@ -779,7 +779,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       // eslint-disable-next-line @next/next/no-img-element
       photo={bdayPhoto ? <span className="relative flex h-full w-full items-center justify-center overflow-hidden"><img src={bdayPhoto} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl" /><img src={bdayPhoto} alt="" className="relative h-[72px] w-[72px] rounded-full object-cover ring-2 ring-fm-accent" /></span> : undefined}
       title={`${bdaySoon.name}\u2019s birthday`}
-      sub="Pick nights you\u2019re all free. The crew votes."
+      sub={"Pick nights you\u2019re all free. The crew votes."}
       action="Plan it"
       needsYou
       onOpen={() => setBirthdayFor(bdaySoon.userId)}
