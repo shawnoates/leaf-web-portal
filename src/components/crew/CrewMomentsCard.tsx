@@ -397,6 +397,8 @@ function OrderRow({ o, busy, auth, call }: {
   const who = o.mine ? "You" : first(o.orderedBy.name);
   const status = o.status === "setup" ? "Set up ✓" : "Leaf is setting it up";
   const people = o.people || [];
+  // Cancel asks right here: window.confirm is always false in the app's web view.
+  const [confirmCancel, setConfirmCancel] = useState(false);
   return (
     <li className="flex flex-col gap-2 rounded-2xl border border-fm-line-dim bg-fm-card p-3">
       <div className="flex items-start gap-3">
@@ -459,12 +461,26 @@ function OrderRow({ o, busy, auth, call }: {
         </div>
       )}
 
-      {o.canCancel && (
-        <button type="button" className="self-start text-xs text-fm-muted underline" disabled={busy !== null}
-          onClick={() => { if (window.confirm(`Cancel ${o.label}? You get ${money(o.cents)} back.`)) void call(`x-${o.id}`, "cancelCrewMoment", { id: o.id }); }}>
+      {o.canCancel && (confirmCancel ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-fm-line-dim p-3">
+          <span className="text-sm">{`Cancel ${o.label}? You get ${money(o.cents)} back.`}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => { setConfirmCancel(false); void call(`x-${o.id}`, "cancelCrewMoment", { id: o.id }); }}
+              className="h-10 rounded-full bg-fm-danger px-4 text-sm font-semibold text-fm-canvas disabled:opacity-60"
+            >
+              {busy === `x-${o.id}` ? "Cancelling\u2026" : "Yes, cancel it"}
+            </button>
+            <button type="button" onClick={() => setConfirmCancel(false)} className="h-10 rounded-full px-3 text-sm font-medium text-fm-ink-2">Keep it</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="self-start text-xs text-fm-muted underline" disabled={busy !== null} onClick={() => setConfirmCancel(true)}>
           Cancel and refund
         </button>
-      )}
+      ))}
     </li>
   );
 }
