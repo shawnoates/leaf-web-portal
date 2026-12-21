@@ -792,6 +792,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           <FollowGamesCard
             key={`games-${c.cycleId}`}
             rounds={batch}
+            members={members}
             meId={me.userId}
             onOpen={(id) => setSheetCycle(id)}
             onVote={c.invited !== false && me.status === "in" ? (cycleId, going) => run("crewVote", auth, { cycleId, options: going ? [0] : [] }) : undefined}
