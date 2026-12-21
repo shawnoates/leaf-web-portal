@@ -79,6 +79,8 @@ const choiceOn = "border-fm-accent bg-fm-card ring-1 ring-fm-accent";
 const choiceOff = "border-fm-line bg-fm-surface hover:border-fm-ink-2";
 
 const todayYmd = () => new Date().toLocaleDateString("en-CA");
+/** Friday through Sunday, the same as the server's weekends (crew-follow.js onRuleDays). */
+const isWeekend = (ymd: string) => [5, 6, 0].includes(new Date(`${ymd}T12:00:00Z`).getUTCDay());
 const daysFrom = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
 /** "Wed 12/23" */
 const dayLabel = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric", timeZone: "UTC" }).replace(",", "");
@@ -130,6 +132,8 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
   const [looking, setLooking] = useState(false);
   const lookup = useRef(0);
   const [side, setSide] = useState<"home" | "all">("home");
+  // "Weekends": only the dates Friday through Sunday (the server keeps it on the rule).
+  const [onDays, setOnDays] = useState<"any" | "weekend">("any");
   const [mode, setMode] = useState<FollowMode>("vote");
   const [picked, setPicked] = useState<string[]>([]);
   const [watchAt, setWatchAt] = useState<"game" | "bar">("game");
@@ -164,7 +168,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
   const canTakeTurns = kind === "regular" && !samePlace;
 
   // What's followed: its dates as the crew sees them (home games only, unless all).
-  const dates = useMemo(() => (found?.games || []).filter((g) => !isTeam || side === "all" || g.home), [found, isTeam, side]);
+  const dates = useMemo(() => (found?.games || []).filter((g) => (!isTeam || side === "all" || g.home) && (onDays === "any" || isWeekend(g.date))), [found, isTeam, side, onDays]);
   const homeLeft = (found?.games || []).filter((g) => g.home).length;
   const noun = isTeam ? (side === "home" ? "home game" : "game") : "date";
   const savedQuery = isTeam && found?.short ? `${found.short} ${side === "home" ? "home games" : "games"}` : followQuery.trim();
@@ -195,6 +199,8 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
         if (n !== lookup.current) return;
         setFound(r);
         setSide(r.side === "away" || (r.side === "all" && /\ball\b/i.test(q)) ? "all" : "home");
+        // "76ers games on the weekend": start on Weekends.
+        setOnDays(/\bweekends?\b/i.test(q) ? "weekend" : "any");
         setPicked([]);
       } catch (e) {
         if (n === lookup.current) { setFound(null); setError(e instanceof Error ? e.message : "Couldn't look that up."); }
@@ -257,7 +263,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
     setBusy(true); setError("");
     try {
       const follow = kind === "follow"
-        ? { kind: "event", query: savedQuery, mode, where: atBar ? "bar" : "game", ...(mode === "picked" ? { picked } : {}) }
+        ? { kind: "event", query: savedQuery, mode, where: atBar ? "bar" : "game", ...(mode === "picked" ? { picked } : {}), ...(onDays === "weekend" ? { days: "weekend" } : {}) }
         : null;
       // What the crew is for, and where: the same for a new crew and a new direction.
       const setup = {
@@ -518,6 +524,15 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
                   ))}
                 </div>
               )}
+              <div className="flex gap-1 rounded-xl bg-fm-canvas p-1" role="radiogroup" aria-label="Which days">
+                {([["any", "Any day"], ["weekend", "Weekends"]] as const).map(([d, label]) => (
+                  <button key={d} type="button" role="radio" aria-checked={onDays === d} onClick={() => { setOnDays(d); setPicked([]); }}
+                    className={`h-11 flex-1 rounded-lg text-sm font-semibold transition ${onDays === d ? "bg-fm-accent text-fm-canvas" : "text-fm-muted hover:text-fm-ink"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {onDays === "weekend" && <span className="-mt-1 text-[12px] text-fm-muted">Friday through Sunday.</span>}
               <div className="flex flex-col">
                 <span className="font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">Next {noun}s</span>
                 <ul className="m-0 list-none p-0">
@@ -543,7 +558,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
         <>
           <div className="flex flex-col gap-1">
             <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-tight">How many {isTeam ? "games" : "dates"}?</h2>
-            <p className="m-0 text-sm text-fm-ink-2">{isTeam && side === "home" ? `${homeLeft} home games left.` : `${dates.length} coming up.`} Pick how the crew goes.</p>
+            <p className="m-0 text-sm text-fm-ink-2">{isTeam && side === "home" ? `${onDays === "weekend" ? `${dates.length} weekend home games` : `${homeLeft} home games`} left.` : `${dates.length} ${onDays === "weekend" ? "on weekends" : "coming up"}.`} Pick how the crew goes.</p>
           </div>
           <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="How many">
             {([
@@ -689,7 +704,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               <span className="pb-2 font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">Your crew</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink first:border-t-0">{savedQuery}</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink">
-                {mode === "vote" ? "About one a month, by vote" : mode === "each" ? `Every ${noun}, a week ahead` : `${picked.length} ${noun}${picked.length === 1 ? "" : "s"} picked`}
+                {mode === "vote" ? `About one a month${onDays === "weekend" ? " on weekends" : ""}, by vote` : mode === "each" ? `Every ${onDays === "weekend" ? "weekend " : ""}${noun}, a week ahead` : `${picked.length} ${noun}${picked.length === 1 ? "" : "s"} picked`}
               </span>
               <span className="border-t border-fm-line-dim pt-2 text-[15px] font-bold text-fm-ink">{atBar ? "At a bar near you" : arena && isTeam ? `At ${arena}` : "At the venue"}</span>
             </div>
@@ -709,7 +724,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               <span className="pb-2 font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">What&rsquo;s next</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink first:border-t-0">{savedQuery}</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink">
-                {mode === "vote" ? "About one a month, by vote" : mode === "each" ? `Every ${noun}, a week ahead` : `${picked.length} ${noun}${picked.length === 1 ? "" : "s"} picked`}
+                {mode === "vote" ? `About one a month${onDays === "weekend" ? " on weekends" : ""}, by vote` : mode === "each" ? `Every ${onDays === "weekend" ? "weekend " : ""}${noun}, a week ahead` : `${picked.length} ${noun}${picked.length === 1 ? "" : "s"} picked`}
               </span>
               <span className="border-t border-fm-line-dim pt-2 text-[15px] font-bold text-fm-ink">{atBar ? "At a bar near you" : arena && isTeam ? `At ${arena}` : "At the venue"}</span>
             </div>
