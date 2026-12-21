@@ -913,7 +913,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             )}
           </div>
 
-          {crew.joinedCount < crew.quorum && (
+          {/* A round already out (a team's or a show's date doesn't wait for people to join): nothing to wait on. */}
+          {crew.joinedCount < crew.quorum && !rounds.length && (
             <p className="m-0 text-sm text-fm-ink-2">
               {party ? "Leaf sends the vote as soon as someone joins." : `Waiting on ${crew.quorum - crew.joinedCount} more to join before Leaf plans the first ${night}.`}
             </p>
