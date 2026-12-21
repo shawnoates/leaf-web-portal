@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import VenueSearch from "@/components/VenueSearch";
 import { processImageFile, IMAGE_ACCEPT } from "@/lib/image-utils";
 import { detectCity } from "@/lib/detectCity";
@@ -260,9 +261,18 @@ export default function NewPlanModal({
   }, []);
 
   const dirty = !!(prompt.trim() || title.trim() || date || venueQuery.trim() || description.trim());
-  const requestClose = useCallback(() => {
+  // Leaf's own dialog: window.confirm is always false in the app's web view.
+  // One at a time (Escape reaches both this modal and the dialog).
+  const asking = useRef(false);
+  const requestClose = useCallback(async () => {
     if (created) { onClose(); return; }
-    if (dirty && !window.confirm("Discard this plan?")) return;
+    if (dirty) {
+      if (asking.current) return;
+      asking.current = true;
+      const ok = await confirmDialog("Discard this plan?", { yes: "Discard", no: "Keep editing", danger: true });
+      asking.current = false;
+      if (!ok) return;
+    }
     onClose();
   }, [created, dirty, onClose]);
 

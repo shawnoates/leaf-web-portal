@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Heart, Repeat } from "lucide-react";
 import { outingAbout } from "@/components/ClubNeighborPrice";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import { inviteCodeFor } from "@/lib/plan-invite";
 import P2pPayCard from "@/components/P2pPayCard";
 import { collectsMoney, type P2pSplitSummary } from "@/lib/p2p";
@@ -1750,7 +1751,7 @@ function useHostingAsks(series: SeriesInvite[], hosts: HostInvite[], onRefresh: 
       window.alert(e instanceof Error ? e.message : "Something went wrong.");
     } finally { setBusy(null); }
   };
-  const no = (what: string) => window.confirm(`Say no to hosting ${what}? The organizer will ask someone else.`);
+  const no = (what: string) => confirmDialog(`Say no to hosting ${what}? The organizer will ask someone else.`, { yes: "Say no", no: "Go back" });
   const rows: NeedsRow[] = [
     ...series.filter((v) => !done.has(`s-${v.seriesId}`)).map((v) => {
       const key = `s-${v.seriesId}`;
@@ -1764,7 +1765,7 @@ function useHostingAsks(series: SeriesInvite[], hosts: HostInvite[], onRefresh: 
             if (res?.needsDetails) { window.location.assign(`/series/${v.seriesId}`); return true; }
           })}>Yes</button>
           <button className="row-btn ghost" disabled={!!busy} onClick={() => setOpenSeries(openSeries === v.seriesId ? null : v.seriesId)}>Other time</button>
-          <button className="row-btn ghost" disabled={!!busy} onClick={() => { if (no(v.title)) void answer(key, async () => { await Parse.Cloud.run("respondToSeriesInvite", { seriesId: v.seriesId, accept: false }); }); }}>No</button>
+          <button className="row-btn ghost" disabled={!!busy} onClick={async () => { if (await no(v.title)) void answer(key, async () => { await Parse.Cloud.run("respondToSeriesInvite", { seriesId: v.seriesId, accept: false }); }); }}>No</button>
         </>,
       };
     }),
@@ -1780,7 +1781,7 @@ function useHostingAsks(series: SeriesInvite[], hosts: HostInvite[], onRefresh: 
             if (res?.hostNotificationId) { window.location.assign(`/t/${res.hostNotificationId}?hello=1`); return true; }
             if (res?.eventGroupId) { window.location.assign(`/p/${res.eventGroupId}`); return true; }
           })}>Yes</button>
-          <button className="row-btn ghost" disabled={!!busy} onClick={() => { if (no(h.title)) void answer(key, async () => { await Parse.Cloud.run("respondToIdeaHostInvite", { ideaId: h.ideaId, accept: false }); }); }}>No</button>
+          <button className="row-btn ghost" disabled={!!busy} onClick={async () => { if (await no(h.title)) void answer(key, async () => { await Parse.Cloud.run("respondToIdeaHostInvite", { ideaId: h.ideaId, accept: false }); }); }}>No</button>
         </>,
       };
     }),
