@@ -32,6 +32,7 @@ import FittedImage from "./FittedImage";
 import FriendInviteCard from "./FriendInviteCard";
 import CopyHostLinkButton from "./CopyHostLinkButton";
 import TextFriendsDrawer from "./dashboard/TextFriendsDrawer";
+import AddGuestForm from "./dashboard/AddGuestForm";
 import PlanPaymentsProgress, { type P2pRosterSummary } from "./dashboard/PlanPaymentsProgress";
 import PlanDonationCard from "./PlanDonationCard";
 
@@ -204,6 +205,8 @@ export default function PlanDetailModal({
   const [planRsvpsLoading, setPlanRsvpsLoading] = useState(false);
   const [planRsvpsError, setPlanRsvpsError] = useState<string | null>(null);
   const [planRsvpsRefreshTick, setPlanRsvpsRefreshTick] = useState(0);
+  // "Add guest": the host enters someone who said yes in person (AddGuestForm).
+  const [addingGuest, setAddingGuest] = useState(false);
   // The plan's event link (Partiful, Luma, Eventbrite, ...). A host can add
   // one to a live plan, change it or take it off (setPlanExternalEvent); the
   // new value shows here at once, without waiting for the parent to refetch.
@@ -1389,6 +1392,15 @@ export default function PlanDetailModal({
                   >
                     <RefreshCw className={`w-4 h-4 ${planRsvpsLoading ? "animate-spin" : ""}`} />
                   </button>
+                  {canInvite && !addingGuest && (
+                    <button
+                      type="button"
+                      onClick={() => setAddingGuest(true)}
+                      className={`h-8 px-3 rounded-lg border border-zinc-200 text-zinc-700 text-[13px] font-medium inline-flex items-center hover:bg-zinc-50 ${FOCUS_RING}`}
+                    >
+                      Add guest
+                    </button>
+                  )}
                   {sharingPhones.length > 0 && (
                     <a
                       href={messageAllHref}
@@ -1400,6 +1412,16 @@ export default function PlanDetailModal({
                   )}
                 </div>
               </div>
+              {addingGuest && (
+                <AddGuestForm
+                  eventGroupId={plan.objectId}
+                  onAdded={() => {
+                    setPlanRsvpsRefreshTick((n) => n + 1);
+                    onChanged();
+                  }}
+                  onClose={() => setAddingGuest(false)}
+                />
+              )}
               {planRsvpsError && (
                 <div className="mx-3.5 mb-3 border border-red-200 bg-red-50 text-red-700 rounded-lg px-3 py-2 text-xs">
                   Couldn&apos;t load attendees: {planRsvpsError}
