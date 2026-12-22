@@ -33,7 +33,7 @@ import {
 import s from "./birthday.module.css";
 import CountdownPill from "@/components/crew/CountdownPill";
 import PartyPicksMap from "./PartyPicksMap";
-import AreaSuggest from "./AreaSuggest";
+import AreaSuggest from "@/components/crew/AreaSuggest";
 import HoldInvites, { FAR_PARTY_DAYS } from "./HoldInvites";
 import InviteByLeaf from "./InviteByLeaf";
 
@@ -735,6 +735,7 @@ export default function BirthdayClient({ variant = "default", weekend: startWeek
               <div className="flex flex-col gap-2">
                 <span className={label} id="area-label">Where do you want to celebrate?</span>
                 <AreaSuggest
+                  labelledBy="area-label"
                   inputRef={areaRef}
                   className={`${field} pl-11`}
                   value={areaText}

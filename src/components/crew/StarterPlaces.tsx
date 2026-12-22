@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, LocateFixed, MapPin, Star } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import VenueSearch from "@/components/VenueSearch";
+import AreaSuggest from "@/components/crew/AreaSuggest";
 
 export type StarterPlace = { placeId: string; name: string; address: string | null; lat: number | null; lng: number | null };
 export type StarterArea = { lat: number; lng: number; label: string | null };
@@ -86,10 +87,10 @@ export default function StarterPlaces({ crewName, picked, onPicked, onKinds, onA
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     );
   };
-  const findArea = async () => {
-    if (areaText.trim().length < 2) return;
+  const findArea = async (named = areaText) => {
+    if (named.trim().length < 2) return;
     setNote("");
-    const r = await ask({ kinds: kinds || [], area: areaText.trim() }).catch(() => null);
+    const r = await ask({ kinds: kinds || [], area: named.trim() }).catch(() => null);
     if (r?.center) setArea(r.center);
     else setNote("Couldn't find that area. Try a neighborhood and city.");
   };
@@ -120,7 +121,7 @@ export default function StarterPlaces({ crewName, picked, onPicked, onKinds, onA
           <div className="flex h-11 items-center gap-2 rounded-full border border-fm-line bg-fm-canvas px-4 text-[15px]">
             <MapPin size={16} className="shrink-0 text-fm-accent" aria-hidden />
             <span className="min-w-0 flex-1 truncate">{center.label || "Near you"}</span>
-            <button type="button" className="text-xs text-fm-muted underline" onClick={() => { setArea(null); setList(null); }}>Change</button>
+            <button type="button" className="text-xs text-fm-muted underline" onClick={() => { setArea(null); setList(null); setAreaText(""); }}>Change</button>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
@@ -128,7 +129,18 @@ export default function StarterPlaces({ crewName, picked, onPicked, onKinds, onA
               <LocateFixed size={16} aria-hidden /> Use my location
             </button>
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void findArea(); }}>
-              <input className={field} value={areaText} onChange={(e) => setAreaText(e.target.value)} placeholder="Or a neighborhood, like Fort Greene" aria-label="Neighborhood or area" />
+              <div className="min-w-0 flex-1">
+                <AreaSuggest
+                  className={`${field} w-full`}
+                  value={areaText}
+                  onType={setAreaText}
+                  onPick={(p) => { setNote(""); setArea(p); }}
+                  onMiss={(name) => void findArea(name)}
+                  placeholder="Or a neighborhood, like Fort Greene"
+                  label="Neighborhood or area"
+                  icon={false}
+                />
+              </div>
               <button type="submit" disabled={areaText.trim().length < 2} className="h-11 shrink-0 rounded-full bg-fm-ink px-4 text-sm font-bold text-fm-canvas disabled:opacity-50">Go</button>
             </form>
           </div>

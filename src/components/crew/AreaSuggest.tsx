@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * The "Where do you want to celebrate?" box: typed text plus Google's
- * neighborhood / city suggestions under it (Dec 15, 2026: it was plain text,
- * so nothing came up while typing). Picking one hands back its coordinates,
+ * A "where?" box (/birthday, Start a crew): typed text plus Google's
+ * neighborhood / city suggestions under it. Picking one hands back its coordinates,
  * so the picks search where they meant; typing without picking still works
  * (the server geocodes the text, as before).
  */
@@ -16,13 +15,20 @@ type Prediction = google.maps.places.AutocompletePrediction;
 // The ads run in NYC: lean the suggestions there (not a hard limit).
 const NYC = { lat: 40.7128, lng: -74.006 };
 
-export default function AreaSuggest({ value, onType, onPick, inputRef, className, placeholder }: {
+export default function AreaSuggest({ value, onType, onPick, onMiss, inputRef, className, placeholder, label, labelledBy, icon = true }: {
   value: string;
   onType: (text: string) => void;
   onPick: (place: { label: string; lat: number; lng: number }) => void;
+  /** Google had no point for the one picked: its full name, to look up instead. */
+  onMiss?: (name: string) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
   className: string;
   placeholder: string;
+  /** The box's name for screen readers: its own, or the id of the text that names it. */
+  label?: string;
+  labelledBy?: string;
+  /** The pin inside the box (leave room for it: pl-11). */
+  icon?: boolean;
 }) {
   const [list, setList] = useState<Prediction[]>([]);
   const [open, setOpen] = useState(false);
@@ -59,6 +65,8 @@ export default function AreaSuggest({ value, onType, onPick, inputRef, className
 
   const pick = (p: Prediction) => {
     const label = p.structured_formatting?.main_text || p.description;
+    if (timer.current) clearTimeout(timer.current);
+    asked.current = "";
     onType(label);
     setList([]); setOpen(false);
     const g = window.google?.maps;
@@ -69,13 +77,14 @@ export default function AreaSuggest({ value, onType, onPick, inputRef, className
         token.current = null; // a pick ends the session (Google bills it as one)
         const loc = status === g.places.PlacesServiceStatus.OK ? place?.geometry?.location : null;
         if (loc) onPick({ label, lat: loc.lat(), lng: loc.lng() });
+        else onMiss?.(p.description);
       },
     );
   };
 
   return (
     <span className="relative block">
-      <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />
+      {icon && <MapPin size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fm-accent" aria-hidden />}
       <input
         ref={inputRef}
         className={className}
@@ -96,7 +105,8 @@ export default function AreaSuggest({ value, onType, onPick, inputRef, className
         role="combobox"
         aria-expanded={open}
         aria-autocomplete="list"
-        aria-labelledby="area-label"
+        aria-label={label}
+        aria-labelledby={labelledBy}
       />
       {open && list.length > 0 && (
         <ul role="listbox" className="absolute inset-x-0 top-full z-30 m-0 mt-1.5 list-none overflow-hidden rounded-2xl border border-fm-line bg-fm-surface p-1 shadow-xl">
