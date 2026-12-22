@@ -12,9 +12,10 @@ import Link from "next/link";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { Avatar, Eyebrow, Mono, SectionTitle } from "@/components/crew/CrewShell";
 import PlacePhoto from "@/components/crew/PlacePhoto";
+import { MAX_GAMES } from "@/components/crew/ScheduleGames";
 import { PhotoStrip, type CrewNight } from "@/components/crew/CrewPhotos";
 import {
-  crewHref, cycleIsEvening, dayParts, optionLabel, run, spotHref, timeLabel, toDate,
+  crewHref, areGames, cycleIsEvening, dayParts, optionLabel, run, spotHref, timeLabel, toDate,
   type BestPlan, type BookSpot, type CrewAuth, type CrewPage, type CrewPulse, type CycleView, type LastNight, type LineupSlot, type Member, type WeekMiss,
 } from "@/lib/crew";
 
@@ -192,8 +193,12 @@ export function weekMissLine(misses: WeekMiss[] | undefined): string | null {
   return `Your week note: ${parts.join(" · ")}`;
 }
 
-function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, onSaved }: {
+function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, onSaved, onAddGame, onConnectCalendar }: {
   c: CycleView;
+  /** A vote on which game to go to: the team's other dates. */
+  onAddGame?: () => void;
+  /** Not synced yet: connect, and each game says who's free. */
+  onConnectCalendar?: (provider: "google" | "outlook") => void;
   /** For names and faces on each date: who tapped it, who looks free. */
   members?: Member[];
   meId?: string | null;
@@ -239,16 +244,18 @@ function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, on
   };
   const places = c.placeOptions || [];
   const ev = cycleIsEvening(c);
+  // Games from a team's schedule: the vote is on which one to go to.
+  const games = areGames(c.options);
   const byId = new Map(members.filter((m) => m.userId).map((m) => [m.userId as string, m]));
   return (
     <div onClick={(e) => e.stopPropagation()} className="flex cursor-default flex-col gap-3 pt-1">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] font-semibold text-fm-ink">{c.options.length > 1 ? `Which ${ev ? "nights" : "days"} work? Tap any you'd go to.` : `Can you make it?`}</span>
+        <span className="text-[13px] font-semibold text-fm-ink">{c.options.length > 1 && games ? "Tap every one you could make. The top one\u2019s the plan." : c.options.length > 1 ? `Which ${ev ? "nights" : "days"} work? Tap any you'd go to.` : `Can you make it?`}</span>
         <span role="status" aria-live="polite" className={`shrink-0 text-[12px] ${state === "error" ? "text-fm-danger" : "text-fm-muted"}`}>
           {state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : state === "error" ? "Didn't save, tap again" : ""}
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <div className={`grid gap-2 ${games ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3 sm:grid-cols-4"}`}>
         {c.options.map((o, i) => {
           const d = dayParts(o.date);
           const on = picked.has(i);
@@ -259,10 +266,11 @@ function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, on
           const free = (c.freeBy?.[i] || []).map((id) => (id === meId ? "You" : byId.get(id) ? firstName(byId.get(id)!.name) : null)).filter((n): n is string => Boolean(n));
           return (
             <button key={i} type="button" aria-pressed={on} onClick={() => toggle(i)}
-              aria-label={`${d.dow} ${d.month} ${d.day}${voters.length ? `, ${voters.map((m) => firstName(m.name)).join(", ")} can go` : ""}${free.length ? `, free: ${free.join(", ")}` : ""}`}
+              aria-label={`${o.label ? `${o.label}, ` : ""}${d.dow} ${d.month} ${d.day}${voters.length ? `, ${voters.map((m) => firstName(m.name)).join(", ")} can go` : ""}${free.length ? `, free: ${free.join(", ")}` : ""}`}
               className={`flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border px-3 py-2 text-left transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"}`}>
               <span className={`font-fm-mono text-[10px] uppercase tracking-[0.1em] ${on ? "" : "text-fm-muted"}`}>{d.dow}{o.time ? ` ${timeLabel(o.time)}` : ""}</span>
-              <span className="font-fm-serif text-[24px] leading-none">{d.month} {d.day}</span>
+              <span className="whitespace-nowrap font-fm-serif text-[24px] leading-none">{d.month} {d.day}</span>
+              {o.label && <span className="w-full truncate text-[13px] font-semibold leading-tight">{o.label}</span>}
               {voters.length > 0 ? (
                 <span className="mt-1 flex items-center">
                   {voters.slice(0, 4).map((m, k) => (
@@ -280,7 +288,25 @@ function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, on
             </button>
           );
         })}
+        {onAddGame && (
+          <button type="button" onClick={onAddGame}
+            className="flex min-h-[88px] min-w-0 flex-col items-start justify-center gap-1 rounded-2xl border border-dashed border-fm-line px-3 py-2 text-left text-fm-ink-2 transition hover:border-fm-ink-2 hover:text-fm-ink">
+            <Plus size={16} aria-hidden />
+            <span className="text-[13px] font-semibold">Add a game</span>
+          </button>
+        )}
       </div>
+      {onConnectCalendar && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-fm-line-dim px-3.5 py-2.5">
+          <p className="m-0 basis-full text-[13px] leading-snug text-fm-ink-2">Connect your calendar so the crew sees which games you&rsquo;re free for.</p>
+          {(["google", "outlook"] as const).map((p) => (
+            <button key={p} type="button" onClick={() => onConnectCalendar(p)}
+              className="h-9 shrink-0 rounded-full border border-fm-line px-3.5 text-[13px] font-semibold text-fm-ink hover:bg-fm-card">
+              {p === "google" ? "Google" : "Outlook"}
+            </button>
+          ))}
+        </div>
+      )}
       {weekMissLine(c.myWeekMisses) && <p className="m-0 text-[12px] leading-snug text-fm-muted">{weekMissLine(c.myWeekMisses)}</p>}
       {places.length > 1 && (
         <div className="flex flex-col gap-2">
@@ -353,116 +379,13 @@ function WaitingVote({ c }: { c: CycleView }) {
   );
 }
 
-/**
- * A crew's picked games (it follows a team or a show): one card, every game
- * on it, a tap on each one you'll go to. Each game is its own round underneath
- * (its vote stays open until about a week before it, then it's set and invited).
- */
-export function FollowGamesCard({ rounds, members = [], meId = null, onOpen, onVote, onSaved, onAddGame, calendarSynced = true, onConnectCalendar }: {
-  rounds: CycleView[]; members?: Member[]; meId?: string | null;
-  /** "+ Add a game": the team's other dates. */
-  onAddGame?: () => void;
-  calendarSynced?: boolean;
-  /** Not synced yet: connect, and each tile says who's free. */
-  onConnectCalendar?: (provider: "google" | "outlook") => void;
-  onOpen: (cycleId: string) => void;
-  /** Yes (or not) to a game: its round's one date. */
-  onVote?: (cycleId: string, going: boolean) => Promise<unknown>;
-  onSaved?: () => void;
-}) {
-  const [mine, setMine] = useState<Record<string, boolean>>(() => Object.fromEntries(rounds.map((c) => [c.cycleId, (c.myVotes || []).includes(0)])));
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const sorted = [...rounds].sort((a, b) => (a.options[0]?.date || "").localeCompare(b.options[0]?.date || ""));
-  const unanswered = sorted.filter((c) => c.state === "polling" && !mine[c.cycleId]).length;
-  const what = sorted.find((c) => c.followBatch?.query)?.followBatch?.query || "The games";
-  const venue = sorted.find((c) => c.venue?.name)?.venue?.name || null;
-  const byId = new Map(members.filter((m) => m.userId).map((m) => [m.userId as string, m]));
-  const tap = (c: CycleView) => {
-    if (!onVote || c.state !== "polling") return;
-    const next = !mine[c.cycleId];
-    setMine((m) => ({ ...m, [c.cycleId]: next }));
-    setState("saving");
-    onVote(c.cycleId, next)
-      .then(() => { setState("saved"); onSaved?.(); })
-      .catch(() => { setMine((m) => ({ ...m, [c.cycleId]: !next })); setState("error"); });
-  };
-  return (
-    <MiniCard
-      id={`plan-${sorted[0]?.cycleId}`}
-      eyebrow={unanswered && onVote ? `Needs you · ${unanswered} ${unanswered === 1 ? "game" : "games"}` : `${sorted.length} games`}
-      needsYou={Boolean(unanswered && onVote)}
-      title={what.charAt(0).toUpperCase() + what.slice(1)}
-      sub={venue || undefined}
-      detail={
-        <div onClick={(e) => e.stopPropagation()} className="flex cursor-default flex-col gap-3 pt-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[13px] font-semibold text-fm-ink">{onVote ? "Which games work? Tap any you'd go to." : "The games"}</span>
-            <span role="status" aria-live="polite" className={`shrink-0 text-[12px] ${state === "error" ? "text-fm-danger" : "text-fm-muted"}`}>
-              {state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : state === "error" ? "Didn't save, tap again" : ""}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {sorted.map((c) => {
-              const o = c.options[0];
-              if (!o) return null;
-              const d = dayParts(o.date);
-              const on = Boolean(mine[c.cycleId]);
-              const voterIds = [...Object.entries(c.votes || {}).filter(([id, v]) => id !== meId && v.includes(0)).map(([id]) => id), ...(on && meId ? [meId] : [])];
-              const voters = voterIds.map((id) => byId.get(id)).filter((m): m is Member => Boolean(m));
-              const ready = c.state === "polling" && Boolean(onVote);
-              return (
-                <button key={c.cycleId} type="button" aria-pressed={on}
-                  onClick={() => (ready ? tap(c) : onOpen(c.cycleId))}
-                  aria-label={`${o.label || ""} ${d.dow} ${d.month} ${d.day}${voters.length ? `, ${voters.map((m) => firstName(m.name)).join(", ")} going` : ""}`}
-                  className={`flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border px-3 py-2 text-left transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"}`}>
-                  <span className={`font-fm-mono text-[10px] uppercase tracking-[0.1em] ${on ? "" : "text-fm-muted"}`}>{d.dow}{o.time ? ` ${timeLabel(o.time)}` : ""}</span>
-                  <span className="whitespace-nowrap font-fm-serif text-[24px] leading-none">{d.month} {d.day}</span>
-                  {o.label && <span className="w-full truncate text-[13px] font-semibold leading-tight">{o.label}</span>}
-                  {voters.length > 0 ? (
-                    <span className="mt-1 flex items-center">
-                      {voters.slice(0, 4).map((m, k) => (
-                        <span key={m.membershipId} className={k ? "-ml-1.5" : ""}><Avatar name={m.name} src={m.avatar} size={18} ring={on ? "ring-2 ring-fm-ink" : "ring-2 ring-fm-canvas"} /></span>
-                      ))}
-                      {voters.length > 4 && <span className="ml-1 text-[11px]">+{voters.length - 4}</span>}
-                    </span>
-                  ) : on ? <Check size={13} strokeWidth={2.6} aria-hidden /> : null}
-                  {c.fit?.[0] && c.fit[0].known > 0 && (
-                    <span className={`mt-0.5 w-full text-[11px] leading-tight ${on ? "" : "text-fm-muted"}`}>{c.fit[0].free} of {c.fit[0].known} free</span>
-                  )}
-                </button>
-              );
-            })}
-            {onAddGame && (
-              <button type="button" onClick={onAddGame}
-                className="flex min-h-[88px] min-w-0 flex-col items-start justify-center gap-1 rounded-2xl border border-dashed border-fm-line px-3 py-2 text-left text-fm-ink-2 transition hover:border-fm-ink-2 hover:text-fm-ink">
-                <Plus size={16} aria-hidden />
-                <span className="text-[13px] font-semibold">Add a game</span>
-              </button>
-            )}
-          </div>
-          {!calendarSynced && onConnectCalendar && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-fm-line-dim px-3.5 py-2.5">
-              <p className="m-0 basis-full text-[13px] leading-snug text-fm-ink-2">Connect your calendar so the crew sees which games you&rsquo;re free for.</p>
-              {(["google", "outlook"] as const).map((p) => (
-                <button key={p} type="button" onClick={() => onConnectCalendar(p)}
-                  className="h-9 shrink-0 rounded-full border border-fm-line px-3.5 text-[13px] font-semibold text-fm-ink hover:bg-fm-card">
-                  {p === "google" ? "Google" : "Outlook"}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      }
-      onOpen={() => sorted[0] && onOpen(sorted[0].cycleId)}
-    />
-  );
-}
-
-export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal = null, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
+export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal = null, onOpen, onTellLeaf, onSkip, onSitOut, skipping = false, onRsvp, rsvping = null, onVoteDates, onVotePlace, onVoted, onAddGame, onConnectCalendar }: { c: CycleView; partyTitle?: string | null; bookPhoto?: string | null; onOpen: () => void; onTellLeaf?: () => void; onSkip?: () => void; onSitOut?: (out: boolean) => void; skipping?: boolean; onRsvp?: (going: boolean) => void; rsvping?: "in" | "out" | null;
   /** The crew and me: names and faces on the vote's dates. */
   members?: Member[]; meId?: string | null;
   /** Vote right on the card (crewVote / crewPlaceVote); onVoted reloads the page once saved. */
   onVoteDates?: (options: number[]) => Promise<unknown>; onVotePlace?: (index: number | null) => Promise<unknown>; onVoted?: () => void;
+  /** A vote on which game to go to: add another from the schedule, and connect a calendar when there isn't one. */
+  onAddGame?: () => void; onConnectCalendar?: (provider: "google" | "outlook") => void;
   /** A set night: the place's deal that runs then (dealForNight), or one it misses ("Ends at 6pm…"). */
   nightDeal?: { text: string; source: string | null; missed: string | null } | null }) {
   // Skip this one, after a confirm: the organizer's calls the round off for
@@ -490,19 +413,19 @@ export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal =
         eyebrow={needsYou ? "Needs you · the vote" : satOut ? "Voting · you're sitting out" : "Voting"}
         needsYou={needsYou}
         // One game or show date ("vs. Heat"): the card is that game, not a vote on dates.
-        title={label || (game ? game : "Vote on the next night")}
-        sub={[game ? c.venue?.name || null : `${c.options.length} ${c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
+        title={label || (game ? game : areGames(c.options) ? "Which game should we go to?" : "Vote on the next night")}
+        sub={[game ? c.venue?.name || null : `${c.options.length} ${areGames(c.options) ? "games" : c.options.length === 1 ? "date" : "dates"}${places > 1 ? ` · ${places} places` : ""}`, `${answered} answered`, closes ? `closes ${closes}` : null].filter(Boolean).join(" · ")}
         detail={!satOut && onVoteDates && onVotePlace && c.options.length > 0 && voted && !voteOpen ? (
           <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-2 rounded-full bg-fm-accent/10 py-1.5 pl-2 pr-3">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fm-accent text-fm-canvas" aria-hidden><Check size={12} strokeWidth={3} /></span>
             <span className="min-w-0 flex-1 truncate text-[13px] text-fm-ink-2">
               <span className="font-semibold text-fm-ink">You picked </span>
-              {[(c.myVotes || []).map((i) => c.options[i]).filter(Boolean).map(optionLabel).join(", "),
+              {[(c.myVotes || []).map((i) => c.options[i]).filter(Boolean).map((o) => (c.schedule && o.label ? `${dayParts(o.date).month} ${dayParts(o.date).day} ${o.label}` : optionLabel(o))).join(", "),
                 c.myPlaceVote != null && places > 1 ? c.placeOptions?.[c.myPlaceVote]?.name : null].filter(Boolean).join(" · ")}
             </span>
             <button type="button" onClick={() => setVoteOpen(true)} className="shrink-0 text-[13px] font-bold text-fm-accent">Change</button>
           </div>
-        ) : !satOut && onVoteDates && onVotePlace && c.options.length > 0 ? <InlineVote c={c} members={members} meId={meId} onVoteDates={onVoteDates} onVotePlace={onVotePlace} onSaved={onVoted} /> : undefined}
+        ) : !satOut && onVoteDates && onVotePlace && c.options.length > 0 ? <InlineVote c={c} members={members} meId={meId} onVoteDates={onVoteDates} onVotePlace={onVotePlace} onSaved={onVoted} onAddGame={c.schedule && c.options.length < MAX_GAMES ? onAddGame : undefined} onConnectCalendar={c.schedule ? onConnectCalendar : undefined} /> : undefined}
         // With the vote on the card, the sheet is for the rest (who's answered, add a night, none of these).
         action={satOut ? "See the vote" : onVoteDates && c.options.length > 0 ? "More on the vote" : voted ? "Change your vote" : "Vote now"}
         footer={satOut && onSitOut ? (

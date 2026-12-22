@@ -347,8 +347,10 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
     ? `Send the link to the group. Leaf watches the forecast at ${place.name} and invites everyone when a good day comes up.`
     : kind === "follow" && mode === "vote"
       ? `Send the link to the group. As soon as one of them joins, Leaf puts the next few ${savedQuery} to a vote.`
+      : kind === "follow" && mode === "picked"
+        ? picked.length > 1 ? `Send the link to the group. The vote on which ${noun} to go to is open now, and the winner is the plan.` : `Send the link to the group. Leaf is asking everyone who\u2019s in.`
       : kind === "follow"
-        ? `Send the link to the group. A week before each ${mode === "picked" ? `${noun} you picked` : noun}, Leaf asks everyone who\u2019s in.`
+        ? `Send the link to the group. A week before each ${noun}, Leaf asks everyone who\u2019s in.`
         : "Send the link to the group. Leaf starts planning the first night as soon as one of them joins.";
 
   const question = step !== "signin" && step !== "done";
@@ -564,7 +566,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
             {([
               ["vote", "About one a month", `Each month Leaf puts the next few ${noun}s to a vote. The one most of you can make is the night.`],
               ["each", `Every ${noun}`, "A week before each one, Leaf asks who\u2019s in. Go to the ones you can."],
-              ["picked", `I\u2019ll pick the ${noun}s`, "Tick them now. Each one is a get-together."],
+              ["picked", `I\u2019ll pick the ${noun}s`, `Tick the ones you like. The crew votes on which ${noun} to go to.`],
             ] as const).map(([m, title, sub]) => (
               <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => { setMode(m); setError(""); }}
                 className={`${choiceBase} ${mode === m ? choiceOn : choiceOff}`}>
@@ -704,7 +706,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               <span className="pb-2 font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">Your crew</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink first:border-t-0">{savedQuery}</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink">
-                {mode === "vote" ? `About one a month${onDays === "weekend" ? " on weekends" : ""}, by vote` : mode === "each" ? `Every ${onDays === "weekend" ? "weekend " : ""}${noun}, a week ahead` : `${picked.length} ${noun}${picked.length === 1 ? "" : "s"} picked`}
+                {mode === "vote" ? `About one a month${onDays === "weekend" ? " on weekends" : ""}, by vote` : mode === "each" ? `Every ${onDays === "weekend" ? "weekend " : ""}${noun}, a week ahead` : picked.length === 1 ? `1 ${noun} picked` : `${picked.length} ${noun}s, the crew votes on which`}
               </span>
               <span className="border-t border-fm-line-dim pt-2 text-[15px] font-bold text-fm-ink">{atBar ? "At a bar near you" : arena && isTeam ? `At ${arena}` : "At the venue"}</span>
             </div>
@@ -724,7 +726,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
               <span className="pb-2 font-fm-mono text-[10px] uppercase tracking-[0.1em] text-fm-muted">What&rsquo;s next</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink first:border-t-0">{savedQuery}</span>
               <span className="border-t border-fm-line-dim py-2 text-[15px] font-bold text-fm-ink">
-                {mode === "vote" ? `About one a month${onDays === "weekend" ? " on weekends" : ""}, by vote` : mode === "each" ? `Every ${onDays === "weekend" ? "weekend " : ""}${noun}, a week ahead` : `${picked.length} ${noun}${picked.length === 1 ? "" : "s"} picked`}
+                {mode === "vote" ? `About one a month${onDays === "weekend" ? " on weekends" : ""}, by vote` : mode === "each" ? `Every ${onDays === "weekend" ? "weekend " : ""}${noun}, a week ahead` : picked.length === 1 ? `1 ${noun} picked` : `${picked.length} ${noun}s, the crew votes on which`}
               </span>
               <span className="border-t border-fm-line-dim pt-2 text-[15px] font-bold text-fm-ink">{atBar ? "At a bar near you" : arena && isTeam ? `At ${arena}` : "At the venue"}</span>
             </div>

@@ -43,7 +43,7 @@ import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, FollowGamesCard, LastNightAsk, LatestPhotos, MiniCard, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
+import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, MiniCard, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
 import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
 import { dealDates, dealForNight, dealTime, samePlace, daysLabel, readDealWhen } from "@/lib/dealWhen";
@@ -54,7 +54,7 @@ import { FriendModeSwitch } from "@/components/crew/FriendModeGlyphs";
 import {
   type EventMatch,
   type MeetupOffer,
-  RHYTHM_LABELS, crewHref, dayLabel, optionLabel, crewIsEvening, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
+  RHYTHM_LABELS, crewHref, dayLabel, optionLabel, crewIsEvening, areGames, cycleIsEvening, eveningAt, cycleStatusLine, dayParts, rhythmLabel, cadenceLabel, run, tellLeafReceipt, timeLabel, toDate,
   type BookSpot, type CrewPlaceDeal, type CarryPill, type CrewAuth, type CrewPage, type CycleView, type Member, type TellLeafResult, type TellLeafPlace,
   type CrewAddOn, type CrewSplit, type LastNight, type QuickQuestion, type CrewAnswer,
 } from "@/lib/crew";
@@ -832,25 +832,6 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         );
       }
       const c = t.round;
-      // A crew's picked games: one card, where the first of them sits.
-      if (c.followBatch && (c.state === "polling" || c.state === "picking")) {
-        const batch = timeline.flatMap((x) => ("round" in x && x.round.followBatch && (x.round.state === "polling" || x.round.state === "picking") ? [x.round] : []));
-        if (batch[0]?.cycleId !== c.cycleId) return null;
-        return (
-          <FollowGamesCard
-            key={`games-${c.cycleId}`}
-            rounds={batch}
-            members={members}
-            meId={me.userId}
-            onOpen={(id) => setSheetCycle(id)}
-            onVote={c.invited !== false && me.status === "in" ? (cycleId, going) => run("crewVote", auth, { cycleId, options: going ? [0] : [] }) : undefined}
-            onSaved={() => void reload()}
-            onAddGame={me.status === "in" ? openGamePicker : undefined}
-            calendarSynced={Boolean(me.calendarSynced)}
-            onConnectCalendar={me.status === "in" ? connectCalendar : undefined}
-          />
-        );
-      }
       return (
       <RoundMini
         key={c.cycleId}
@@ -870,6 +851,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
         onVoteDates={c.invited !== false ? (options) => run("crewVote", auth, { cycleId: c.cycleId, options }) : undefined}
         onVotePlace={c.invited !== false ? (index) => run("crewPlaceVote", auth, { cycleId: c.cycleId, index }) : undefined}
         onVoted={() => void reload()}
+        onAddGame={me.status === "in" && c.schedule?.picked ? openGamePicker : undefined}
+        onConnectCalendar={me.status === "in" && !me.calendarSynced ? connectCalendar : undefined}
       />
       );
     }),
@@ -1622,7 +1605,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       )}
 
       {gamePicker && (
-        <Sheet02 title="Add a game" sub={gamePicker.query ? gamePicker.query.charAt(0).toUpperCase() + gamePicker.query.slice(1) : undefined} onClose={() => setGamePicker(null)}>
+        <Sheet02 title="Add a game" sub="It joins the vote for everyone, counted as yours. The crew hears about it." onClose={() => setGamePicker(null)}>
           <div className="flex flex-col">
             {gamePicker.error && <p className="m-0 pb-3 text-[13px] text-fm-danger">{gamePicker.error}</p>}
             {gamePicker.games === null ? (
@@ -1653,7 +1636,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       {/* A round's full card: the vote, RSVP, the place and the date, what to split. */}
       {sheetRound && (
         <Sheet02
-          title={sheetRound.weekendPlan?.label || (sheetRound.followBatch && sheetRound.options[0]?.label) || (sheetRound.state === "polling" ? "The vote" : sheetRound.venue?.name || (party ? crew.name : `The ${night}`))}
+          title={sheetRound.weekendPlan?.label || (sheetRound.state === "polling" ? (areGames(sheetRound.options) ? "Which game?" : "The vote") : sheetRound.venue?.name || (party ? crew.name : `The ${night}`))}
           sub={cycleStatusLine(sheetRound, names)}
           onClose={() => setSheetCycle(null)}
         >
@@ -2558,7 +2541,7 @@ function CycleCard({
               <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name}</h2>
             </a>
           ) : (
-            <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || (c.followBatch && c.options[0]?.label) || (partyVote ? `Help pick the ${ev ? "night" : "day"}` : "Picking a place…")}</h2>
+            <h2 className="m-0 font-fm-serif text-[34px] font-normal leading-[1.05] lg:text-[40px]">{c.venue?.name || (partyVote ? `Help pick the ${ev ? "night" : "day"}` : "Picking a place…")}</h2>
           )}
           {placeUnder && (
             <a href={placeHref || undefined} target={inApp ? undefined : "_blank"} rel="noreferrer" className="mt-0.5 flex w-fit min-w-0 items-start gap-1.5 text-[15px] text-fm-ink hover:underline underline-offset-4">
@@ -2690,8 +2673,8 @@ function CycleCard({
       )}
       {c.state === "picking" && !(partySize !== undefined && c.options.length > 0) && (
         <p className="m-0 text-[15px] text-fm-ink-2">
-          {c.followBatch
-            ? `${c.options[0] ? optionLabel(c.options[0]) : "This game"}. It opens for votes shortly.`
+          {c.schedule?.picked
+            ? "The vote on which one to go to opens shortly."
             : c.waitingForQuorum
             ? `${joined} of ${quorum} needed have joined. Leaf starts planning as soon as the rest say IN.`
             : c.placeSuggestion || !isOwner
@@ -2727,7 +2710,7 @@ function CycleCard({
         <>
           <div className="flex items-baseline justify-between gap-3">
             <p className="m-0 text-[15px] text-fm-ink-2">
-              {calendarSynced && c.fit?.some((f) => f.known > 0) ? "Picked around everyone's calendars. Tap any you'd go to." : `Which ${ev ? "nights" : "days"} work? Tap any you'd go to.`}
+              {areGames(c.options) && c.options.length > 1 ? "Which game should we go to? Tap every one you could make." : calendarSynced && c.fit?.some((f) => f.known > 0) ? "Picked around everyone's calendars. Tap any you'd go to." : `Which ${ev ? "nights" : "days"} work? Tap any you'd go to.`}
             </p>
             <span role="status" aria-live="polite" className={`shrink-0 text-xs ${voteState === "error" ? "text-fm-danger" : "text-fm-muted"}`}>
               {voteState === "saving" ? "Saving…" : voteState === "saved" ? "Saved ✓" : voteState === "error" ? "Didn't save — tap again" : ""}

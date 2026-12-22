@@ -189,8 +189,6 @@ export type CycleView = {
   canPickNight?: boolean;
   /** One plan of a birthday weekend. */
   weekendPlan?: { index: number; kind: string | null; label: string } | null;
-  /** One of a crew's picked games (it follows a team or a show): the crew page shows them all on one card. */
-  followBatch?: { index: number; of: number; query: string | null } | null;
   /** When the vote closed and the birthday person was asked to pick. */
   hostAskedAt?: string | { iso: string } | null;
   /** "Have Leaf book it": Leaf's team is booking a party's table. */
@@ -229,7 +227,7 @@ export type CycleView = {
   swapOffer?: { spotId: string; name: string } | null;
   options: DateOption[];
   /** A vote on games from a team's schedule: what was looked up, so members can add more games from it. */
-  schedule?: { query: string } | null;
+  schedule?: { query: string; /** The games a crew that follows a team picked. */ picked?: boolean } | null;
   chosenOption: DateOption | null;
   startsAt: string | { iso: string } | null;
   pollClosesAt: string | { iso: string } | null;
@@ -742,6 +740,11 @@ export function optionLabel(o: DateOption) {
   return `${dayLabel(o.date)}${o.time ? ` · ${timeLabel(o.time)}` : ""}`;
 }
 
+/** A vote's options are games ("vs. Heat", "at Celtics"), not a show's dates (labelled by venue): which words to use. Same rule as the server's. */
+export function areGames(options: DateOption[] | null | undefined): boolean {
+  return (options || []).some((o) => /^(vs\.?|at|@)\s/i.test(o.label || ""));
+}
+
 /** Evening plans (5pm–4am) are "nights"; daytime ones (coffee, brunch, a hike) aren't. Unknown time: night. Same rule as the server's texts. */
 export function isEvening(hhmm: string | null | undefined): boolean {
   if (!hhmm) return true;
@@ -824,7 +827,7 @@ export async function run<T = unknown>(name: string, auth: CrewAuth, params: Rec
 
 /** Plain-English status for a cycle, used on the crew page and the /me rail. */
 export function cycleStatusLine(c: CycleView, names: Record<string, string>): string {
-  if (c.state === "picking" && c.followBatch) return "Opening for votes shortly";
+  if (c.state === "picking" && c.schedule?.picked) return "Opening for votes shortly";
   if (c.state === "picking") return c.waitingForQuorum ? "Waiting for more people to join" : "Leaf is picking a place";
   if (c.state === "polling") {
     const answered = c.votes ? Object.keys(c.votes).length : 0;
