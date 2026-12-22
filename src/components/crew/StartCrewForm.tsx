@@ -615,7 +615,7 @@ export default function StartCrewForm({ onOpenCrew, people = [], suggestedName =
           <h2 className="m-0 font-fm-serif text-[32px] font-normal leading-tight">Where do you watch?</h2>
           <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Where you watch">
             {([
-              ["game", "At the game", `${arena ? `${arena}. ` : ""}Everyone gets their own ticket.`],
+              ["game", "At the game", `${arena ? `${arena}. ` : ""}One person gets the tickets, so you sit together.`],
               ["bar", "At a bar", "Watch together near you. Leaf picks a spot each time from the places you start with."],
             ] as const).map(([w, title, sub]) => (
               <button key={w} type="button" role="radio" aria-checked={watchAt === w} onClick={() => { setWatchAt(w); setError(""); }}

@@ -88,7 +88,11 @@ export type PartyDeal = {
 };
 
 /** One date on a vote. A game from a team's schedule says who it's against ("vs. Heat"); `addedBy` is who put it there. */
-export type DateOption = { date: string; time: string | null; label?: string | null; addedBy?: string | null };
+export type DateOption = {
+  date: string; time: string | null; label?: string | null; addedBy?: string | null;
+  /** A game the crew goes to: its ticket page, and the lowest price in dollars. */
+  ticketUrl?: string | null; priceFrom?: number | null;
+};
 
 /** A game from a team's schedule (getCrewTeamSchedule). */
 export type ScheduleGame = {
@@ -838,8 +842,9 @@ export function cycleStatusLine(c: CycleView, names: Record<string, string>): st
   const going = Object.values(c.rsvps).filter((r) => r === "in").length;
   const when = c.chosenOption ? optionLabel(c.chosenOption) : "";
   const who = names[c.hostId || ""] || "the host";
-  if (c.state === "locked") return `${when} · ${going} going · ${who} is booking`;
-  if (c.state === "booked") return `${when} · ${going} going · booked ✓`;
+  const tickets = Boolean(c.chosenOption?.ticketUrl);
+  if (c.state === "locked") return `${when} · ${going} going · ${who} is ${tickets ? "getting tickets" : "booking"}`;
+  if (c.state === "booked") return `${when} · ${going} going · ${tickets ? "tickets are in" : "booked"} ✓`;
   return c.state;
 }
 

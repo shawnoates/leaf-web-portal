@@ -71,12 +71,15 @@ export default function CrewMoneyCard({
   auth,
   onChange,
   kind,
+  tickets = false,
 }: {
   split: CrewSplit;
   auth: CrewAuth;
   onChange: (next: CrewSplit | null) => void;
   /** "after": split the bill. "cost": a set night's cost, shown on its card. */
   kind: "after" | "cost";
+  /** A game: whoever gets the tickets can collect for them (free ones: nothing to do). */
+  tickets?: boolean;
 }) {
   const r = split.receipt;
   const inApp = useInApp();
@@ -85,7 +88,7 @@ export default function CrewMoneyCard({
   const [typing, setTyping] = useState(false);
   const [total, setTotal] = useState("");
   const [costOpen, setCostOpen] = useState(false);
-  const [cost, setCost] = useState({ label: "", amount: "", mode: "total" as "total" | "each" });
+  const [cost, setCost] = useState({ label: tickets ? "Tickets" : "", amount: "", mode: (tickets ? "each" : "total") as "total" | "each" });
   const [needsHandles, setNeedsHandles] = useState(false);
   // "I paid the bill": asked once more, then it's a request to the payer.
   const [claiming, setClaiming] = useState(false);
@@ -131,7 +134,7 @@ export default function CrewMoneyCard({
           onClick={() => setCostOpen(true)}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-dashed border-fm-line text-[15px] font-semibold text-fm-ink transition hover:border-fm-ink-2 hover:bg-fm-card"
         >
-          <ReceiptIcon size={17} aria-hidden /> Split a cost for this {eveningAt(split.startsAt) ? "night" : "plan"}
+          <ReceiptIcon size={17} aria-hidden /> {tickets ? "Collect money for the tickets" : `Split a cost for this ${eveningAt(split.startsAt) ? "night" : "plan"}`}
         </button>
       );
     }
@@ -139,7 +142,8 @@ export default function CrewMoneyCard({
       <section className="rounded-[28px] border border-fm-line-dim bg-fm-surface p-5 lg:p-7">
         {(
           <div className="flex flex-col gap-3">
-            <Eyebrow>Collect a cost</Eyebrow>
+            <Eyebrow>{tickets ? "Collect for the tickets" : "Collect a cost"}</Eyebrow>
+            {tickets && <p className="m-0 text-sm text-fm-ink-2">Everyone going sees their share here, with a way to pay you back. Free tickets? Skip this.</p>}
             <input className={field} placeholder="What for (court, tickets…)" value={cost.label} onChange={(e) => setCost({ ...cost, label: e.target.value })} aria-label="What the cost is for" maxLength={40} />
             <div className="flex flex-wrap items-center gap-2">
               <input className={`${field} max-w-[140px]`} placeholder="$0" inputMode="decimal" value={cost.amount} onChange={(e) => setCost({ ...cost, amount: e.target.value })} aria-label="Amount" />

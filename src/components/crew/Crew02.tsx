@@ -266,11 +266,12 @@ function InlineVote({ c, members = [], meId = null, onVoteDates, onVotePlace, on
           const free = (c.freeBy?.[i] || []).map((id) => (id === meId ? "You" : byId.get(id) ? firstName(byId.get(id)!.name) : null)).filter((n): n is string => Boolean(n));
           return (
             <button key={i} type="button" aria-pressed={on} onClick={() => toggle(i)}
-              aria-label={`${o.label ? `${o.label}, ` : ""}${d.dow} ${d.month} ${d.day}${voters.length ? `, ${voters.map((m) => firstName(m.name)).join(", ")} can go` : ""}${free.length ? `, free: ${free.join(", ")}` : ""}`}
+              aria-label={`${o.label ? `${o.label}, ` : ""}${d.dow} ${d.month} ${d.day}${o.priceFrom ? `, tickets from $${o.priceFrom}` : ""}${voters.length ? `, ${voters.map((m) => firstName(m.name)).join(", ")} can go` : ""}${free.length ? `, free: ${free.join(", ")}` : ""}`}
               className={`flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border px-3 py-2 text-left transition ${on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"}`}>
               <span className={`font-fm-mono text-[10px] uppercase tracking-[0.1em] ${on ? "" : "text-fm-muted"}`}>{d.dow}{o.time ? ` ${timeLabel(o.time)}` : ""}</span>
               <span className="whitespace-nowrap font-fm-serif text-[24px] leading-none">{d.month} {d.day}</span>
               {o.label && <span className="w-full truncate text-[13px] font-semibold leading-tight">{o.label}</span>}
+              {o.priceFrom ? <span className={`text-[12px] leading-tight ${on ? "" : "text-fm-ink-2"}`}>from ${o.priceFrom}</span> : null}
               {voters.length > 0 ? (
                 <span className="mt-1 flex items-center">
                   {voters.slice(0, 4).map((m, k) => (
@@ -470,7 +471,7 @@ export function RoundMini({ c, members, meId, partyTitle, bookPhoto, nightDeal =
         eyebrow={c.chosenOption ? new Date(`${c.chosenOption.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "Date set"}
         badge={
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fm-accent px-2 py-0.5 text-[11px] font-bold text-fm-canvas">
-            <Check size={12} strokeWidth={3} aria-hidden /> {c.state === "booked" ? "Booked" : "Confirmed"}
+            <Check size={12} strokeWidth={3} aria-hidden /> {c.state === "booked" ? (c.chosenOption?.ticketUrl ? "Got tickets" : "Booked") : "Confirmed"}
           </span>
         }
         title={label || c.venue?.name || c.planTitle || (evening ? "The night" : "The plan")}

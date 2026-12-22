@@ -34,6 +34,7 @@ import { AddGame, MAX_GAMES } from "@/components/crew/ScheduleGames";
 import CrewPulseCard from "@/components/crew/CrewPulseCard";
 import { EMPTY_PULSE } from "@/lib/crew-pulse";
 import CrewMoneyCard from "@/components/crew/CrewMoneyCard";
+import GameTickets from "@/components/crew/GameTickets";
 import CrewAddOnCard from "@/components/crew/CrewAddOnCard";
 import CrewMomentsCard from "@/components/crew/CrewMomentsCard";
 import FixedPlacePicker from "@/components/crew/FixedPlacePicker";
@@ -236,7 +237,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const [tellOpen, setTellOpen] = useState(false);
   const [sheetCycle, setSheetCycle] = useState<string | null>(null);
   // "+ Add a game": the team's other dates (crewGameChoices), null while loading.
-  type GameChoice = { key: string; date: string; time: string | null; label: string | null; title: string | null; venueName: string | null };
+  type GameChoice = { key: string; date: string; time: string | null; label: string | null; title: string | null; venueName: string | null; priceFrom?: number | null };
   const [gamePicker, setGamePicker] = useState<{ games: GameChoice[] | null; query: string | null; adding: string | null; error: string | null } | null>(null);
   const openGamePicker = () => {
     setGamePicker({ games: null, query: null, adding: null, error: null });
@@ -1627,7 +1628,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold">{g.label || g.title}</span>
-                    {g.venueName && <span className="block truncate text-[12px] text-fm-muted">{g.venueName}</span>}
+                    {(g.priceFrom || g.venueName) && <span className="block truncate text-[12px] text-fm-muted">{[g.priceFrom ? `from $${g.priceFrom}` : null, g.venueName].filter(Boolean).join(" · ")}</span>}
                   </span>
                   <span className="shrink-0 text-[13px] font-semibold text-fm-ink-2">{gamePicker.adding === g.key ? "Adding…" : <Plus size={18} aria-hidden />}</span>
                 </button>
@@ -1677,7 +1678,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
             })()}
             <CycleCard key={sheetRound.cycleId} cycle={sheetRound} names={names} members={members} busy={busy} onAct={act} auth={auth} quorum={crew.quorum} joined={joined.length} calendarSynced={Boolean(me.calendarSynced)} onConnectCalendar={connectCalendar} hostRotation={Boolean(crew.hostRotation)} isOwner={me.isOwner} canSkip={me.isOwner && !crew.oneTime && crew.enabled !== false} crewId={crew.id} meName={me.name} partySize={crew.party ? crew.party.partySize ?? null : undefined} book={book} canAddPlace={me.status === "in"} meId={me.userId || ""} />
             {costs[sheetRound.cycleId] && (
-              <CrewMoneyCard kind="cost" split={costs[sheetRound.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [sheetRound.cycleId]: next }))} />
+              <CrewMoneyCard kind="cost" tickets={Boolean(sheetRound.chosenOption?.ticketUrl)} split={costs[sheetRound.cycleId]!} auth={auth} onChange={(next) => setCosts((m) => ({ ...m, [sheetRound.cycleId]: next }))} />
             )}
             {/* A party night with Make it a moment doesn't also offer Split something; one already added stays until it's settled. */}
             {addOnFor(sheetRound.cycleId) && !(momentsFor(sheetRound.cycleId) && addOnFor(sheetRound.cycleId)!.state === "suggested") && (
@@ -2451,6 +2452,8 @@ function CycleCard({
   // RSVP, cancel, stops or date changes (the place can still move); who's going and the chat stay.
   const startAt = toDate(c.startsAt);
   const started = settled && !!startAt && startAt <= new Date();
+  // A game the crew goes to: tickets, not a table to book.
+  const gameTickets = settled && !started && Boolean(c.chosenOption?.ticketUrl) && partySize === undefined;
   // Asked on the page itself: the app's web view has no confirm() dialog.
   const [confirmCancel, setConfirmCancel] = useState(false);
   // A party on Leaf's picks: the planner opened "Choose your own".
@@ -2788,6 +2791,7 @@ function CycleCard({
                     <Mono className={`whitespace-nowrap ${on ? "" : "text-fm-muted"}`}>{p.dow}{o.time ? ` ${timeLabel(o.time)}` : ""}</Mono>
                     <span className="font-fm-serif text-[34px] leading-none lg:text-[38px]">{p.month} {p.day}</span>
                     {o.label && <span className={`w-full truncate text-[13px] font-semibold ${on ? "" : "text-fm-ink"}`}>{o.label}</span>}
+                    {o.priceFrom ? <span className={`text-xs ${on ? "font-semibold" : "text-fm-ink-2"}`}>from ${o.priceFrom}</span> : null}
                     {c.weather?.[o.date] && <WeatherLine w={c.weather[o.date]} on={on} />}
                     <span className={`text-xs ${on ? "font-semibold" : "text-fm-muted"}`}>
                       {count} can
@@ -2953,7 +2957,10 @@ function CycleCard({
               </div>
             </div>
           )}
-          {!started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && !c.leafBooking && (
+          {gameTickets && (
+            <GameTickets c={c} going={going.length} waiting={members.filter((m) => m.status === "in" && m.userId && !c.rsvps[m.userId]).length} who={names[c.hostId || ""] || ""} busy={busy} onAct={onAct} auth={auth} />
+          )}
+          {!gameTickets && !started && c.isHost && c.state === "locked" && !c.venue?.fixed && !c.noBookingNeeded && !c.leafBooking && (
             <div className="flex flex-col gap-3 rounded-[18px] bg-fm-card px-4 py-3.5">
               {c.leafBookingFailed && (
                 <p className="m-0 text-sm leading-snug text-fm-ink">
@@ -3006,7 +3013,7 @@ function CycleCard({
               <p className="m-0 text-sm leading-snug text-fm-ink-2">Leaf booked it{partySize ? ` for ${partySize}` : ""}. Everyone going got a text.</p>
             </div>
           )}
-          {c.state === "booked" && !(c.isHost && c.leafBooking) && (
+          {c.state === "booked" && !gameTickets && !(c.isHost && c.leafBooking) && (
             <p className="m-0 flex items-center gap-1.5 text-sm text-fm-ink-2"><Check size={16} aria-hidden /> Booked</p>
           )}
           {c.myInviteId && (
