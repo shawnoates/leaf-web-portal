@@ -791,16 +791,6 @@ export function WeekPrefsForm({ initial = "", onSave }: { initial?: string; onSa
   );
 }
 
-/** The end of the carousel: bring your own place and date. */
-export function AddPlanTile({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="flex w-full flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed border-fm-line p-4 text-fm-ink hover:border-fm-ink-2">
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-fm-card" aria-hidden><Plus size={18} strokeWidth={2.4} /></span>
-      <span className="text-[15px] font-semibold">Add a plan</span>
-    </button>
-  );
-}
-
 /** The book: places and happenings in one row, newest first; the + by the title adds one. */
 export function BookStrip({ book, happenings, total, auth, inApp, dragSource }: {
   book: BookSpot[]; happenings: BookSpot[]; total: number; auth: CrewAuth; inApp: boolean;

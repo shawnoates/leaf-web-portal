@@ -43,7 +43,7 @@ import SecondStop from "@/components/crew/SecondStop";
 import PartyDealCard from "@/components/crew/PartyDealCard";
 import { CrewVenueOffers } from "@/components/crew/CrewVenueOfferCard";
 import { AddPhotos, CrewPhotosSection, PhotoStrip, useCrewNights } from "@/components/crew/CrewPhotos";
-import { AddPlanTile, BookStrip, Carousel, LastNightAsk, LatestPhotos, MiniCard, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
+import { BookStrip, Carousel, LastNightAsk, LatestPhotos, MiniCard, PastNightsList, PulseMini, RoundMini, Sheet02, StartCrewRow, WeekMini, weekMissLine } from "@/components/crew/Crew02";
 import WeekSheet from "@/components/crew/WeekSheet";
 import { usePlaceDrag } from "@/components/crew/usePlaceDrag";
 import { dealDates, dealForNight, dealTime, samePlace, daysLabel, readDealWhen } from "@/lib/dealWhen";
@@ -642,7 +642,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
   const pastList = past.length > 0 ? <PastNightsList past={past} nights={nights02} ev={ev} limit={3} onSeeAll={() => setPastOpen(true)} openId={data.lastNight?.cycleId} onOpenRow={() => setLastOpen(true)} /> : null;
   const sheetRound = sheetCycle ? rounds.find((c) => c.cycleId === sheetCycle) || null : null;
 
-  // Up next, in time order: last time, the rounds in the works, the weeks ahead, then Add a plan.
+  // Up next, in time order: last time, the rounds in the works, the weeks ahead. Add a plan is by the title.
   const weeksAhead = crew.lineup && me.status === "in" && !party
     ? crew.lineup.filter((s) => !(s.cycle && rounds.some((r) => r.cycleId === s.cycle!.cycleId)))
     : [];
@@ -862,8 +862,8 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       );
     }),
     nothingPlanned,
-    canStart && !party && !fixedPlace ? <AddPlanTile key="add" onClick={() => { setProposeDate(""); setProposeVenue(null); setProposeDeal(null); setProposing(true); }} /> : null,
   ].filter(Boolean);
+  const canAddPlan = canStart && !party && !fixedPlace;
 
   // One ask at a time under the carousel, most pressing first.
   const hostTurnShown = me.hostTurn && !(me.hostTurn.kind === "now" && !me.hostTurn.canPass);
@@ -1078,12 +1078,11 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
           )}
 
           {/* One carousel of nights, in time order: last time, what's being planned, the weeks ahead. */}
-          {upNext.length > 0 && (
+          {(upNext.length > 0 || canAddPlan) && (
             <section className="flex flex-col gap-3 lg:gap-4">
               <div className="flex items-baseline justify-between gap-3">
                 <SectionTitle>{party ? (weekend ? "The weekend" : "The party") : "Up next"}</SectionTitle>
-                {/* The same as the Add a plan tile at the end of the row, without scrolling to it. */}
-                {canStart && !party && !fixedPlace && (
+                {canAddPlan && (
                   <button type="button" onClick={() => { setProposeDate(""); setProposeVenue(null); setProposeDeal(null); setProposing(true); }}
                     className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-fm-accent">
                     <Plus size={15} strokeWidth={2.6} aria-hidden /> Add a plan
