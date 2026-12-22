@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import VenueSearch from "@/components/VenueSearch";
 import {
   everyOtherMonth,
@@ -306,18 +307,18 @@ export default function SeriesHostClient({ seriesId, token }: { seriesId: string
       mutate("respond", async () => (await run("respondToSeriesInvite", { seriesId, accept })) as { series: SeriesSummary }),
     ).catch(() => {});
 
-  const skipNext = () => {
+  const skipNext = async () => {
     if (!data?.nextOccurrence) return;
-    if (!confirm(`Skip ${data.nextOccurrence.whenLabel}? Everyone going is told it's off.`)) return;
     const id = data.nextOccurrence.id;
+    if (!(await confirmDialog(`Skip ${data.nextOccurrence.whenLabel}? Everyone going is told it's off.`, { yes: "Skip it", no: "Keep it", danger: true }))) return;
     void withSession(
       mutate("skip", async () => (await run("skipSeriesOccurrence", { eventGroupId: id })) as { series: SeriesSummary }, "Skipped. Everyone going has been told."),
     ).catch(() => {});
   };
 
-  const endSeries = () => {
+  const endSeries = async () => {
     if (!data) return;
-    if (!confirm(`End ${data.title}? Anything already scheduled stays unless you skip it. The owner is told.`)) return;
+    if (!(await confirmDialog(`End ${data.title}? Anything already scheduled stays unless you skip it. The owner is told.`, { yes: "End it", no: "Keep it going", danger: true }))) return;
     void withSession(mutate("end", async () => { await run("cancelPlanSeries", { planSeriesId: seriesId }); })).catch(() => {});
   };
 
@@ -454,7 +455,7 @@ export default function SeriesHostClient({ seriesId, token }: { seriesId: string
             <button type="button" className={btnPrimary} disabled={busy !== null} onClick={() => void respond(true)}>
               {busy === "respond" ? "One moment…" : "Accept"}
             </button>
-            <button type="button" className={btnQuiet} disabled={busy !== null} onClick={() => confirm("Pass on hosting this?") && void respond(false)}>
+            <button type="button" className={btnQuiet} disabled={busy !== null} onClick={async () => { if (await confirmDialog("Pass on hosting this?", { yes: "Pass", no: "Go back" })) void respond(false); }}>
               Decline
             </button>
           </div>

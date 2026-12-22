@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from "rea
 import { PlanModalTopBar, useTitleScrolledPast } from "@/components/PlanModalTopBar";
 import { useParams, useRouter } from "next/navigation";
 import Parse from "@/lib/parse-client";
+import { alertDialog, confirmDialog } from "@/lib/confirm-dialog";
 import { admissionOf, admissionWords, groupBuyPendingLine, isEventLink, priceLine, sitsTogether, whenLine, type ExternalEvent, type PlanExternal } from "@/lib/externalEvents";
 import PlanTicketToggle from "@/components/PlanTicketToggle";
 import ExternalEventPicker from "@/components/ExternalEventPicker";
@@ -3324,7 +3325,7 @@ export default function OrgCalendarClient() {
       setCancelRsvpModalPlan({ id: planId, title: plan?.title || "this plan" });
       return;
     }
-    if (!confirm("Cancel your RSVP? The host will be notified.")) return;
+    if (!(await confirmDialog("Cancel your RSVP? The host will be notified.", { yes: "Cancel my RSVP", no: "Keep it", danger: true }))) return;
     setCancellingRsvp(planId);
     try {
       await Parse.Cloud.run("cancelRsvpViaWeb", {
@@ -3337,7 +3338,7 @@ export default function OrgCalendarClient() {
       if (msg.includes("No RSVP found")) {
         completeCancelRsvp(planId, "RSVP was already removed");
       } else {
-        alert(msg || "Failed to cancel RSVP.");
+        void alertDialog(msg || "Failed to cancel RSVP.");
       }
     } finally {
       setCancellingRsvp(null);
@@ -3432,7 +3433,7 @@ export default function OrgCalendarClient() {
   }
 
   async function handleCancelPlan(planId: string) {
-    if (!confirm("Cancel this plan? All attendees will be notified.")) return;
+    if (!(await confirmDialog("Cancel this plan? All attendees will be notified.", { yes: "Cancel the plan", no: "Keep it", danger: true }))) return;
     setCancellingPlan(true);
     try {
       await Parse.Cloud.run("removePlanFromCalendar", { eventGroupId: planId });
@@ -3444,7 +3445,7 @@ export default function OrgCalendarClient() {
       setToast("Plan cancelled");
       setTimeout(() => setToast(null), 3000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to cancel plan.");
+      void alertDialog(err instanceof Error ? err.message : "Failed to cancel plan.");
     } finally {
       setCancellingPlan(false);
     }
@@ -3674,7 +3675,7 @@ export default function OrgCalendarClient() {
 
   async function handleUnfollow() {
     if (!org) return;
-    if (!confirm("Unfollow this calendar? You will no longer receive notifications about new plans.")) return;
+    if (!(await confirmDialog("Unfollow this calendar? You will no longer receive notifications about new plans.", { yes: "Unfollow", no: "Keep following" }))) return;
     // Signed in: unfollow as that account (covers email and Google follows,
     // which leave no phone behind). Otherwise the phone the follow cookie
     // remembers. Before, an email follower had no phone here and the click
