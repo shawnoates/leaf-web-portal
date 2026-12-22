@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight, X } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import { CrewShell, Card, Button } from "@/components/crew/CrewShell";
-import { FriendModeIcon } from "@/components/crew/FriendModeGlyphs";
+import CrewPoster from "./CrewPoster";
 import SeedPlaces from "@/components/crew/SeedPlaces";
 import LeafSignIn, { type SignInEvent } from "@/components/LeafSignIn";
 import { cadenceLabel, isEvening } from "@/lib/crew";
@@ -287,27 +287,22 @@ export default function JoinCrewClient({ code }: { code: string }) {
   }
   return (
     <CrewShell>
-      {!party && <div className="mb-5 flex items-center gap-3">
-        {invite.image
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={invite.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
-            : <FriendModeIcon size={48} />}
-        <div>
-          <h1 className="text-2xl font-semibold text-leaf-900">{invite.name}</h1>
-          <p className="text-[14px] text-zinc-600">
-            {invite.ownerName} invited you · {cadenceLabel(invite)} · {invite.joined} in
-          </p>
-        </div>
-      </div>}
+      {!party && (
+        <CrewPoster
+          name={invite.name}
+          inviter={firstOf(invite.ownerName)}
+          pace={cadenceLabel(invite)}
+          when={timeFmt(invite.usualTime ?? null).trim() || null}
+          joined={invite.joined}
+          oneTime={invite.oneTime}
+          evening={isEvening(invite.usualTime ?? null)}
+        />
+      )}
 
-      <Card className={party ? "relative overflow-hidden px-6 pt-7" : ""}>
+      <Card className={party ? "relative overflow-hidden px-6 pt-7" : "mt-4"}>
         {party ? (
           <Invitation invite={invite} party={party} picks={picks} onPicks={pickParty} />
-        ) : (
-          <p className="text-[15px] text-zinc-700">
-            Recurring plans with your crew, on your schedule. Leaf picks a place, asks everyone which dates work, and locks {isEvening(invite.usualTime ?? null) ? "the night" : "it in"}.
-          </p>
-        )}
+        ) : null}
 
         {invite.full ? (
           <p className="mt-4 text-[15px] text-zinc-700">This crew is full.</p>

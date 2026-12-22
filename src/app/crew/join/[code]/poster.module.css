@@ -1,0 +1,40 @@
+/* The crew invite poster's opening: one pass, about 2.4s. A tap ends it
+   (.done), and with "reduce motion" it shows the last frame. */
+@keyframes bloom {
+  0% { opacity: 0; transform: scale(0); }
+  65% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}
+.shape { animation: bloom 0.55s cubic-bezier(0.2, 1, 0.3, 1) both; }
+
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.4s ease-out both; }
+
+@keyframes drop {
+  0% { opacity: 0; transform: translateY(-40px) rotate(-6deg); }
+  100% { opacity: 1; transform: none; }
+}
+.word { display: inline-block; animation: drop 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+
+@keyframes dot {
+  0% { opacity: 0; transform: scale(0.3); }
+  65% { opacity: 1; transform: scale(1.2); }
+  100% { opacity: 1; transform: none; }
+}
+.dot { animation: dot 0.3s cubic-bezier(0.2, 1, 0.3, 1) both; }
+
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(200, 242, 90, 0.25); }
+  50% { box-shadow: 0 0 0 8px rgba(200, 242, 90, 0.08); }
+}
+.next { animation: dot 0.3s cubic-bezier(0.2, 1, 0.3, 1) both, glow 1.6s ease-in-out 2.6s infinite; }
+
+.done .shape, .done .rise, .done .word, .done .dot { animation: none; }
+.done .next { animation: glow 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shape, .rise, .word, .dot, .next { animation: none; }
+}
