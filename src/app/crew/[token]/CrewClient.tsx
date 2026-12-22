@@ -2452,6 +2452,9 @@ function CycleCard({
   // RSVP, cancel, stops or date changes (the place can still move); who's going and the chat stay.
   const startAt = toDate(c.startsAt);
   const started = settled && !!startAt && startAt <= new Date();
+  // Voting on which game to go to: it's at the arena, so no other places or stops.
+  // (Watching at a bar has no tickets, and its place can still change.)
+  const gameVote = c.state === "polling" && areGames(c.options) && c.options.some((o) => o.ticketUrl);
   // A game the crew goes to: tickets, not a table to book.
   const gameTickets = settled && !started && Boolean(c.chosenOption?.ticketUrl) && partySize === undefined;
   // Asked on the page itself: the app's web view has no confirm() dialog.
@@ -2762,8 +2765,8 @@ function CycleCard({
               </div>
             </div>
           )}
-          {((c.placeOptions?.length ?? 0) > 1 || (canAddPlace && c.state === "polling" && !c.venue?.fixed && c.venue?.name)) && (
-            <PlaceVote c={c} auth={auth} decidedBy={decidedBy} names={names} meId={meId} book={book} canAdd={canAddPlace && c.state === "polling" && !c.venue?.fixed} busy={busy} onAct={onAct} />
+          {((c.placeOptions?.length ?? 0) > 1 || (canAddPlace && !gameVote && c.state === "polling" && !c.venue?.fixed && c.venue?.name)) && (
+            <PlaceVote c={c} auth={auth} decidedBy={decidedBy} names={names} meId={meId} book={book} canAdd={canAddPlace && !gameVote && c.state === "polling" && !c.venue?.fixed} busy={busy} onAct={onAct} />
           )}
           <ul className={`grid gap-2 lg:gap-2.5 ${areGames(c.options) ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"}`}>
             {c.options.map((o, i) => {
@@ -3025,12 +3028,12 @@ function CycleCard({
         </>
       )}
       {/* A stop after the night's place: suggestions to upvote, the host adds one. */}
-      {!started && ["polling", "locked", "booked"].includes(c.state) && c.venueLocationId && !c.venue?.custom && (
+      {!started && !gameVote && ["polling", "locked", "booked"].includes(c.state) && c.venueLocationId && !c.venue?.custom && (
         <SecondStop auth={auth} cycleId={c.cycleId} inApp={inApp} />
       )}
       {/* Still offered once it's on: a crew that moves mid-night can say so (until Leaf closes it out).
           A crew's set place too (one place, or picked at setup): it changes this night only. */}
-      {["polling", "locked", "booked"].includes(c.state) && (c.isHost || isOwner) && (
+      {!gameVote && ["polling", "locked", "booked"].includes(c.state) && (c.isHost || isOwner) && (
         <ChangePlace cycle={c} auth={auth} busy={busy} onAct={onAct} />
       )}
       {/* On now: the place can still be put right, quietly. */}
