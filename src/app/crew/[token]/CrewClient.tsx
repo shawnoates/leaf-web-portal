@@ -721,11 +721,16 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       <Eyebrow>Nothing being planned</Eyebrow>
       <p className="mt-3 text-[15px] leading-relaxed text-fm-ink-2">
         {crew.enabled === false ? "Friend Mode is off, so Leaf isn't planning anything for this crew."
+          : crew.picksGames
+            ? "No game on the vote right now. Add one and Leaf asks the crew."
           : crew.triggerOnly
             ? `Leaf plans a ${night} when one of this crew's triggers comes true.${crew.birthdays ? " Birthdays count too." : ""}`
           : crew.oneTime ? `Leaf starts planning the ${night} as soon as enough people are in.`
           : `Leaf starts the next ${night} on its own (${rhythmLabel(crew.rhythmDays).toLowerCase()}).${crew.nextTheme ? ` Next theme: ${crew.nextTheme.label}.` : ""}`}
       </p>
+      {crew.picksGames && crew.enabled !== false && me.status === "in" && (
+        <div className="mt-3"><Button small onClick={openGamePicker}>Add a game</Button></div>
+      )}
       {me.isOwner && crew.enabled !== false && !crew.oneTime && !crew.triggerOnly && crew.nextRoundAt && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="text-sm text-fm-muted">
@@ -1605,7 +1610,7 @@ function CrewPageView({ auth, data, reload }: { auth: CrewAuth; data: CrewPage; 
       )}
 
       {gamePicker && (
-        <Sheet02 title="Add a game" sub="It joins the vote for everyone, counted as yours. The crew hears about it." onClose={() => setGamePicker(null)}>
+        <Sheet02 title="Add a game" sub={open.some((c) => c.state === "polling" && c.schedule) ? "It joins the vote for everyone, counted as yours. The crew hears about it." : "Leaf asks the crew who can make it."} onClose={() => setGamePicker(null)}>
           <div className="flex flex-col">
             {gamePicker.error && <p className="m-0 pb-3 text-[13px] text-fm-danger">{gamePicker.error}</p>}
             {gamePicker.games === null ? (

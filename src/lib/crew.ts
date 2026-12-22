@@ -428,6 +428,8 @@ export type CrewPage = {
     /** 'fixed': venue rotation off, the crew always meets at `fixedPlace`. */
     /** On a trigger (BETA): no rhythm rounds; places with a rule start them. */
     triggerOnly?: boolean;
+    /** It picks which of a team's games to vote on: with none up, "Add a game" starts a vote (newer servers). */
+    picksGames?: boolean;
     /** Birthdays (BETA): the round nearest a member's birthday is theirs. */
     birthdays?: boolean;
     /** When the crew meets before a round sets it ("09:00" for a morning crew). */
