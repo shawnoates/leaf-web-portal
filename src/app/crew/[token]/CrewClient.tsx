@@ -2796,11 +2796,6 @@ function CycleCard({
                     <span className={`w-full min-w-0 text-xs ${on ? "font-semibold" : "text-fm-muted"}`}>
                       {count} can
                       {c.fit?.[i] && c.fit[i].known > 0 ? ` · ${c.fit[i].free} of ${c.fit[i].known} free` : ""}
-                      {(c.freeBy?.[i] || []).length > 0 && (
-                        <span className="mt-0.5 line-clamp-2 break-words">
-                          Free: {(c.freeBy![i]).map((id) => (id === meId ? "You" : (members.find((m) => m.userId === id)?.name || "").split(/\s+/)[0])).filter(Boolean).join(", ")}
-                        </span>
-                      )}
                       {c.meLeftOut && c.myFree && <span className="mt-0.5 block truncate">{c.myFree.includes(i) ? "You\u2019re free" : "You\u2019re busy"}</span>}
                       {clash && <span className={`mt-0.5 block truncate ${on ? "" : "text-fm-danger"}`}>Clashes with {clash.crewName}</span>}
                     </span>
