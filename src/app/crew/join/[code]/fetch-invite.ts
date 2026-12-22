@@ -10,6 +10,11 @@ export type CrewInvitePreview = {
   usualTime?: string | null;
   joined: number;
   full: boolean;
+  /** A birthday party that isn't a crew yet (its invite reads as the party). */
+  party?: {
+    birthday: string | null;
+    rounds: { places: string[]; nights: { date: string; time: string | null }[]; set: boolean; startsAt: string | { iso: string } | null }[];
+  } | null;
 };
 
 // Server-side read for the page's metadata and its opengraph-image, so a
@@ -56,3 +61,18 @@ export function cleanInviteCode(raw: string): string {
   return s.match(/^[a-f0-9]+/i)?.[0] ?? s;
 }
 
+
+/**
+ * A party's night once it's settled: set by the vote, or only one night and
+ * at most one spot on offer. Null while guests are still picking (or when the
+ * party has more than one round, a birthday weekend).
+ */
+export function partyNight(i: Pick<CrewInvitePreview, "party"> | null): { date: Date; place: string | null } | null {
+  const rounds = i?.party?.rounds || [];
+  if (rounds.length !== 1) return null;
+  const r = rounds[0];
+  const at = r.set ? (typeof r.startsAt === "string" ? r.startsAt : r.startsAt?.iso) : null;
+  if (at) return { date: new Date(at), place: r.places[0] || null };
+  if (r.nights.length === 1 && r.places.length <= 1) return { date: new Date(`${r.nights[0].date}T12:00:00`), place: r.places[0] || null };
+  return null;
+}

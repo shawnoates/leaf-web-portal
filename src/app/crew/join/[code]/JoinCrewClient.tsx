@@ -14,6 +14,7 @@ import { ArrowUpRight, X } from "lucide-react";
 import Parse from "@/lib/parse-client";
 import { CrewShell, Card, Button } from "@/components/crew/CrewShell";
 import CrewPoster from "./CrewPoster";
+import PartyEnvelope from "./PartyEnvelope";
 import SeedPlaces from "@/components/crew/SeedPlaces";
 import LeafSignIn, { type SignInEvent } from "@/components/LeafSignIn";
 import { cadenceLabel, isEvening } from "@/lib/crew";
@@ -43,7 +44,6 @@ const iso = (v: string | { iso: string } | null) => (v ? (typeof v === "string" 
 // This browser's id (lib/track sets the cookie on the page's first event): keys a guest's picks before they sign in.
 const browserId = () => (typeof document === "undefined" ? "" : document.cookie.match(/leaf_anon_id=([^;]+)/)?.[1] || "");
 
-const CONFETTI = ["#c8f25a", "#f472b6", "#fb923c", "#60a5fa", "#a78bfa", "#f5c84b"];
 const fullDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 /** The top of a party's invite, set like a printed invitation. */
@@ -69,13 +69,13 @@ function Invitation({ invite, party, picks, onPicks }: { invite: Invite; party: 
   const settled = party.rounds.length > 0 && party.rounds.every((r) => r.set || (r.nights.length === 1 && r.places.length <= 1));
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="mb-5 flex gap-1.5" aria-hidden>
-        {CONFETTI.map((c) => <span key={c} className="h-1.5 w-6 rounded-full" style={{ background: c }} />)}
-      </div>
-      <span className="font-fm-mono text-[11px] uppercase tracking-[0.2em]" style={{ color: "#f5c84b" }}>{settled ? "You’re invited" : `Help plan ${host}’s birthday`}</span>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/birthday-cake.jpg" alt="" className="mt-5 h-24 w-24 rounded-full object-cover ring-4 ring-fm-canvas" />
-      <h1 className="m-0 mt-4 font-fm-serif text-[44px] font-normal leading-[0.95]">{invite.name}</h1>
+      <span className="font-fm-mono text-[11px] uppercase tracking-[0.2em]" style={{ color: "#f5c84b" }}>{settled ? "Sealed for you" : `Help plan ${host}’s birthday`}</span>
+      <PartyEnvelope
+        name={invite.name}
+        initial={host.slice(0, 1).toUpperCase()}
+        eyebrow={settled ? "You’re invited" : "Help plan"}
+        line={at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : settled && nights.length === 1 ? dayFmt(nights[0].date) : "Help pick the night"}
+      >
       <p className="m-0 mt-2 text-[14px] text-fm-muted">
         {settled
           ? <>Hosted by {invite.ownerName}{invite.joined > 1 ? ` · ${invite.joined} going` : ""}</>
@@ -160,6 +160,7 @@ function Invitation({ invite, party, picks, onPicks }: { invite: Invite; party: 
           ? "Tap I’m in so you get the details and a reminder the day of."
           : party.decider === "vote" ? "Say what works for you; the most votes wins. Once it’s set, you’ll get the invitation." : `Say what works for you, and ${host} makes the final call. Once it’s set, you’ll get the invitation.`}
       </p>
+      </PartyEnvelope>
     </div>
   );
 }

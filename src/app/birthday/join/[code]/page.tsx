@@ -6,6 +6,7 @@ import { cleanInviteCode, fetchCrewInvite, firstName } from "../../../crew/join/
 
 type PageProps = { params: Promise<{ code: string }> };
 
+// og:image / twitter:image come from the colocated opengraph-image.tsx (the sealed envelope).
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const code = cleanInviteCode((await params).code);
   const invite = await fetchCrewInvite(code);
@@ -18,8 +19,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description,
     // An invite link is for the people it was sent to.
     robots: { index: false, follow: false },
-    openGraph: { title, description, type: "website", url: `${SITE_URL}/birthday/join/${code}`, siteName: "Leaf", images: [{ url: "/birthday-cake-og.jpg", width: 1200, height: 1200, alt: "A birthday cake" }] },
-    twitter: { card: "summary_large_image", title, description, images: ["/birthday-cake-og.jpg"] },
+    openGraph: { title, description, type: "website", url: `${SITE_URL}/birthday/join/${code}`, siteName: "Leaf" },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

@@ -1,0 +1,55 @@
+/* A birthday party's invite opens like an envelope: the seal pops off, the
+   flap opens, the card slides up, then the rest of the invite. One pass,
+   about 1.9s. The resting styles are the opened envelope, so "reduce motion"
+   (no animation) and a tap (.done) both land on it. */
+.envelope { position: relative; width: 300px; height: 190px; margin-top: 126px; }
+
+.card {
+  position: absolute; left: 14px; right: 14px; top: -50px; height: 180px; z-index: 1;
+  border-radius: 10px; background: #f7f2e6; color: #101a16;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 14px 0;
+  box-sizing: border-box; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.25);
+  animation: cardUp 0.6s 1.05s cubic-bezier(0.2, 1, 0.3, 1) both;
+}
+@keyframes cardUp { from { transform: translateY(60px); } to { transform: none; } }
+
+.front {
+  position: absolute; inset: 0; z-index: 2; border-radius: 12px;
+  background: linear-gradient(160deg, #e9c46a, #d4a63a);
+  clip-path: polygon(0 0, 50% 55%, 100% 0, 100% 100%, 0 100%);
+}
+
+.flap {
+  position: absolute; left: 0; right: 0; top: 0; height: 110px; z-index: 0;
+  transform-origin: top; transform: perspective(700px) rotateX(180deg);
+  animation: flapOpen 0.5s 0.6s ease-in-out both;
+}
+.flap > span {
+  display: block; width: 100%; height: 100%; border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, #f0cf7a, #dcb04a);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@keyframes flapOpen {
+  from { transform: perspective(700px) rotateX(0deg); z-index: 3; }
+  to { transform: perspective(700px) rotateX(180deg); z-index: 0; }
+}
+
+.seal {
+  position: absolute; left: 50%; top: 95px; width: 52px; height: 52px; margin: -26px 0 0 -26px; z-index: 4;
+  border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ff9fc8, #d2367a);
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  opacity: 0; animation: sealOff 0.35s 0.3s ease-in both;
+}
+@keyframes sealOff {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(1.6) rotate(20deg); }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.rest { animation: rise 0.4s 1.6s ease-out both; }
+
+.done .card, .done .flap, .done .seal, .done .rest { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .card, .flap, .seal, .rest { animation: none; }
+}
