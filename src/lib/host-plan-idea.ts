@@ -1,4 +1,5 @@
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 
 // hostPlanIdea's "the venue's hours say it's closed then" warning
 // (HOURS_WARNING_CODE on the server). Google's hours are often wrong for event
@@ -28,7 +29,7 @@ export async function runHostPlanIdea(
   } catch (err) {
     if ((err as { code?: number })?.code !== HOURS_WARNING_CODE) throw err;
     const message = err instanceof Error ? err.message : "This venue may be closed then.";
-    if (!window.confirm(`${message}\n\nHost it anyway?`)) return null;
+    if (!(await confirmDialog(`${message}\n\nHost it anyway?`, { yes: "Host it anyway", no: "Go back" }))) return null;
     return await Parse.Cloud.run("hostPlanIdea", { ...params, ignoreHours: true }, options);
   }
 }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { PlanModalTopBar, useTitleScrolledPast } from "./PlanModalTopBar";
 import Link from "next/link";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import { renderLinkedText } from "@/lib/linkify";
 import { formatWallClockTime12h } from "@/lib/date-utils";
 import {
@@ -1205,8 +1206,8 @@ export default function PlanDetailModal({
                       <button
                         type="button"
                         disabled={linkSaving}
-                        onClick={() => {
-                          if (window.confirm(`Take the ${external.sourceLabel} link off this plan? Guests stop seeing it.`)) void saveEventLink("");
+                        onClick={async () => {
+                          if (await confirmDialog(`Take the ${external.sourceLabel} link off this plan? Guests stop seeing it.`, { yes: "Take it off", danger: true })) void saveEventLink("");
                         }}
                         className="underline underline-offset-2 hover:text-zinc-900 disabled:text-zinc-400"
                       >

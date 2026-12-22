@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import PlanIntroSection from "@/components/PlanIntroSection";
 import FriendInviteCard from "@/components/FriendInviteCard";
 import { everyOtherMonth, hostCandidateNote, monthlyRuleOptionsForDate, NTH_LABELS, WEEKDAY_NAMES, type RuleOption, type SeriesHostCandidate } from "@/lib/series";
@@ -1256,10 +1257,10 @@ export default function CreatePlanModal({ calendarId, calendars, hostCandidates,
     if (promptInput.trim()) return true;
     return false;
   }
-  function requestDismiss() {
+  async function requestDismiss() {
     if (creating) return;
     if (hasUnsavedChanges()) {
-      const ok = window.confirm("Discard this plan draft?");
+      const ok = await confirmDialog("Discard this plan draft?", { yes: "Discard", no: "Keep editing", danger: true });
       if (!ok) return;
     }
     onClose();

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Heart, Repeat } from "lucide-react";
 import { outingAbout } from "@/components/ClubNeighborPrice";
 import Parse from "@/lib/parse-client";
-import { confirmDialog } from "@/lib/confirm-dialog";
+import { alertDialog, confirmDialog } from "@/lib/confirm-dialog";
 import { inviteCodeFor } from "@/lib/plan-invite";
 import P2pPayCard from "@/components/P2pPayCard";
 import { collectsMoney, type P2pSplitSummary } from "@/lib/p2p";
@@ -1748,7 +1748,7 @@ function useHostingAsks(series: SeriesInvite[], hosts: HostInvite[], onRefresh: 
       setDone((d) => new Set(d).add(key));
       await onRefresh();
     } catch (e) {
-      window.alert(e instanceof Error ? e.message : "Something went wrong.");
+      void alertDialog(e instanceof Error ? e.message : "Something went wrong.");
     } finally { setBusy(null); }
   };
   const no = (what: string) => confirmDialog(`Say no to hosting ${what}? The organizer will ask someone else.`, { yes: "Say no", no: "Go back" });

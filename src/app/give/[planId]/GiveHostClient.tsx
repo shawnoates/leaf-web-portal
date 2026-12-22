@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 import { p2pMoney as money } from "@/lib/p2p";
 import PayHandlesForm, { describeHandles, type PayHandles } from "@/components/p2p/PayHandlesForm";
 
@@ -123,7 +124,7 @@ export default function GiveHostClient({ planId, token, viewer }: {
   };
 
   const takeDown = async () => {
-    if (!window.confirm("Take the donation item off this plan? Gifts already sent stay on this page.")) return;
+    if (!(await confirmDialog("Take the donation item off this plan? Gifts already sent stay on this page.", { yes: "Take it off", danger: true }))) return;
     setBusyId("off");
     setError(null);
     try {

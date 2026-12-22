@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Parse from "@/lib/parse-client";
+import { confirmDialog } from "@/lib/confirm-dialog";
 
 type Booking = {
   cycleId: string;
@@ -111,7 +112,7 @@ function MomentRow({ m, busy, act, cycleId, s }: { m: Moment; busy: boolean; act
             <button disabled={busy} onClick={() => act("adminMomentSetUp", { id: m.id, note: note.trim() }, `${m.label}: set up.`)} className="flex-1 rounded-full bg-emerald-400 py-2 font-semibold text-black disabled:opacity-50">
               {giftLabel || (photo ? "Photographer booked" : "Set up with the place")}
             </button>
-            <button disabled={busy} onClick={() => { if (window.confirm(`Refund ${usd(m.cents)} for ${m.label}?`)) void act("adminMomentFailed", { id: m.id, note: note.trim() }, `${m.label}: refunded, and they were told.`); }} className="flex-1 rounded-full border border-white/20 py-2 text-white/80 disabled:opacity-50">
+            <button disabled={busy} onClick={async () => { if (await confirmDialog(`Refund ${usd(m.cents)} for ${m.label}?`, { yes: "Refund", danger: true })) void act("adminMomentFailed", { id: m.id, note: note.trim() }, `${m.label}: refunded, and they were told.`); }} className="flex-1 rounded-full border border-white/20 py-2 text-white/80 disabled:opacity-50">
               Couldn&rsquo;t do it (refund)
             </button>
           </div>
