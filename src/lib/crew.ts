@@ -837,7 +837,7 @@ export function cycleStatusLine(c: CycleView, names: Record<string, string>): st
   if (c.state === "picking") return c.waitingForQuorum ? "Waiting for more people to join" : "Leaf is picking a place";
   if (c.state === "polling") {
     const answered = c.votes ? Object.keys(c.votes).length : 0;
-    return `Voting on dates · ${answered} answered`;
+    return `Voting on ${areGames(c.options) ? "games" : "dates"} · ${answered} answered`;
   }
   const going = Object.values(c.rsvps).filter((r) => r === "in").length;
   const when = c.chosenOption ? optionLabel(c.chosenOption) : "";

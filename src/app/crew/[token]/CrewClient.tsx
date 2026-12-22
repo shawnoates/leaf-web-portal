@@ -2765,7 +2765,7 @@ function CycleCard({
           {((c.placeOptions?.length ?? 0) > 1 || (canAddPlace && c.state === "polling" && !c.venue?.fixed && c.venue?.name)) && (
             <PlaceVote c={c} auth={auth} decidedBy={decidedBy} names={names} meId={meId} book={book} canAdd={canAddPlace && c.state === "polling" && !c.venue?.fixed} busy={busy} onAct={onAct} />
           )}
-          <ul className="grid grid-cols-3 gap-2 lg:gap-2.5">
+          <ul className={`grid gap-2 lg:gap-2.5 ${areGames(c.options) ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"}`}>
             {c.options.map((o, i) => {
               const clash = c.clashes?.[String(i)];
               const p = dayParts(o.date);
@@ -2779,12 +2779,12 @@ function CycleCard({
               const othersFor = c.votes ? Object.entries(c.votes).filter(([id, v]) => id !== adder && v.includes(i)).length : 0;
               const canRemove = c.options.length > 1 && othersFor === 0 && (adder === meId || isOwner || c.isHost);
               return (
-                <li key={`${o.date}|${o.time || ""}`} className="relative">
+                <li key={`${o.date}|${o.time || ""}`} className="relative min-w-0">
                   <button
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggleDate(i)}
-                    className={`flex min-h-[116px] w-full flex-col items-start justify-between gap-1 rounded-[18px] border p-3 text-left transition lg:min-h-[124px] lg:rounded-[20px] lg:p-3.5 ${
+                    className={`flex h-full min-h-[116px] w-full flex-col items-start justify-between gap-1 rounded-[18px] border p-3 text-left transition lg:min-h-[124px] lg:rounded-[20px] lg:p-3.5 ${
                       on ? "border-fm-ink bg-fm-ink text-fm-canvas" : "border-fm-line bg-fm-canvas text-fm-ink hover:border-fm-ink-2"
                     }`}
                   >
@@ -2793,11 +2793,11 @@ function CycleCard({
                     {o.label && <span className={`w-full truncate text-[13px] font-semibold ${on ? "" : "text-fm-ink"}`}>{o.label}</span>}
                     {o.priceFrom ? <span className={`text-xs ${on ? "font-semibold" : "text-fm-ink-2"}`}>from ${o.priceFrom}</span> : null}
                     {c.weather?.[o.date] && <WeatherLine w={c.weather[o.date]} on={on} />}
-                    <span className={`text-xs ${on ? "font-semibold" : "text-fm-muted"}`}>
+                    <span className={`w-full min-w-0 text-xs ${on ? "font-semibold" : "text-fm-muted"}`}>
                       {count} can
                       {c.fit?.[i] && c.fit[i].known > 0 ? ` · ${c.fit[i].free} of ${c.fit[i].known} free` : ""}
                       {(c.freeBy?.[i] || []).length > 0 && (
-                        <span className="mt-0.5 block truncate">
+                        <span className="mt-0.5 line-clamp-2 break-words">
                           Free: {(c.freeBy![i]).map((id) => (id === meId ? "You" : (members.find((m) => m.userId === id)?.name || "").split(/\s+/)[0])).filter(Boolean).join(", ")}
                         </span>
                       )}
