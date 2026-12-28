@@ -1,6 +1,6 @@
 # Plan ads: cheap Meta ads that fill hosted plans (V1 spec)
 
-**Status:** draft for Shawn, 2026-12-28. No code written, no ads made, nothing spent.
+**Status:** draft for Shawn, 2026-12-28. Phase 0 (the read-only list) is built. No ads made, nothing spent.
 
 **What it is:** each week Leaf picks up to three upcoming plans that have a real host, on admin-made calendars with enough followers. Each gets a small Instagram and Facebook ad near the venue. Shawn approves every ad. The goal is RSVPs that turn into people showing up.
 
@@ -52,7 +52,9 @@ All of these must be true when the ad is suggested. Everything except the date w
 - At least 4 open spots.
 - **Free to join in V1.** No ticket, split payment or outside booking.
 - No host approval needed. Paying for a click that ends in "request sent" wastes it.
-- A public venue, using the place types that already earn Leaf points (`points-venue.js`). Never a home, and never a plan whose venue is hidden until RSVP.
+- A public venue. Place types that already earn Leaf points (`points-venue.js`) pass. Homes, lodging and typed-in addresses never do. Anything else is a question for the admin, because many real places were saved without a Google type.
+- The venue isn't hidden until RSVP.
+- Cannabis shops are flagged so an admin checks Meta's rules first.
 
 **Ranking.** Put first the plans that are emptiest compared with their capacity, then soonest, then calendars not advertised in the last two weeks. At most one plan per calendar per week.
 
@@ -113,7 +115,14 @@ These are examples. Real ads use only facts on the plan. Never invent a headcoun
 | Meet other Christians near you | Bible study and coffee, Tuesday 7 PM |
 | Are you a lonely new mom? | Stroller walk in Prospect Park, Friday 10 AM |
 
-**Host's permission.** Ask each host once whether their first name and photo may appear in ads. Without a yes, use version A with no name.
+**Host's permission (decided 2026-12-28: ask).** Ask each host once whether their first name, photo and hello video may appear in **paid ads**. Without a yes, use version A with no name.
+
+The existing video tick box doesn't cover this:
+- It says "Leaf can also post this on our own social accounts" (`socialConsent`, `host-offer-functions.js`). It mentions neither paid ads nor the host's name and photo.
+- It's ticked by default, so a yes may be a box nobody touched.
+- Only paid roster hosts see it. A member hosting their own plan is never asked.
+
+Add a separate box beside it, **unticked** by default: "Leaf can use my first name, photo and video in paid ads for plans I host." Save the answer, date and wording version on the person, not the plan, so they're asked once. Show it to member hosts too. A host can change their mind at any time, and any running ad that shows them stops that day.
 
 ---
 
@@ -166,7 +175,7 @@ If the pixel is wanted later for ordinary calendars, load it only for people arr
 | Phase | Contents | Done when |
 |---|---|---|
 | **0. Dry run** | A read-only list of plans that would qualify over the next 4 weeks, with the reason each other plan failed | Shawn sees whether there are 3 a week worth advertising |
-| **1. Count RSVPs, make ads by hand** | `adSource` on RSVPs, the weekly suggestions with copy ready to paste, and the results table. Shawn makes each ad in Ads Manager. | 10 ads run and judged against §5 |
+| **1. Count RSVPs, make ads by hand** | `adSource` on RSVPs, the ad permission box for hosts, the weekly suggestions with copy ready to paste, and the results table. Shawn makes each ad in Ads Manager. | 10 ads run and judged against §5 |
 | **2. Leaf makes the ads** | On approval, Leaf creates the ad **paused**; a second tap starts it. Daily stop checks. | Two weeks with no wrong ad and no missed stop |
 | **3. Only if it works** | Paid plans, more plans a week, optimizing for RSVPs | Decided from results |
 
@@ -180,16 +189,35 @@ If the pixel is wanted later for ordinary calendars, load it only for people arr
 
 ---
 
+### Phase 0 result, 2026-12-28
+
+Run it from `leaflets-server`: `node --env-file=.env scripts/plan-ads-dry-run.js`
+
+| Follower minimum | Calendars | Ads, next 4 weeks | Ads, past 8 weeks |
+|---|---|---|---|
+| 30 | 3 | 3 | 4 |
+| 50 | 2 | 2 | 2 |
+| 100 | 1 | 0 | 0 |
+
+- **There aren't 3 a week.** It's about one every two weeks, so phase 1's 10 ads would take months. Spend would be nearer $40 a month than $260.
+- Only 7 calendars are marked admin-made, and 3 have 30 followers.
+- The Upper West Side calendar (146 followers) had no plan that qualified. 8 of its 10 plans hide the venue until RSVP.
+- Counts include plans that still need an admin to confirm the venue. Looking back uses today's follower and RSVP counts.
+
+---
+
 ## 8. Affinity calendars
 
 Moms with Toddlers, Brooklyn can use this once it has 30 followers **and** a plan with a real host. Its weekly picks are other people's events with no Leaf host, so they are never advertised here. See `AFFINITY_CALENDARS_SPEC.md` §14.
 
 ---
 
-## 9. Questions for Shawn
+## 9. Decisions and open questions
 
-1. **Budget.** Is $20 a plan and $60 a week right to start?
-2. **Followers.** Is 30 the right minimum? The dry run will show how many calendars and plans pass at 30, 50 and 100.
-3. **Your own plans.** When you or a Leaf account is the listed host, will someone always be there? If not, those plans stay out unless ticked.
-4. **Paid plans.** Leave them out until free ones work?
-5. **Hosts.** Are you comfortable asking hosts to let us use their first name and photo?
+**Decided by Shawn, 2026-12-28**
+- Start at $20 a plan and 30 followers.
+- Ask hosts for their first name and photo.
+
+**Still open**
+1. **Your own plans.** When you or a Leaf account is the listed host, will someone always be there? If not, those plans stay out unless ticked.
+2. **Paid plans.** Leave them out until free ones work?
