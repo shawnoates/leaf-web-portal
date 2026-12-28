@@ -67,7 +67,7 @@ Jobs follow the existing pattern: a `/jobs/<name>` route in `index.js`, plus a l
 | `readPoolSources` | Tue 09:00 | Reads due sources, then locates and tags new or changed events |
 | `pickAudienceEvents` | Wed 12:00 | Suggests picks for each audience calendar |
 | `publishCalendarPicks` | Thu 13:00 | Makes approved picks live; retires last week's |
-| `recheckCalendarPicks` | Daily 11:00 | Re-reads the page of every live pick happening tomorrow |
+| `recheckCalendarPicks` | Daily 11:00 | Re-reads the page of every live pick happening tomorrow (library picks: its feed or approved access, §7c) |
 
 Times are fixed in UTC, so Thursday's publish is 8 AM in New York in winter and 9 AM in summer.
 
@@ -227,7 +227,7 @@ Then fill the list so that it has:
 
 Never pad. If fewer than three picks pass, suggest what there is and tell the admin why the rest failed.
 
-**Before suggesting,** read each candidate's own page with `readEventPageFacts`. Drop it if cancelled, sold out, or if the date doesn't match.
+**Before suggesting,** read each candidate's own page with `readEventPageFacts`. Drop it if cancelled, sold out, or if the date doesn't match. Check library events against its feed or approved access instead (§7c).
 
 ---
 
@@ -235,11 +235,13 @@ Never pad. If fewer than three picks pass, suggest what there is and tell the ad
 
 **Checked by hand on 2026-12-28, for events through 2027-01-11. Supply passes: 173 events against a bar of 15. But 172 of them are Brooklyn Public Library, and 130 of those are storytimes.** Four organizers outside the library now add at least 2 picks a week through January 30 (§7d).
 
+**The library count can't be automated yet.** Its event search opens in a browser but refuses scripted requests, so we need a feed or approved access from the library first (§7c).
+
 ### 7a. What each source allows
 
 | Source | Use it? | What was found |
 |---|---|---|
-| [Brooklyn Public Library](https://discover.bklynlibrary.org/?event=true&eventage=Birth+to+Five+Years) | **Yes** | `robots.txt` allows reading and AI input, with a 30-second crawl delay on the main site. No terms against reuse found, but no explicit permission either. |
+| [Brooklyn Public Library](https://discover.bklynlibrary.org/?event=true&eventage=Birth+to+Five+Years) | **Not yet: needs a feed or approved access** | The event search works in a browser, but on 2026-12-28 it answered all 18 scripted requests with "access denied". `robots.txt` allows reading, and no terms against reuse were found, but the refusal comes first. |
 | [Gensa](https://www.gensa.family/new-york-city/events) (formerly Brooklyn Bridge Parents) | **Yes, as leads** | Current; weekly free list published 12/28. `robots.txt` allows it, and the public terms page has no ban on automated reading. |
 | [Brooklyn Children's Museum](https://www.brooklynkids.org/calendar/) | **Yes** | `robots.txt` allows it, 10-second delay. No terms page found. The calendar loads by script; event pages are in its sitemap. |
 | [Brooklyn Bridge Park](https://brooklynbridgepark.org/events/) | **Yes** | `robots.txt` allows it, 10-second delay. Its listing was stale (it stopped at Dec 27). Nature Storytime is monthly; next is Jan 21. |
@@ -281,8 +283,9 @@ These are one reader's calls against §6, not Shawn's labels. The 100-event set 
 
 ### 7c. What this changes
 
-1. **Read the library's own event search, not Firecrawl.** It returns start and end times, branch, age group, registration and a cancelled flag for every session. It is undocumented, so alert when its shape changes, and ask the library for permission or a supported feed.
-2. **A full week works, but would be all library.** For January 1-7 there are enough non-storytime picks to fill seven places under the §6 limits. The same series return each week, so the list will feel repetitive within about a month.
+1. **Get a feed or approved access from the library before building its reader.** Its event search refuses scripts, and we won't disguise requests or use another tool to get around that. Ask for start and end times, branch, age group, registration, cancellations and a link for each event. Until the library agrees, no job reads its events.
+   - **If it says no or doesn't answer,** the calendar rests on the organizers in §7d: 4 to 6 picks a week in January, up to 4 of them from one gym, and almost none free. Find more organizers before launching that way.
+2. **With library access, a full week works, but would be all library.** For January 1-7 there are enough non-storytime picks to fill seven places under the §6 limits. The same series return each week, so the list will feel repetitive within about a month.
 3. **Launch with the four organizers in §7d.** They meet the goal of 2 picks a week from outside the library, but lean on one gym. Keep looking for free and weekend events.
 4. **Baby-only sessions need their own rule.** "Birth to 18 months" overlaps 12-36 months on paper but often turns walkers away. Block it when the text says babies only, not walking, or lapsit.
 5. **"Birth to Five" on the library's label counts as a stated age**, but ranks below an age in the text.
@@ -308,7 +311,7 @@ Checked 2026-12-28. No terms against reuse were found on these four sites, and `
 | Jan 24–30 | 6 | Gym 4, author reading, dance |
 
 - **It leans on one gym.** Without it, the four weeks have 0, 2, 1 and 2. Playtime also repeats weekly, so §6 ranks it down after its first pick.
-- **Only one of these January events is free.** The library still has to supply the free picks.
+- **Only one of these January events is free.** The free picks depend on library access (§7c).
 - **Near misses.** Elizabeth Mitchell at Jalopy, Jan 9, costs $40. The Good Ms. Padgett at Jalopy, Jan 24, posts no time or price. Private Picassos' free Tuesday storytime appears only in [Gensa's guide](https://www.gensa.family/new-york-city/news/best-drop-in-indoor-activities-for-kids-in-brooklyn), not on its own site. The Transit Museum's toddler program is paused until May 31.
 - **Building note.** Jalopy and the gym's calendar load by script, so a plain page fetch returns nothing. The gym's own pages also disagree on whether Ditmas Park's free holiday playtime is Dec 30 or 31.
 
@@ -408,7 +411,7 @@ Wrong picks cost trust and missed ones cost little, so precision comes first. Te
 
 | Reads | Credits |
 |---|---|
-| 8 sources, plus 2 article pages behind an index (the library's search needs none) | 50 |
+| 8 sources, plus 2 article pages behind an index (assumes a library feed, which needs none) | 50 |
 | 15 candidate pages | 75 |
 | 7 day-before checks | 35 |
 | **Total** | **about 160 a week** |
@@ -421,7 +424,7 @@ Cap it at 300 a week per audience; past that, the job stops and alerts. Claude u
 
 | Phase | Contents | Done when |
 |---|---|---|
-| **0. Supply check** | §7 by hand (**done, passes**); 3–5 more organizers (**done, four**); the 100 labeled events | 2 or more good picks a week from outside the library |
+| **0. Supply check** | §7 by hand (**done, passes**); 3–5 more organizers (**done, four**); the 100 labeled events; a feed or approved access from the library | 2 or more good picks a week from outside the library, and the library has agreed or Shawn has chosen to launch without it |
 | **1. Pool and tagger** | §4a, §4b, §5, §6 rules, specs | Passes §10 |
 | **2. Picks and admin** | §4c, picker, review page, daily check | Two dry-run weeks Shawn would have published |
 | **3. Calendar page** | §8a, §8b | First approved week is live |
@@ -461,5 +464,5 @@ Report follows by `followSource`. Reserve tags now: `aud-ig`, `aud-org`, `aud-ad
 1. **Name.** "Moms with Toddlers" is specific and searchable; "Brooklyn Toddlers" includes everyone. This spec keeps Moms and welcomes others in the description.
 2. **Price limit.** Is $35 for one adult and one toddler right?
 3. **Review time.** Can you approve picks between Wednesday morning and Thursday 8 AM? If not, move the whole week by a day.
-4. **The library.** Will you email Brooklyn Public Library to ask for permission or a feed? The calendar depends on it, so it's worth asking before building.
+4. **The library.** Will you send the email asking Brooklyn Public Library for a feed or approved access? It supplied 172 of the 173 passing events, and its event search refuses scripts, so this has to be settled before building. If it says no, do you want to launch with the organizers alone?
 5. **The four organizers.** Will you email them too? Permission settles the reuse question, and each one is a possible Leaf host.
