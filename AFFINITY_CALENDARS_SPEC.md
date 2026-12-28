@@ -181,7 +181,7 @@ Only when `contentHash` changes, or the audience's `version` goes up. Adding an 
 ```js
 // audiences.js
 moms_toddlers: {
-  version: 1,
+  version: 2, // 2: kids' and family events with no stated age; shows for ages 3 and up
   brief: 'Mothers and other caregivers with a child of about 1 to 3, in Brooklyn. ...',
   area: { borough: 'Brooklyn' },
   ages: { fromMonths: 12, toMonths: 36 },
@@ -201,15 +201,17 @@ This lives in code so each change is reviewed and tested. An admin editor can wa
 
 | Rule | Detail |
 |---|---|
-| Wrong age | A stated range that doesn't overlap 12–36 months, or only touches it at 36 ("ages 3–5"). |
+| Wrong age | A stated range that doesn't overlap 12–36 months, or only touches it at 36 ("ages 3–5"). **Exception:** a show for "ages 3 and up" passes, but ranks below one that welcomes younger children. |
 | Baby-only | The text says babies only, not yet walking, or lapsit, whatever the stated range |
-| Age unknown | No stated age, unless Claude scored it 3 **and** the text says toddler, "all ages" or "family" |
+| Age unknown | No stated age, unless Claude scored it 2 or 3 **and** the event's own words or its listing's tags say it's for toddlers, young children, kids, families or all ages. Skill lessons (chess, coding, an instrument) with no stated age stay blocked. |
 | Adults only | `adultsOnly` or `alcoholLed` |
 | Drop-off | `caregiver: drop_off`. This calendar is for going together. |
 | Hours | Starts before 8:30 AM or after 5:30 PM, or the time is unknown |
-| Place | Address isn't in Brooklyn, or the venue couldn't be located |
+| Place | Address isn't in Brooklyn, however good the event, or the venue couldn't be located |
 | Price | Over $35 for one adult with one toddler |
-| Not a single visit | Multi-week courses that can't be joined for one session |
+| Not a single visit | Semester or multi-week classes that can't be joined for one session |
+
+**Changed 2026-12-28 after Shawn labeled 34 events (§10):** the age-unknown rule was loosened and the "ages 3 and up" show exception added. Baby-only, Queens and semester events stay blocked.
 
 Brooklyn is read from the located address (`Brooklyn, NY`), not from distance, which would let in Lower Manhattan.
 
@@ -279,7 +281,7 @@ This is a reading of public pages, not legal advice.
 - 17 need registration, which usually opens 24 to 48 hours ahead.
 - The museum adds one: Noon Year's Eve, December 31. Six or so others need a missing age, price or organizer page before they could count.
 
-These are one reader's calls against §6, not Shawn's labels. The 100-event set in §10 is still to do.
+These are one reader's calls against §6 as it stood before the 2026-12-28 rule change, not Shawn's labels. The new rules would pass somewhat more events; the counts weren't redone.
 
 ### 7c. What this changes
 
@@ -299,7 +301,7 @@ Checked 2026-12-28. No terms against reuse were found on these four sites, and `
 | **[Prospect Gymnastics](https://www.prospectgymnastics.com/baby-toddler-gymnastics-brooklyn)**, Ditmas Park and Bed-Stuy | Toddler Playtime, 6 months to 4 years. [Ditmas Park](https://www.prospectgymnastics.com/service-page/toddler-playtime-ditmas-park): Wed, Thu, Fri mornings. [Bed-Stuy](https://www.prospectgymnastics.com/service-page/toddler-playtime-bed-stuy): Sun, Tue, Thu, Fri mornings. [Parent/Tot Music](https://www.prospectgymnastics.com/service-page/parent-tot-music-class-bed-stuy), Bed-Stuy: Fri 10:30 | $20, $25, $30 | Signup required and sessions fill |
 | **[Private Picassos](https://www.privatepicassos.com/kids-studio-1)**, Clinton Hill | Toddler Dance, ages 2–3: Mon 9:30, Jan 11 and 25 (not 18). [Author reading with Stephen Savage](https://www.privatepicassos.com/upcoming-classes-events), all ages: Sun Jan 24, 4 PM | $35; free | Dance is exactly at the limit, and adults wait in the front room rather than join in |
 | **[Jalopy Theatre](https://jalopytheatre.netlify.app/kids-classes)**, Columbia Street Waterfront | Tuesday Morning Music, all ages: Jan 12, 9:30 and 10:30. [Ms. Marilyn & Friends](https://jalopytheatre.netlify.app/performances), family show with songs in Spanish: Sun Jan 17, 12:30 | $25 a family; $20 in advance | Only Jan 12 is listed for Tuesdays. Ms. Marilyn gives a family price but no age, so it needs Shawn's eye. |
-| **[Puppetworks](https://puppetworks.org/)**, Sunset Park | Nutcracker Sweets, ages 2+: Dec 29 and 30, 12:30 and 2:30. Three Little Lambs, ages 2+: Jan 2, 3, 9 and 10 | $23 | January showtimes aren't posted, so those dates are held. From Jan 16 through Aug 8 its shows are for ages 3+, which fails §6. |
+| **[Puppetworks](https://puppetworks.org/)**, Sunset Park | Nutcracker Sweets, ages 2+: Dec 29 and 30, 12:30 and 2:30. Three Little Lambs, ages 2+: Jan 2, 3, 9 and 10 | $23 | January showtimes aren't posted, so those dates are held. From Jan 16 through Aug 8 its shows are for ages 3+, which §6 now allows but ranks lower. |
 
 **Picks a week from outside the library**, after the limit of 2 per venue, with each gym location counted as a venue:
 
@@ -400,6 +402,18 @@ Before launch, collect **100 real events** and have Shawn mark each yes or no fo
 | Of events the tagger accepts, the share Shawn accepts | 90% or more |
 | Of events Shawn accepts, the share the tagger finds | 70% or more |
 | Adults-only, or stated ages that exclude 12–36 months, accepted | **0** |
+
+**First 34 labels, 2026-12-28.** Shawn said yes to 24 and no to 10. The rules were compared by hand, because the tagger isn't built.
+
+- **Key corrected with Shawn's OK:** 5 yeses become no, because the rules above exclude them on purpose: three baby-only classes (`e003`, `e007`, `e014`), one in Queens (`e028`) and one semester class (`e021`). That leaves 19 yes and 15 no.
+- **Result:** see the table. The rules were changed after seeing these 34 events, so this is a fit to them, not proof. The other 66 are the real test and are needed before launch.
+
+| | Old rules | New rules |
+|---|---|---|
+| Yeses clearly accepted, of 19 | 8 | 15 |
+| Yeses that need a judgment call | 5 | 3 (`e012`, `e030`, `e033`) |
+| Yeses rejected | 6 | 1 (`e013`, an open house that never mentions children) |
+| Noes accepted, of 15 | 0 | 1 (`e022`, a Spanish storytime with no stated age) |
 
 Wrong picks cost trust and missed ones cost little, so precision comes first. Test the rules in unit specs with no network. Run the Claude half by hand when the prompt, the model or an audience's `version` changes. Try a smaller model against the same set; use it if it passes.
 
