@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { Fragment, useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Parse from "@/lib/parse-client";
 import { SITE_URL } from "@/lib/site";
@@ -48,6 +48,32 @@ type InterestAnswer = "going" | "cant_make_it";
 function attendeeLabel(n: number) {
   if (n === 0) return "Be the first";
   return `${n} attendee${n === 1 ? "" : "s"}`;
+}
+
+/** The viewer's calendar day a message was sent on (RTDB stores seconds). */
+function messageDay(timestamp?: number | null): Date | null {
+  if (!timestamp || !isFinite(timestamp) || timestamp <= 0) return null;
+  const d = new Date(timestamp * 1000);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function sameDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** "Today", "Yesterday", else "Monday, Dec 21": so a "see you tomorrow"
+ *  from last week can't be read as written this morning. */
+function dayLabel(d: Date) {
+  const now = new Date();
+  if (sameDay(d, now)) return "Today";
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (sameDay(d, yesterday)) return "Yesterday";
+  return d.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
 }
 type DeviceType = "ios" | "android" | "desktop";
 const APP_STORE_URL = "https://apps.apple.com/us/app/leaf-build-your-community/id1040588046";
@@ -637,8 +663,14 @@ export default function ChatShell({
         </button>
         <div className="flex-1 min-w-0">
           <h1 className="text-sm font-medium truncate">{planTitle || "Plan chat"}</h1>
-          <p className="text-xs text-zinc-500">
-            {attendeeCount != null ? attendeeLabel(attendeeCount) : `${messages.length} message${messages.length === 1 ? "" : "s"}`}
+          <p className="text-xs text-zinc-500 truncate">
+            {[
+              formattedDate,
+              formattedTime,
+              attendeeCount != null ? attendeeLabel(attendeeCount) : `${messages.length} message${messages.length === 1 ? "" : "s"}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
         {device === "ios" && iosDeepLink && (
@@ -853,8 +885,13 @@ export default function ChatShell({
           ) : (
             messages.map((msg, idx) => {
               const prev = idx > 0 ? messages[idx - 1] : null;
+              // A line naming the day, before the first message of each day.
+              const day = messageDay(msg.timestamp);
+              const prevDay = prev ? messageDay(prev.timestamp) : null;
+              const newDay = Boolean(day && (!prevDay || !sameDay(day, prevDay)));
               const sameUser =
                 prev &&
+                !newDay &&
                 prev.from === msg.from &&
                 !prev.type &&
                 !msg.type &&
@@ -900,7 +937,7 @@ export default function ChatShell({
                   }
                 />
               );
-              return blurred ? (
+              const body = blurred ? (
                 <div
                   key={msg.message_id || `${msg.timestamp}-${idx}`}
                   aria-hidden="true"
@@ -910,6 +947,17 @@ export default function ChatShell({
                 </div>
               ) : (
                 row
+              );
+              if (!newDay || !day) return body;
+              return (
+                <Fragment key={`day-${msg.message_id || `${msg.timestamp}-${idx}`}`}>
+                  <div role="separator" className="flex items-center gap-3 pt-2">
+                    <span className="h-px flex-1 bg-zinc-200" />
+                    <span className="text-[11px] font-medium text-zinc-400">{dayLabel(day)}</span>
+                    <span className="h-px flex-1 bg-zinc-200" />
+                  </div>
+                  {body}
+                </Fragment>
               );
             })
           )}
