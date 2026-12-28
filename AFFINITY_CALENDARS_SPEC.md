@@ -451,7 +451,7 @@ Report follows by `followSource`. Reserve tags now: `aud-ig`, `aud-org`, `aud-ad
 
 ## 14. Not in V1
 
-- Instagram posts, ads and organizer emails. They need a few good published weeks to show.
+- Instagram posts, ads and organizer emails. They need a few good published weeks to show. Ads for **hosted plans** on any admin-made calendar are specced separately in `PLAN_ADS_SPEC.md`; picks have no host, so they don't qualify.
 - Turning a pick into a Leaf plan. The interest count is collected now so that decision has data. When it comes, **it needs a named host who will be there**; "Leaf" hosting a playgroup nobody runs is worse than no plan.
 - iOS. The app won't show picks, so digest links must open the web page.
 - Auto-approval, other boroughs, other audiences, and evenings for moms without kids.
