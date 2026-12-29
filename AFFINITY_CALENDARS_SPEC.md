@@ -383,7 +383,7 @@ Picks are fetched on the server in `page.tsx` and passed to `OrgCalendarClient`,
 
 ### 8c. The weekly digest
 
-Built 2026-12-29 in `cloud/digest-picks.js`, sent by the existing `sendDueWeeklyDigests`. **Off** until `digestPicksEnabled` is true in Parse.Config.
+Built 2026-12-29 in `cloud/digest-picks.js`, sent by the existing `sendDueWeeklyDigests`. **On** since 2026-12-29 (`digestPicksEnabled` in Parse.Config; set it to false to stop).
 
 - Someone who follows the calendar and has no Leaf plans gets the picks as their weekly message. Before, they got nothing.
 - Someone with plans gets their usual message plus one line: "Also this week: 4 things to do with a toddler", with a link. App notifications leave the line out.
@@ -534,7 +534,7 @@ Changed 2026-12-29: marketing moves ahead of the tagger. Picks are entered by ha
 |---|---|---|
 | **0. Supply check** | §7 by hand | **Done** |
 | **1. Page and picks** | §4c with facts typed in, approval by email, a script to publish, §8a, §8b | **Built and deployed 2026-12-29.** Done when the first approved week is live |
-| **2. Free marketing** | The digest in §8c (built 2026-12-29, off), then §12 | Two dry-run weeks Shawn would have sent, then all channels on |
+| **2. Free marketing** | The digest in §8c (**on** since 2026-12-29), then §12 | Two dry-run weeks Shawn would have sent, then all channels on |
 | **3. Decide** | Four published weeks against §13 | Shawn chooses to build the tagger or stop |
 | **4. Pool and tagger** | §4a, §4b, §5, §6, library access | Passes §10, and suggests the picks Shawn was entering |
 
