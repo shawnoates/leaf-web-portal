@@ -383,17 +383,21 @@ Picks are fetched on the server in `page.tsx` and passed to `OrgCalendarClient`,
 
 ### 8c. The weekly digest
 
-- In `composeDigest`, when a person has no plans but follows a calendar with live picks ahead, send a picks digest instead of skipping.
-- Copy: "This week with your toddler: Toddler Time Sat 10 AM, + 5 more picks." It links to the calendar and must record the tap on its `DigestSend` row, as `/me` links do today.
-- When they also have plans, plans lead as now. Picks add at most one line.
-- Still one message per person per week. No push or text for each pick.
-- The follow sheet says texts are "about this calendar's plans". For audience calendars, change it to "plans and weekly picks" **before the first send**.
+Built 2026-12-29 in `cloud/digest-picks.js`, sent by the existing `sendDueWeeklyDigests`. **Off** until `digestPicksEnabled` is true in Parse.Config.
+
+- Someone who follows the calendar and has no Leaf plans gets the picks as their weekly message. Before, they got nothing.
+- Someone with plans gets their usual message plus one line: "Also this week: 4 things to do with a toddler", with a link. App notifications leave the line out.
+- It goes by text, or by email to people who chose email. Never as an app notification, because the app can't show picks.
+- Still one message per person per week, in their Thursday to Sunday slot. If the week's list isn't up when their slot comes, they get it within an hour of it going up, or nothing that week.
+- It names one pick: one they haven't been told about, with a set time if there is one. Never a question, because replying YES means "re-subscribe".
+- The link opens the calendar page signed in, tagged `aud-digest`. The first tap is saved on their `DigestSend` row, so people who never tap hear less often, as with plans.
+- To preview: `sendDueWeeklyDigests` with `{ dryRun: true, previewPicks: true }`. It sends nothing.
 
 ---
 
 ## 9. Admin
 
-**Not built, and not needed until the tagger.** For now Shawn approves each week's picks by replying to an email, and the approved week is published with `scripts/calendar-picks.js` (`publish week.json`, `cancel <address> <key>`, `show <address>`; each needs `--save` to change anything). The page below comes with phase 4.
+**Not built, and not needed until the tagger.** For now Shawn approves each week's picks by replying to an email, and the next morning's run of the weekly task (Wed to Fri, 8 AM) publishes it with `scripts/calendar-picks.js` (`publish week.json`, `cancel <address> <key>`, `show <address>`; each needs `--save` to change anything). The page below comes with phase 4.
 
 A new page in `leaf-admin-portal`: **Audience picks**.
 
@@ -530,7 +534,7 @@ Changed 2026-12-29: marketing moves ahead of the tagger. Picks are entered by ha
 |---|---|---|
 | **0. Supply check** | §7 by hand | **Done** |
 | **1. Page and picks** | §4c with facts typed in, approval by email, a script to publish, §8a, §8b | **Built and deployed 2026-12-29.** Done when the first approved week is live |
-| **2. Free marketing** | The digest in §8c **first** (until it exists, followers receive nothing each week), then §12 | Two dry-run weeks Shawn would have sent, then all channels on |
+| **2. Free marketing** | The digest in §8c (built 2026-12-29, off), then §12 | Two dry-run weeks Shawn would have sent, then all channels on |
 | **3. Decide** | Four published weeks against §13 | Shawn chooses to build the tagger or stop |
 | **4. Pool and tagger** | §4a, §4b, §5, §6, library access | Passes §10, and suggests the picks Shawn was entering |
 

@@ -2290,6 +2290,9 @@ export default function OrgCalendarClient({ picks = null }: {
     if (!orgIdForSource) return;
     const src = captureFollowSource(orgIdForSource);
     if (src) track("calendar_src_arrival", { src }, orgIdForSource);
+    // The weekly picks message: count its tap, so people who read it keep getting it weekly.
+    const sendId = src === "aud-digest" ? new URLSearchParams(window.location.search).get("s") : null;
+    if (sendId) Parse.Cloud.run("recordPicksDigestTap", { sendId }).catch(() => {});
     // A friend's texted invite (Text your friends): tell the host it was opened.
     const invite = src && /^i-([a-z0-9]{8})$/.exec(src);
     if (invite) Parse.Cloud.run("textInviteOpened", { token: invite[1] }).catch(() => {});
