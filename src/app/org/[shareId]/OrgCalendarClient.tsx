@@ -33,6 +33,8 @@ import { InterestPills, InterestPillsPrompt, INTEREST_PILLS_HEADLINE, INTEREST_P
 import { track } from "@/lib/track";
 import DealsOfferPopup, { ClubNeighborReturn, dealsOfferDue, stampDealsOffer, type DealsOffer } from "@/components/DealsOfferPopup";
 import { ClubNeighborCardPrice, ClubNeighborModalPrice, ClubNeighborModalSaveLine, ClubNeighborOutingBox, outingAbout } from "@/components/ClubNeighborPrice";
+import CalendarPicks from "@/components/CalendarPicks";
+import { audienceCalendar, type CalendarPicksData } from "@/lib/audience-calendars";
 import { adSource, captureFollowSource, captureTextInvite, followSource, textInviteSource } from "@/lib/follow-source";
 import { setVerifiedUserCookie, getVerifiedUserCookie } from "@/lib/verified-user";
 import CalendarPromoBanner from "@/components/CalendarPromoBanner";
@@ -1965,6 +1967,7 @@ function FollowModal({
   brandColor,
   isPrivate,
   planTexts = false,
+  weeklyPicks = false,
   canAskIntro = true,
   interest,
   pills,
@@ -1973,6 +1976,8 @@ function FollowModal({
   calendarName: string;
   /** The calendar texts followers about each new plan, so consent names it. */
   planTexts?: boolean;
+  /** An audience calendar: following is for its weekly picks. */
+  weeklyPicks?: boolean;
   brandColor?: string;
   onClose: () => void;
   /** `keepOpen` is true when a follow-up step (interest modal and/or share
@@ -2175,7 +2180,7 @@ function FollowModal({
               <p className="text-sm text-zinc-500 mt-1">
                 {isPrivate
                   ? "It's a private calendar, so the host approves new followers."
-                  : "New plans and events, as they're posted."}
+                  : weeklyPicks ? "New picks go up every Thursday." : "New plans and events, as they're posted."}
               </p>
             </div>
 
@@ -2190,7 +2195,7 @@ function FollowModal({
                 // weekly texts (server: notifyFollowersOfNewPlan).
                 text: planTexts
                   ? "By following, you agree to get texts from Leaf for each new plan on this calendar, plus a weekly roundup. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out."
-                  : "By following, you agree to get texts from Leaf about this calendar's plans. Up to 2 msgs/wk. Msg & data rates may apply. Reply HELP for help, STOP to opt out.",
+                  : `By following, you agree to get texts from Leaf about this calendar's ${weeklyPicks ? "plans and weekly picks" : "plans"}. Up to 2 msgs/wk. Msg & data rates may apply. Reply HELP for help, STOP to opt out.`,
                 email: "At most one email a week. Unsubscribe anytime.",
               }}
               onConfirmed={(who) => follow(who)}
@@ -2225,7 +2230,7 @@ function FollowModal({
             </div>
             <h3 className="text-xl font-light">You&apos;re following!</h3>
             <p className="text-sm text-zinc-500">
-              You&apos;ll be notified about new plans from {calendarName}.
+              {weeklyPicks ? "New picks go up every Thursday." : <>You&apos;ll be notified about new plans from {calendarName}.</>}
             </p>
             <button
               onClick={onClose}
@@ -2268,7 +2273,10 @@ function FollowModal({
 
 // --- Main Page ---
 
-export default function OrgCalendarClient() {
+export default function OrgCalendarClient({ picks = null }: {
+  /** An audience calendar's week of picks, read on the server; null on every other calendar. */
+  picks?: CalendarPicksData | null;
+}) {
   const params = useParams();
   const shareId = params.shareId as string;
   const router = useRouter();
@@ -5471,6 +5479,18 @@ export default function OrgCalendarClient() {
   };
 
   // Loading state
+  const picksHeading = (picks && audienceCalendar(shareId)?.heading) || "This week\u2019s picks";
+  if (loading && picks) {
+    // The picks are already here, and this is the HTML a search engine gets.
+    return (
+      <div className="min-h-screen">
+        <header className="border-b border-[#ececea] px-4 py-5 md:px-10">
+          <h1 className="text-[12px] md:text-[18px] font-bold tracking-[0.05em] uppercase text-[#1a1a1a]">{picks.name}</h1>
+        </header>
+        <CalendarPicks data={picks} heading={picksHeading} />
+      </div>
+    );
+  }
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -5538,7 +5558,7 @@ export default function OrgCalendarClient() {
                 {org.name}
               </h1>
               <span className="text-[10px] font-bold tracking-[0.11em] uppercase text-[#9a9a9a]">
-                {followerCount} followers {org.pastPlanCount > 0 && `· ${org.pastPlanCount} past plan${org.pastPlanCount === 1 ? "" : "s"}`}
+                {picks && !followerCount ? "Updated every Thursday" : `${followerCount} followers`} {org.pastPlanCount > 0 && `· ${org.pastPlanCount} past plan${org.pastPlanCount === 1 ? "" : "s"}`}
               </span>
             </div>
           </div>
@@ -5630,7 +5650,8 @@ export default function OrgCalendarClient() {
               {org.name}
             </h1>
             <span className="text-[9px] font-bold tracking-[0.08em] uppercase text-[#9a9a9a] whitespace-nowrap">
-              {followerCount} followers · {org.pastPlanCount} past plan{org.pastPlanCount === 1 ? "" : "s"}
+              {/* A new audience calendar doesn't open with "0 followers". */}
+              {picks && !followerCount ? "Updated every Thursday" : `${followerCount} followers`}{(!picks || org.pastPlanCount > 0) && ` · ${org.pastPlanCount} past plan${org.pastPlanCount === 1 ? "" : "s"}`}
             </span>
             {usesPills && canSavePills && (
               <button
@@ -5753,6 +5774,14 @@ export default function OrgCalendarClient() {
         brandColor={org.brandColor}
       />
 
+      {picks && (
+        <CalendarPicks
+          data={picks}
+          heading={picksHeading}
+          onFollow={isFollowing || followRequestPending || org.isOwner || org.isHost ? undefined : () => setShowFollowModal(true)}
+        />
+      )}
+
       {/* Stream Header — plans lead the page so the community-calendar
           pitch (residents host things for each other) drives the visual
           identity. Local deals appear below the plans stream as a
@@ -5764,15 +5793,17 @@ export default function OrgCalendarClient() {
           .filter((i) => i.isFeatured === true || i.sourceKind === "featured")
           .map((idea) => renderAroundTheCityBand(idea))}
 
-      <div className="max-w-6xl mx-auto px-6 pt-12 pb-6 flex justify-between items-end border-b border-zinc-100 md:hidden">
-        <p className="text-xs tracking-wider uppercase text-zinc-400 font-bold">
-          Upcoming Plans
-        </p>
-      </div>
+      {!(picks && org.plans.length === 0) && (
+        <div className="max-w-6xl mx-auto px-6 pt-12 pb-6 flex justify-between items-end border-b border-zinc-100 md:hidden">
+          <p className="text-xs tracking-wider uppercase text-zinc-400 font-bold">
+            Upcoming Plans
+          </p>
+        </div>
+      )}
 
       {/* Plans Stream */}
-      <main className="max-w-6xl mx-auto px-6 py-12">
-        {org.plans.length === 0 &&
+      <main className={`max-w-6xl mx-auto px-6 ${picks && org.plans.length === 0 ? "py-2" : "py-12"}`}>
+        {!picks && org.plans.length === 0 &&
           (!org.aiSourceEvents || org.aiSourceEvents.length === 0) && (
             <div
               className={`${
@@ -9049,6 +9080,7 @@ export default function OrgCalendarClient() {
           brandColor={org.brandColor || undefined}
           isPrivate={org.isPrivate}
           planTexts={org.followerPlanTexts}
+          weeklyPicks={!!picks}
           canAskIntro={!pendingInterest}
           interest={{
             take: takeInterestPrompt,
@@ -9308,7 +9340,7 @@ export default function OrgCalendarClient() {
               )}
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-zinc-900 truncate">{org.name}</p>
-                <p className="text-xs text-zinc-500">{org.isPrivate ? "Request access to see plans" : "Get notified about new plans"}</p>
+                <p className="text-xs text-zinc-500">{org.isPrivate ? "Request access to see plans" : picks ? "New picks every Thursday" : "Get notified about new plans"}</p>
               </div>
             </div>
             <button

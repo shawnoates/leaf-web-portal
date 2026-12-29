@@ -1,6 +1,6 @@
 # Affinity calendars: event tagger + Moms with Toddlers, Brooklyn (V1 spec)
 
-**Status:** draft for Shawn, 2026-12-28. No code written. Supply check done the same day (§7).
+**Status:** draft for Shawn, 2026-12-28; free marketing added 2026-12-29 (§12). No code written. Supply check done the same day (§7).
 
 **What it is:** one pool of real New York events, a tagger that decides who each event is for, and calendars that are a filter on that pool. The first is **Moms with Toddlers, Brooklyn**: five to seven checked picks a week, approved by Shawn, on a public page people can follow.
 
@@ -108,19 +108,27 @@ Past rows are kept for 90 days, then deleted.
 
 ### 4c. `CalendarPick`: an event on a calendar
 
+Built 2026-12-29, without the tagger. One row per event per week.
+
 | Field | Type | Notes |
 |---|---|---|
-| `calendar`, `poolEvent` | Pointers | One row per pair |
-| `status` | String | `suggested` \| `approved` \| `live` \| `dropped` \| `withdrawn` \| `past` |
-| `weekOf` | String | The Friday it starts, `2027-01-08` |
-| `title`, `blurb`, `goodToKnow` | String | Leaf's own words; editable in admin |
-| `ageLabel`, `priceLabel` | String | "18 months–3 years", "Free" |
-| `snapshot` | Object | Date, venue, address and link as approved |
-| `dropReason` | String | `wrong_age`, `too_far`, `not_interesting`, `bad_info`, `other` |
-| `interestCount`, `detailsClicks` | Number | |
-| `approvedBy`, `approvedAt`, `checkedAt` | | |
+| `calendar` | Pointer | |
+| `key` | String | Stable name for the event. If two weeks carry the same key, the page shows the newer one |
+| `kind` | String | `event` (has dates) \| `open` (drop in during opening hours) |
+| `status` | String | `live` \| `withdrawn` (cancelled by the organizer) \| `dropped` (removed from the week) |
+| `weekOf` | String | The **Thursday** it is published, `2026-12-31` |
+| `days`, `weekdays` | Array | Dates for an event, up to 21 days ahead. Opening days for a drop-in |
+| `startTime`, `endTime`, `timeNote` | String | `timeNote` replaces the time when the organizer doesn't publish one |
+| `title`, `blurb`, `goodToKnow` | String | Leaf's own words |
+| `place`, `address`, `ageLabel`, `priceLabel`, `link` | String | Required. The link must be https |
+| `checkedAt` | Date | Shown on the page |
+| `detailsClicks` | Number | |
+
+A week is published all or nothing: one bad row stops it. The tagger phase adds a `poolEvent` pointer, the `suggested` and `approved` steps and `dropReason`.
 
 ### 4d. `CalendarPickInterest`
+
+Not built yet.
 
 `pick`, `user`, unique per pair, counted per person across linked accounts (`resolveIdentity`).
 
@@ -332,11 +340,13 @@ Checked 2026-12-28. No terms against reuse were found on these four sites, and `
 | Starter events | None |
 | `audienceTagsEnabled` | `false`, explicitly |
 
-Create it with a small admin function, `adminCreateAudienceCalendar({ audienceKey, name, shareId })`, because the existing prompt flow requires an AI template and adds its starters.
+Create it with `node --env-file=.env scripts/calendar-picks.js create moms_toddlers --save` in `leaflets-server`, because the existing prompt flow requires an AI template and adds its starters. Without `--save` it only shows what it would do.
 
-Leaf has no "unlisted" setting, so until it has one approved week, don't link to it anywhere and leave it out of the sitemap. Never collect a child's name, birthday or photo.
+Leaf has no "unlisted" setting, so until it has picks the page tells Google not to list it and stays out of the sitemap. Don't link to it before then. Never collect a child's name, birthday or photo.
 
 ### 8a. The page
+
+Built 2026-12-29. **Left out for now:** the Interested button and its count, venue photos, and telling anyone about a cancellation. **Added:** a "Drop in any time" group, and "Send to a parent" beside Follow (its link is tagged `aud-fwd`). "+ Calendar" shows only when the start time is known. The rest of this section is the full design.
 
 A **This week's picks** section sits above plans, grouped by day.
 
@@ -382,6 +392,8 @@ Picks are fetched on the server in `page.tsx` and passed to `OrgCalendarClient`,
 ---
 
 ## 9. Admin
+
+**Not built, and not needed until the tagger.** For now Shawn approves each week's picks by replying to an email, and the approved week is published with `scripts/calendar-picks.js` (`publish week.json`, `cancel <address> <key>`, `show <address>`; each needs `--save` to change anything). The page below comes with phase 4.
 
 A new page in `leaf-admin-portal`: **Audience picks**.
 
@@ -434,17 +446,97 @@ Cap it at 300 a week per audience; past that, the job stops and alerts. Claude u
 
 ---
 
-## 12. Build order
+## 12. Free marketing, on a weekly schedule
+
+**Decided by Shawn, 2026-12-29:** market the calendar for free, automatically, every week. One approved list of picks feeds every channel.
+
+### 12a. The week
+
+New York time in winter. Jobs are fixed in UTC, so they run an hour later in summer.
+
+| When | What goes out | Automatic? |
+|---|---|---|
+| Wed morning | Shawn gets the suggested picks and approves 5 to 7 | **Needs Shawn**, a few minutes |
+| Thu 8 AM | The page updates with the new picks. Google sees the same address refreshed each week. | Yes |
+| Thu 9:30 AM | Each organizer in this week's list gets an email with their link and a picture to share | Yes, once they've agreed |
+| Thu noon | An Instagram carousel: a cover, then one card per pick, tagging organizers | Yes, once Meta access is set up |
+| Thu noon | Shawn gets a post ready to paste, for one parent group | **Shawn posts it** |
+| Thu to Sun | Followers get their weekly message, with a link to pass on | Yes (§8c) |
+| Mon | Shawn gets one line per channel: visits, follows, best pick | Yes |
+
+**Running since 2026-12-29, before anything is built:** the scheduled Claude task `toddler-picks-weekly` emails Shawn the picks on Wednesday. Shawn replies "approve", and the next 8 AM run (Wed to Fri) emails the group to post in and the text. It only ever emails Shawn. Its group list, rules and log are in `groups.md` beside the task.
+
+**The approval stays.** These are events for small children. One wrong age or time would reach every channel at once.
+
+**If fewer than 3 picks are approved,** the page updates but nothing else goes out that week.
+
+### 12b. Each channel
+
+**Organizers**
+- Only organizers who said yes to weekly emails. The first email to a new one is a draft Shawn sends himself.
+- At most one a week, only in weeks they're listed, with a one-tap way to stop.
+- It holds their event as listed, their own link (`aud-org-<organizer>`), a picture, and one line to paste. It asks nothing else.
+- A reply goes to Shawn, and a correction can be made on the pick at once.
+
+**Parent groups**
+- **Leaf can't post in Facebook groups.** Meta removed that access for all apps in April 2024. Driving a personal account by script risks a ban, so we won't.
+- Leaf keeps a list of groups with each one's rule on promotion, its link tag (`aud-grp-<group>`) and when it was last posted in.
+- Each Thursday it picks one group that allows it, at least 3 weeks after the last post there, and sends Shawn the text and link.
+- The post is the useful list itself, says he runs Leaf, and works without clicking.
+- Rules read 2026-12-29. **Allowed:** Windsor Terrace / Kensington (weekly at most), Prospect Lefferts Gardens (Fridays), Brooklyn Heights (Saturdays), Bed-Stuy (monthly), BushRidge (local parents only). **Ask first:** Bay Ridge, Brooklyn Baby Hui. **Never:** Brooklyn Moms, Ditmas Park Families.
+
+**Instagram**
+- One carousel a week through Meta's [publishing API](https://developers.facebook.com/docs/instagram-platform/content-publishing/), which allows up to 10 images. The cards reuse the drawing code from `plan-ads-image.js`.
+- Text cards only. No organizer photos unless they gave permission, and never a child's photo.
+- Links in captions can't be tapped, so the caption says "link in bio" and the bio link carries `aud-ig`.
+- API stories can't hold a link sticker, so stories aren't part of V1.
+- A posted carousel can't be corrected. If a pick is cancelled, the page shows it and Leaf texts Shawn to add a comment.
+
+**Google**
+- The page and sitemap in §8b, with the picks in the HTML and one permanent address.
+- Google's [event listings](https://developers.google.com/search/docs/appearance/structured-data/event) only support pages about a single event, so the list page gets no event markup. A page per pick could come later.
+- Expect months, not weeks.
+
+**Followers bring followers**
+- The weekly message ends with "Know another parent? Send them this week's list" and a link tagged `aud-fwd`. One message per person a week, as now.
+- No points for sharing in V1. `creditShareFollow` only pays for links to a plan, and a list of picks has none.
+
+### 12c. Jobs
+
+| Job | When (UTC) | Does |
+|---|---|---|
+| `emailPickOrganizers` | Thu 14:30 | One email per agreed organizer in the live picks |
+| `postPicksInstagram` | Thu 17:00 | Draws and publishes the carousel |
+| `sendGroupPostDraft` | Thu 17:00 | Sends Shawn one ready-to-paste post |
+| `picksMarketingReport` | Mon 14:00 | One line per channel |
+
+- Each sends at most once per calendar per week, records what it sent before sending, and takes `dryRun`.
+- Each channel has its own off switch per calendar. All start **off**.
+- The first two weeks run dry: Shawn sees everything and nothing goes out.
+
+### 12d. What Shawn sets up once
+
+1. Connect @joinleaf and publish the Meta app. The plan ads need the same two steps (`PLAN_ADS_SPEC.md` §7). Posting also needs Instagram's publishing permission, and I couldn't confirm whether Meta reviews that for our own account.
+2. Ask each organizer that agrees to be listed whether a weekly email is welcome.
+3. Join the parent groups in §12b, or ask their admins.
+
+---
+
+### 12e. Build order
+
+Changed 2026-12-29: marketing moves ahead of the tagger. Picks are entered by hand at first, so we learn whether parents follow before building the expensive part.
 
 | Phase | Contents | Done when |
 |---|---|---|
-| **0. Supply check** | §7 by hand (**done, passes**); 3–5 more organizers (**done, four**); the 100 labeled events; a feed or approved access from the library | 2 or more good picks a week from outside the library, and the library has agreed or Shawn has chosen to launch without it |
-| **1. Pool and tagger** | §4a, §4b, §5, §6 rules, specs | Passes §10 |
-| **2. Picks and admin** | §4c, picker, review page, daily check | Two dry-run weeks Shawn would have published |
-| **3. Calendar page** | §8a, §8b | First approved week is live |
-| **4. Digest** | §8c | A follower with no plans gets one correct message |
+| **0. Supply check** | §7 by hand | **Done** |
+| **1. Page and picks** | §4c with facts typed in, approval by email, a script to publish, §8a, §8b | **Built and deployed 2026-12-29.** Done when the first approved week is live |
+| **2. Free marketing** | The digest in §8c **first** (until it exists, followers receive nothing each week), then §12 | Two dry-run weeks Shawn would have sent, then all channels on |
+| **3. Decide** | Four published weeks against §13 | Shawn chooses to build the tagger or stop |
+| **4. Pool and tagger** | §4a, §4b, §5, §6, library access | Passes §10, and suggests the picks Shawn was entering |
 
-Phases 1 and 2 change nothing members can see. Server work follows the usual rules: straight to `dev-team-master`, boot-check, deploy only when asked. The web page must handle a server that doesn't send picks yet.
+Until phase 4, someone finds the 5 to 7 events each week. A weekly Claude task can suggest them from the organizers' own pages, for Shawn to approve. Without the library, January supports 4 to 6 picks a week, mostly paid (§7d).
+
+Server work follows the usual rules: straight to `dev-team-master`, boot-check, deploy only when asked. The web page must handle a server that doesn't send picks yet.
 
 ---
 
@@ -459,13 +551,13 @@ Judge after **four published weeks**. The bars are starting guesses, not benchma
 | Followers who tap a pick each week | 20%+ | Under 8% |
 | Wrong listings reported (time, age, cancelled) | 0–1 in total | 3 or more |
 
-Report follows by `followSource`. Reserve tags now: `aud-ig`, `aud-org`, `aud-ad`, `aud-seo`. Digest links use `aud-digest`, so returning followers aren't counted as new.
+Report follows by `followSource`. Tags: `aud-ig`, `aud-org-<organizer>`, `aud-grp-<group>`, `aud-fwd`, `aud-seo`, and `aud-ad` for later. Digest links use `aud-digest`, so returning followers aren't counted as new.
 
 ---
 
 ## 14. Not in V1
 
-- Instagram posts, ads and organizer emails. They need a few good published weeks to show. Ads for **hosted plans** on any admin-made calendar are specced separately in `PLAN_ADS_SPEC.md`; picks have no host, so they don't qualify.
+- Paid ads for the calendar itself. Ads for **hosted plans** on any admin-made calendar are specced separately in `PLAN_ADS_SPEC.md`; picks have no host, so they don't qualify.
 - Turning a pick into a Leaf plan. The interest count is collected now so that decision has data. When it comes, **it needs a named host who will be there**; "Leaf" hosting a playgroup nobody runs is worse than no plan.
 - iOS. The app won't show picks, so digest links must open the web page.
 - Auto-approval, other boroughs, other audiences, and evenings for moms without kids.

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/site";
 import Parse from "@/lib/parse";
+import { audienceCalendar } from "@/lib/audience-calendars";
+import { fetchCalendarPicks } from "@/lib/calendar-picks-server";
 
 type OrgShareInfo = {
   name?: string;
@@ -34,7 +36,8 @@ export async function generateMetadata({
   params,
 }: LayoutProps): Promise<Metadata> {
   const { shareId } = await params;
-  const info = await fetchOrgShareInfo(shareId);
+  const audience = audienceCalendar(shareId);
+  const [info, picks] = await Promise.all([fetchOrgShareInfo(shareId), fetchCalendarPicks(shareId)]);
 
   if (!info) {
     return {
@@ -77,8 +80,16 @@ export async function generateMetadata({
     : undefined;
 
   return {
-    title: `${title} · Leaf`,
+    title: `${audience?.searchTitle || title} · Leaf`,
     description,
+    // Shared links carry ?src= tags; search engines should count them as one page,
+    // and skip an audience calendar until it has picks to show.
+    ...(audience
+      ? {
+          alternates: { canonical: `${SITE_URL}/org/${shareId}` },
+          ...(picks?.picks.length ? {} : { robots: { index: false } }),
+        }
+      : {}),
     icons,
     openGraph: {
       title,
