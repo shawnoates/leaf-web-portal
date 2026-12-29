@@ -5482,7 +5482,8 @@ export default function OrgCalendarClient({ picks = null }: {
   };
 
   // Loading state
-  const picksHeading = (picks && audienceCalendar(shareId)?.heading) || "This week\u2019s picks";
+  const audience = picks ? audienceCalendar(shareId) : null;
+  const picksHeading = audience?.heading || "This week\u2019s picks";
   if (loading && picks) {
     // The picks are already here, and this is the HTML a search engine gets.
     return (
@@ -5490,7 +5491,7 @@ export default function OrgCalendarClient({ picks = null }: {
         <header className="border-b border-[#ececea] px-4 py-5 md:px-10">
           <h1 className="text-[12px] md:text-[18px] font-bold tracking-[0.05em] uppercase text-[#1a1a1a]">{picks.name}</h1>
         </header>
-        <CalendarPicks data={picks} heading={picksHeading} />
+        <CalendarPicks data={picks} heading={picksHeading} shareLabel={audience?.shareLabel} shareAsk={audience?.shareAsk} />
       </div>
     );
   }
@@ -5781,6 +5782,8 @@ export default function OrgCalendarClient({ picks = null }: {
         <CalendarPicks
           data={picks}
           heading={picksHeading}
+          shareLabel={audience?.shareLabel}
+          shareAsk={audience?.shareAsk}
           onFollow={isFollowing || followRequestPending || org.isOwner || org.isHost ? undefined : () => setShowFollowModal(true)}
         />
       )}

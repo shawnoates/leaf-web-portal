@@ -7,12 +7,29 @@ export type AudienceCalendar = {
   /** For search results: what a parent types, not the calendar's name. */
   searchTitle: string;
   heading: string;
+  /** The share button and the line beside it, for someone already following. */
+  shareLabel: string;
+  shareAsk: string;
 };
 
 export const AUDIENCE_CALENDARS: Record<string, AudienceCalendar> = {
   "moms-with-toddlers-brooklyn": {
     searchTitle: "Things to do with a toddler in Brooklyn this week",
     heading: "Things to do with a toddler this week",
+    shareLabel: "Send to a parent",
+    shareAsk: "Know another parent?",
+  },
+  "digital-marketers-nyc": {
+    searchTitle: "Digital marketing events in NYC this week",
+    heading: "Digital marketing events this week",
+    shareLabel: "Send to a marketer",
+    shareAsk: "Know another marketer?",
+  },
+  "new-to-new-york": {
+    searchTitle: "Meet people in NYC this week: events for newcomers",
+    heading: "Meet people in New York this week",
+    shareLabel: "Send to a friend",
+    shareAsk: "Know someone who just moved here?",
   },
 };
 

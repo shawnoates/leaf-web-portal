@@ -22,7 +22,7 @@ function icsHref(pick: CalendarPick): string | null {
     dateISO: `${pick.days[0]}T12:00:00`,
     time: pick.startTime,
     durationHours: String(pick.endTime ? (mins(pick.endTime) - mins(pick.startTime)) / 60 : 1),
-    description: `${pick.ageLabel}. ${pick.priceLabel}. Run by ${pick.place}: check their page before you go.`,
+    description: `${pick.ageLabel}. ${pick.priceLabel}. Check the organizer's page before you go.`,
     locationName: pick.place,
     locationAddress: pick.address,
     url: pick.link,
@@ -93,10 +93,14 @@ function Pick({ pick }: { pick: CalendarPick }) {
 export default function CalendarPicks({
   data,
   heading,
+  shareLabel = "Send to a friend",
+  shareAsk = "Know someone who'd like it?",
   onFollow,
 }: {
   data: CalendarPicksData;
   heading: string;
+  shareLabel?: string;
+  shareAsk?: string;
   /** Opens the follow sheet. Absent while the page loads, and for people already following. */
   onFollow?: () => void;
 }) {
@@ -152,7 +156,7 @@ export default function CalendarPicks({
 
       <div className="mt-6 flex flex-col gap-4 bg-leaf-50 p-6 md:flex-row md:items-center md:justify-between md:px-8">
         <p className="text-lg text-leaf-900">
-          {onFollow ? "New picks go up every Thursday. Follow to keep this list." : "New picks go up every Thursday. Know another parent?"}
+          {onFollow ? "New picks go up every Thursday. Follow to keep this list." : `New picks go up every Thursday. ${shareAsk}`}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {onFollow && (
@@ -166,7 +170,7 @@ export default function CalendarPicks({
             className="inline-flex items-center gap-2 border border-leaf-600 px-5 py-3 text-sm font-semibold text-leaf-700 hover:bg-leaf-100"
           >
             {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
-            {copied ? "Link copied" : "Send to a parent"}
+            {copied ? "Link copied" : shareLabel}
           </button>
         </div>
       </div>
