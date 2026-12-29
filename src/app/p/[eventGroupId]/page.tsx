@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Parse from "@/lib/parse";
 import { APP_LINK_URL, SITE_URL } from "@/lib/site";
+import { AD_SOURCE } from "@/lib/follow-source";
 import PlanShareRedirect from "./PlanShareRedirect";
 import ArrivalTracker from "./ArrivalTracker";
 import StandalonePlanCard from "./StandalonePlanCard";
@@ -145,8 +146,8 @@ const INVITE_CODE = /^[A-Za-z0-9]{4,16}$/;
 /** "&i=CODE" for a well-formed invite code, else "". */
 function inviteSuffix(i: string | undefined, src?: string): string {
   const own = i && INVITE_CODE.test(i) ? `&i=${encodeURIComponent(i)}` : "";
-  // A host's Text your friends link: the calendar page sends it with the RSVP.
-  const texted = src && /^i-[a-z0-9]{8}$/.test(src) ? `&src=${src}` : "";
+  // A host's Text your friends link, or an ad's: the calendar page sends it with the RSVP.
+  const texted = src && (/^i-[a-z0-9]{8}$/.test(src) || AD_SOURCE.test(src)) ? `&src=${src}` : "";
   return own + texted;
 }
 

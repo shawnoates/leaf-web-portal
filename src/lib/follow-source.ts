@@ -8,6 +8,8 @@
 
 const KEY = (calendarId: string) => `leaf_src_${calendarId}`;
 const VALID = /^[A-Za-z0-9_:.-]{1,40}$/;
+/** An ad's tag, "ad-<planId>-a". The server keeps the same shape (plan-ads-rules.js cleanAdSource). */
+export const AD_SOURCE = /^ad-[A-Za-z0-9_.-]{1,37}$/;
 
 /** Read ?src= from the URL and remember it. Returns the tag the first time only. */
 export function captureFollowSource(calendarId: string): string | null {
@@ -32,6 +34,17 @@ export function followSource(calendarId: string | null | undefined): string | un
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The ad that brought this visit (?src=ad-…), to send with an RSVP to any plan
+ * on the calendar: rsvpToPlanViaWeb saves it as EventNotification.adSource.
+ */
+export function adSource(calendarId: string | null | undefined): string | undefined {
+  const src = followSource(calendarId)
+    // No session storage: the tag is still on the link.
+    ?? (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("src"));
+  return src && AD_SOURCE.test(src) ? src : undefined;
 }
 
 // ---- Text your friends, for one plan ----------------------------------------

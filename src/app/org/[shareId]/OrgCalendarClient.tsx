@@ -33,7 +33,7 @@ import { InterestPills, InterestPillsPrompt, INTEREST_PILLS_HEADLINE, INTEREST_P
 import { track } from "@/lib/track";
 import DealsOfferPopup, { ClubNeighborReturn, dealsOfferDue, stampDealsOffer, type DealsOffer } from "@/components/DealsOfferPopup";
 import { ClubNeighborCardPrice, ClubNeighborModalPrice, ClubNeighborModalSaveLine, ClubNeighborOutingBox, outingAbout } from "@/components/ClubNeighborPrice";
-import { captureFollowSource, captureTextInvite, followSource, textInviteSource } from "@/lib/follow-source";
+import { adSource, captureFollowSource, captureTextInvite, followSource, textInviteSource } from "@/lib/follow-source";
 import { setVerifiedUserCookie, getVerifiedUserCookie } from "@/lib/verified-user";
 import CalendarPromoBanner from "@/components/CalendarPromoBanner";
 import { renderLinkedText } from "@/lib/linkify";
@@ -1193,6 +1193,8 @@ function RsvpModal({
         inviteCode: inviteCodeFor(plan.id),
         // A host's Text your friends link for this plan (?src=i-…).
         source: textInviteSource(plan.id),
+        // The ad that brought them here (?src=ad-…).
+        adSource: adSource(calendarId),
       }) as { eventNotificationId?: string; alreadyRsvpd?: boolean; pendingApproval?: boolean; waitlisted?: boolean } | null | undefined;
       console.log("[RSVP] result:", result);
       // Closes the watch → RSVP funnel: on its own it is just an RSVP, but
