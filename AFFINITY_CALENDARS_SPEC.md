@@ -114,11 +114,11 @@ Built 2026-12-29, without the tagger. One row per event per week.
 |---|---|---|
 | `calendar` | Pointer | |
 | `key` | String | Stable name for the event. If two weeks carry the same key, the page shows the newer one |
-| `kind` | String | `event` (has dates) \| `open` (drop in during opening hours) |
+| `kind` | String | `event`. Drop-ins (`open`) were removed in January 2027 |
 | `status` | String | `live` \| `withdrawn` (cancelled by the organizer) \| `dropped` (removed from the week) |
 | `weekOf` | String | The **Thursday** it is published, `2026-12-31` |
-| `days`, `weekdays` | Array | Dates for an event, up to 21 days ahead. Opening days for a drop-in |
-| `startTime`, `endTime`, `timeNote` | String | `timeNote` replaces the time when the organizer doesn't publish one |
+| `days`, `weekdays` | Array | Dates, up to 21 days ahead |
+| `startTime`, `endTime`, `timeNote` | String | `startTime` is required. `timeNote` adds to it, such as "Also at 2:30 PM" |
 | `title`, `blurb`, `goodToKnow` | String | Leaf's own words |
 | `place`, `address`, `ageLabel`, `priceLabel`, `link` | String | Required. The link must be https |
 | `checkedAt` | Date | Shown on the page |
@@ -346,7 +346,7 @@ Leaf has no "unlisted" setting, so until it has picks the page tells Google not 
 
 ### 8a. The page
 
-Built 2026-12-29. **Left out for now:** the Interested button and its count, venue photos, and telling anyone about a cancellation. **Added:** a "Drop in any time" group, and "Send to a parent" beside Follow (its link is tagged `aud-fwd`). "+ Calendar" shows only when the start time is known. The rest of this section is the full design.
+Built 2026-12-29. **Left out for now:** the Interested button and its count, and telling anyone about a cancellation. **Added:** "Send to a parent" beside Follow (its link is tagged `aud-fwd`). **Every pick has a date and a start time**, because the point is people turning up together. A place open all week is listed only with a day and time Leaf chose, and the listing says so. The rest of this section is the full design.
 
 A **This week's picks** section sits above plans, grouped by day.
 
@@ -370,7 +370,8 @@ SAT, JAN 9
 - **Interested** saves at once for a follower. For anyone else it opens the follow sheet and saves after they follow. This is the main route to a follow.
 - Show the interested count only at 3 or more.
 - A withdrawn pick stays until its day passes, marked "Cancelled by the organizer". Only people who tapped Interested are told.
-- Photo: the venue's, from Google Places. Not the source's image.
+- Photo: the venue's, from Google Places, with its credit. Not the source's image. Someone looks at it first, and it never shows a child's face. A pick without one shows as text. `calendar-picks.js photos` downloads the choices; `photo` keeps one in Leaf's files.
+- "Last checked" is the oldest check on the page. A pick whose page couldn't be read again carries `checkedOn`, the day it was.
 - With no live picks: "New picks every Thursday", plus Follow. The current "No upcoming plans yet" message must not show.
 
 Picks are fetched on the server in `page.tsx` and passed to `OrgCalendarClient`, so the text is in the HTML. That client file is about 10,000 lines, so the section goes in its own file, `src/components/CalendarPicks.tsx`. Read the bundled Next.js docs before writing it (`AGENTS.md`).

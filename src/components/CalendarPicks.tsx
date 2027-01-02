@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowUpRight, CalendarPlus, Check, Share2 } from "lucide-react";
 import Parse from "@/lib/parse-client";
-import { longDay, shortDay, timeRange, weekdays } from "@/lib/pick-dates";
+import { longDay, shortDay, timeRange } from "@/lib/pick-dates";
 import type { CalendarPick, CalendarPicksData } from "@/lib/audience-calendars";
 
 // The week's picks on an audience calendar (AFFINITY_CALENDARS_SPEC.md §8a).
@@ -32,15 +32,25 @@ function icsHref(pick: CalendarPick): string | null {
 
 function Pick({ pick }: { pick: CalendarPick }) {
   const time = timeRange(pick.startTime, pick.endTime);
-  const when = pick.kind === "open"
-    ? [weekdays(pick.days), time].filter(Boolean).join(", ")
-    : time;
-  const more = pick.kind === "event" ? pick.days.slice(1) : [];
-  const ics = pick.kind === "event" && !pick.cancelled ? icsHref(pick) : null;
+  const more = pick.days.slice(1);
+  const ics = pick.cancelled ? null : icsHref(pick);
   const facts = [pick.ageLabel, pick.priceLabel];
 
   return (
-    <article className={`py-7 md:grid md:grid-cols-[1fr_auto] md:gap-10 ${pick.cancelled ? "text-zinc-400" : ""}`}>
+    <article className={`py-7 md:grid md:gap-8 ${pick.imageURL ? "md:grid-cols-[240px_1fr_auto]" : "md:grid-cols-[1fr_auto]"} ${pick.cancelled ? "text-zinc-400" : ""}`}>
+      {pick.imageURL && (
+        <figure className="mb-4 md:mb-0">
+          <img
+            src={pick.imageURL}
+            alt={pick.place}
+            loading="lazy"
+            className={`aspect-[16/10] w-full bg-zinc-100 object-cover ${pick.cancelled ? "opacity-50 grayscale" : ""}`}
+          />
+          <figcaption className="mt-1.5 text-xs text-zinc-500">
+            Photo: {pick.imageCredit ? `${pick.imageCredit}, Google` : "Google"}
+          </figcaption>
+        </figure>
+      )}
       <div className="max-w-2xl">
         {pick.cancelled && (
           <p className="mb-1.5 text-sm font-semibold text-red-700">Cancelled by the organizer</p>
@@ -49,7 +59,7 @@ function Pick({ pick }: { pick: CalendarPick }) {
           {pick.title}
         </h4>
         <p className="mt-1 text-[15px] text-zinc-600">
-          {[when, pick.timeNote].filter(Boolean).join(". ")}
+          {[time, pick.timeNote].filter(Boolean).join(". ")}
         </p>
         <p className="text-[15px] text-zinc-600">
           {[pick.place === pick.title ? null : pick.place, pick.address, pick.neighborhood].filter(Boolean).join(", ")}
@@ -118,13 +128,11 @@ export default function CalendarPicks({
 
   const groups: { key: string; label: string; picks: CalendarPick[] }[] = [];
   for (const pick of data.picks) {
-    const key = pick.kind === "open" ? "open" : pick.days[0];
+    const key = pick.days[0];
     const group = groups.find((g) => g.key === key);
     if (group) group.picks.push(pick);
-    else groups.push({ key, label: key === "open" ? "Drop in any time" : longDay(key), picks: [pick] });
+    else groups.push({ key, label: longDay(key), picks: [pick] });
   }
-  // Set times first; a place that's open all week isn't "on" any one day.
-  groups.sort((a, b) => Number(a.key === "open") - Number(b.key === "open"));
 
   return (
     <section className="mx-auto max-w-6xl px-6 pb-10 pt-10 md:pt-14" aria-labelledby="calendar-picks">

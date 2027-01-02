@@ -36,8 +36,6 @@ export const AUDIENCE_CALENDARS: Record<string, AudienceCalendar> = {
 export type CalendarPick = {
   id: string;
   key: string;
-  /** `open` is a place to drop in on any of its days. */
-  kind: "event" | "open";
   title: string;
   place: string;
   address: string;
@@ -53,6 +51,9 @@ export type CalendarPick = {
   blurb: string | null;
   goodToKnow: string | null;
   link: string;
+  /** The venue, and who took the photo. Absent from a server without photos. */
+  imageURL?: string | null;
+  imageCredit?: string | null;
   cancelled: boolean;
 };
 
