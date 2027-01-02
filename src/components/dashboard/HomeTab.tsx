@@ -1,6 +1,7 @@
 "use client";
 
 import { priceLine } from "@/lib/externalEvents";
+import { p2pMoney } from "@/lib/p2p";
 import { collectAskLine } from "@/components/p2p/CollectAskFields";
 import { useMemo, useState } from "react";
 import { Calendar, Lock, Plus, Send } from "lucide-react";
@@ -15,15 +16,19 @@ import type {
   CalActivePlan,
   OrgDashboard,
   OrgDashboardCalendar,
+  PaymentToConfirm,
   PlanPromotionRow,
   PromotionPlanSummary,
 } from "./types";
 import {
   buildRsvpCountIndex,
+  paymentKey,
   rsvpCountForPerson,
   rsvpWindowLabel,
 } from "./types";
 import GaugeStat from "./GaugeStat";
+
+const PAY_METHODS: Record<string, string> = { venmo: "Venmo", cashapp: "Cash App", paypal: "PayPal", zelle: "Zelle", applecash: "Apple Cash" };
 
 // Home — the landing place of the redesigned dashboard. Leads with pending
 // work (NEEDS YOU) above the schedule's 14-day timeline spine, with a right
@@ -177,6 +182,9 @@ export default function HomeTab({
   isPaidTier,
   eventApprovalsCount,
   eventApprovalsHref,
+  paymentsToConfirm = [],
+  confirmingPayment = null,
+  onConfirmPayment,
 }: {
   dashboard: OrgDashboard;
   analytics: OrgAnalytics | null;
@@ -217,6 +225,11 @@ export default function HomeTab({
   isPaidTier?: boolean;
   eventApprovalsCount: number;
   eventApprovalsHref: string;
+  /** People who say they paid the viewer back, waiting on a yes. */
+  paymentsToConfirm?: PaymentToConfirm[];
+  /** paymentKey of the one being saved. */
+  confirmingPayment?: string | null;
+  onConfirmPayment?: (payment: PaymentToConfirm) => void;
 }) {
   const allPlans = useMemo(() => {
     // A plan cross-promoted to a sibling calendar appears under both; the
@@ -708,6 +721,42 @@ export default function HomeTab({
           >
             Decline
           </button>
+        </div>
+      </div>,
+    );
+  }
+  for (const pay of paymentsToConfirm) {
+    const key = paymentKey(pay);
+    const method = pay.method ? PAY_METHODS[pay.method] : null;
+    // Where "it never arrived" gets sorted out: the bill, or the plan's Payments page.
+    const bill = pay.kind === "bill" ? new URL(pay.url) : null;
+    const href = bill ? `${bill.pathname}${bill.search}#paid` : `/pay/${pay.planId}`;
+    needsYouRows.push(
+      <div
+        key={`payment-${key}`}
+        className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-[18px] border-b border-zinc-100 last:border-b-0"
+      >
+        <div className="flex-1 min-w-[180px]">
+          <p className="text-[13px] font-medium text-zinc-900">
+            {pay.name} says they paid you {p2pMoney(pay.amountCents)}
+            {method ? ` on ${method}` : ""}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-0.5">{pay.title}</p>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          <button
+            onClick={() => onConfirmPayment?.(pay)}
+            disabled={confirmingPayment !== null}
+            className="px-3.5 py-1.5 min-h-[30px] bg-zinc-900 text-white rounded-full text-xs font-medium hover:bg-zinc-800 transition-colors disabled:opacity-50"
+          >
+            {confirmingPayment === key ? "Saving…" : "Got it"}
+          </button>
+          <a
+            href={href}
+            className="px-3.5 py-1.5 min-h-[30px] border border-zinc-300 text-zinc-900 rounded-full text-xs font-medium hover:bg-zinc-50 transition-colors inline-flex items-center"
+          >
+            {bill ? "See the bill" : "Payments"}
+          </a>
         </div>
       </div>,
     );

@@ -45,11 +45,13 @@ import type {
   GrowSection,
   OrgDashboard,
   OrgDashboardCalendar,
+  PaymentToConfirm,
   PlanPromotionRow,
 } from "@/components/dashboard/types";
 import {
   buildRsvpCountIndex,
   formatPlanDay,
+  paymentKey,
   rsvpCountForPerson,
   rsvpWindowDays,
   senderNameFor,
@@ -279,6 +281,35 @@ export default function OrgDashboardPage() {
     // from any place. Server-gated to the owner; non-owners get an empty list.
     loadEventApprovals();
   }, [loadEventApprovals]);
+
+  // People who say they paid the viewer back, for Home's NEEDS YOU card.
+  const [paymentsToConfirm, setPaymentsToConfirm] = useState<PaymentToConfirm[]>([]);
+  const [confirmingPayment, setConfirmingPayment] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    Parse.Cloud.run("getPaymentsToConfirm", { calendarId })
+      .then((r: { payments?: PaymentToConfirm[] }) => { if (!cancelled) setPaymentsToConfirm(r.payments || []); })
+      .catch(() => { if (!cancelled) setPaymentsToConfirm([]); /* none, or a server without it yet */ });
+    return () => { cancelled = true; };
+  }, [calendarId, user]);
+  const confirmPayment = async (p: PaymentToConfirm) => {
+    setConfirmingPayment(paymentKey(p));
+    try {
+      if (p.kind === "bill") {
+        await Parse.Cloud.run("confirmPlanBillPaid", { notificationId: p.notificationId, token: p.token, userId: p.userId });
+      } else {
+        await Parse.Cloud.run("confirmP2pPayment", { notificationId: p.notificationId });
+      }
+      setPaymentsToConfirm((list) => list.filter((x) => paymentKey(x) !== paymentKey(p)));
+      setToast(`Confirmed ${p.name}'s payment`);
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "Couldn't confirm that. Try again.");
+    } finally {
+      setConfirmingPayment(null);
+      setTimeout(() => setToast(null), 2500);
+    }
+  };
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSection, setSettingsSection] = useState<"general" | "notifications" | "subscription">("general");
 
@@ -1661,6 +1692,7 @@ export default function OrgDashboardPage() {
     dashboard.pendingRsvpRequests.length +
     dashboard.pendingFollowers.length +
     eventApprovals.length +
+    paymentsToConfirm.length +
     changeRequestCount +
     (dashboard.incoming_promotions?.length ?? 0) +
     (neverRsvpdCount > 0 ? 1 : 0);
@@ -1927,6 +1959,9 @@ export default function OrgDashboardPage() {
               isPaidTier={isPaidTier}
               eventApprovalsCount={eventApprovals.length}
               eventApprovalsHref={`/dashboard/${calendarId}/calendars/${calendarId}/edit`}
+              paymentsToConfirm={paymentsToConfirm}
+              confirmingPayment={confirmingPayment}
+              onConfirmPayment={confirmPayment}
             />
           )}
           {/* ──────── CALENDARS ──────── */}

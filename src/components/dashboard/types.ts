@@ -517,3 +517,21 @@ export interface DashboardCrew {
   activeAt?: string | null;
   isOwner?: boolean;
 }
+
+/** Someone who says they paid the viewer back (server: getPaymentsToConfirm in cloud/plan-bill.js). */
+export type PaymentToConfirm = {
+  planId: string;
+  title: string;
+  name: string;
+  amountCents: number;
+  method: string | null;
+  notificationId: string;
+} & (
+  /** A bill split after the plan: `notificationId` and `token` are the viewer's own seat. */
+  | { kind: "bill"; userId: string; token: string; url: string }
+  /** Money collected on the plan: `notificationId` is the guest's seat. */
+  | { kind: "plan" }
+);
+
+export const paymentKey = (p: PaymentToConfirm) =>
+  `${p.kind}-${p.notificationId}-${p.kind === "bill" ? p.userId : ""}`;
