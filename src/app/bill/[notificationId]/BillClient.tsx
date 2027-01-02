@@ -6,6 +6,7 @@ import { confirmDialog } from "@/lib/confirm-dialog";
 import { openPayApp } from "@/lib/p2p";
 import type { PayOption } from "@/lib/crew";
 import { photoToBase64 } from "@/components/crew/CrewMoneyCard";
+import { foreignMoney, parseRate, rateLine, type ForeignBill } from "@/lib/foreign-bill";
 import PayHandlesForm, { handleLines, type PayHandles } from "@/components/p2p/PayHandlesForm";
 
 type Paid = { at: string; method: string | null; confirmed: boolean };
@@ -27,6 +28,10 @@ type Bill = {
     photo: string | null;
     itemized: boolean;
     items: { index: number; name: string; quantity: number; totalPrice: number; mine: boolean; userIds: string[]; people: string[]; percents?: Record<string, number>; quantities?: Record<string, number> }[];
+    /** Absent from older server builds. */
+    foreignBill?: ForeignBill | null;
+    /** The prices already have the tax in them, so none is added. */
+    taxIncluded?: boolean;
     subtotal: number;
     tax: number;
     tip: number;
@@ -149,8 +154,9 @@ export default function BillClient({ notificationId, token }: { notificationId: 
   const [pctItem, setPctItem] = useState<number | null>(null);
   const [pct, setPct] = useState<Record<string, string>>({});
   const [adjOpen, setAdjOpen] = useState(false);
-  const [editing, setEditing] = useState<"tax" | "tip" | null>(null); // the summary row that's open
+  const [editing, setEditing] = useState<"tax" | "tip" | "rate" | null>(null); // the summary row that's open
   const [taxText, setTaxText] = useState("");
+  const [rateInput, setRateInput] = useState("");
   const [adj, setAdj] = useState({ kind: "Discount", label: "", off: true, amount: "", creditTo: "" });
 
   const run = useCallback(async <T extends { bill: Bill }>(key: string, name: string, params: Record<string, unknown> = {}): Promise<T | null> => {
@@ -275,7 +281,7 @@ export default function BillClient({ notificationId, token }: { notificationId: 
           <div className="bl-top">
             <div>
               <p className="bl-big">{money(r.total)}</p>
-              <p className="bl-muted">{r.isPayer ? "You paid" : `${payer} paid`}</p>
+              <p className="bl-muted">{r.isPayer ? "You paid" : `${payer} paid`}{r.foreignBill ? ` · ${foreignMoney(r.foreignBill.total, r.foreignBill.currency)} on the receipt` : ""}</p>
             </div>
             {r.photo && <a className="bl-link" href={r.photo} target="_blank" rel="noreferrer">Receipt</a>}
           </div>
@@ -396,10 +402,33 @@ export default function BillClient({ notificationId, token }: { notificationId: 
           {/* The bill, line by line. Whoever paid can correct the tax and tip and add a discount, deposit or fee. */}
           <div className="bl-sum">
             <p className="bl-label">The bill</p>
+            {r.foreignBill && (
+              <div className="bl-sumrow">
+                <span>In US dollars<small className="bl-sumwho">{rateLine(r.foreignBill)}</small></span>
+                {r.canEdit && !anyPaid && (
+                  <button type="button" className="bl-link" disabled={busy !== null}
+                    onClick={() => { setEditing(editing === "rate" ? null : "rate"); setRateInput(String(r.foreignBill?.rate ?? "")); }}>
+                    {editing === "rate" ? "Done" : "Edit"}
+                  </button>
+                )}
+              </div>
+            )}
+            {r.foreignBill && r.canEdit && !anyPaid && editing === "rate" && (
+              <div className="bl-pct">
+                <div className="bl-sumedit">
+                  <input inputMode="decimal" value={rateInput} onChange={(e) => setRateInput(e.target.value)} aria-label={`${r.foreignBill.currency} for one US dollar`} />
+                  <button type="button" className="bl-btn sm primary" disabled={busy !== null || !parseRate(rateInput)}
+                    onClick={async () => { if (await run("rate", "setPlanBillRate", { rate: parseRate(rateInput) })) setEditing(null); }}>
+                    {busy === "rate" ? "Saving…" : "Save"}
+                  </button>
+                </div>
+                <p className="bl-muted bl-small">How many {r.foreignBill.currency} your card counted as $1. Every amount changes with it.</p>
+              </div>
+            )}
             <div className="bl-sumrow"><span>Subtotal</span><span className="bl-amt">{money(r.subtotal)}{r.canEdit && <span className="bl-act" />}</span></div>
 
             <div className="bl-sumrow">
-              <span>Tax</span>
+              <span>Tax{r.taxIncluded && r.tax === 0 && <small> · already in the prices</small>}</span>
               <span className="bl-amt">
                 {money(r.tax)}
                 {r.canEdit && (

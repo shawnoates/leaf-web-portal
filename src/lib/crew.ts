@@ -8,6 +8,7 @@
  */
 
 import Parse from "@/lib/parse-client";
+import type { ForeignBill } from "@/lib/foreign-bill";
 
 export type CrewAuth = { token: string } | { crewId: string };
 
@@ -644,6 +645,9 @@ export type CrewSplit = {
     cost: { mode: "total" | "each"; cents: number; label: string | null } | null;
     photo: string | null;
     items: { index: number; name: string; quantity: number; totalPrice: number; mine: boolean; people: string[] }[];
+    /** Absent from older server builds. */
+    foreignBill?: ForeignBill | null;
+    taxIncluded?: boolean;
     subtotal: number;
     tax: number;
     tip: number;

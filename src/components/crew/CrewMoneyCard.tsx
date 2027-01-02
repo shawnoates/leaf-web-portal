@@ -13,6 +13,7 @@
 import { useState } from "react";
 import { openPayApp } from "@/lib/p2p";
 import { Camera, Check, ExternalLink, Receipt as ReceiptIcon } from "lucide-react";
+import { foreignMoney, parseRate, rateLine } from "@/lib/foreign-bill";
 import { eveningAt, run, type CrewAuth, type CrewSplit } from "@/lib/crew";
 import { Button, Eyebrow, Mono, useInApp } from "@/components/crew/CrewShell";
 
@@ -87,6 +88,7 @@ export default function CrewMoneyCard({
   const [error, setError] = useState("");
   const [typing, setTyping] = useState(false);
   const [total, setTotal] = useState("");
+  const [rate, setRate] = useState<string | null>(null); // the exchange rate being typed
   const [costOpen, setCostOpen] = useState(false);
   const [cost, setCost] = useState({ label: tickets ? "Tickets" : "", amount: "", mode: (tickets ? "each" : "total") as "total" | "each" });
   const [needsHandles, setNeedsHandles] = useState(false);
@@ -257,8 +259,23 @@ export default function CrewMoneyCard({
             ))}
           </ul>
           <p className="m-0 text-xs text-fm-muted">
-            Tax {money(r.tax)} · Tip {money(r.tip)}{r.unclaimed > 0 ? ` · ${money(r.unclaimed)} not claimed yet` : ""}
+            Tax {r.taxIncluded && r.tax === 0 ? "already in the prices" : money(r.tax)} · Tip {money(r.tip)}{r.unclaimed > 0 ? ` · ${money(r.unclaimed)} not claimed yet` : ""}
           </p>
+          {r.foreignBill && (
+            <p className="m-0 text-xs text-fm-muted">
+              {foreignMoney(r.foreignBill.total, r.foreignBill.currency)} on the receipt · {rateLine(r.foreignBill)}
+              {r.canEdit && !r.payerLocked && rate === null && (
+                <button type="button" className="ml-2 font-semibold text-fm-ink-2 underline" disabled={busy !== null} onClick={() => setRate(String(r.foreignBill?.rate ?? ""))}>Change the rate</button>
+              )}
+            </p>
+          )}
+          {r.foreignBill && r.canEdit && !r.payerLocked && rate !== null && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input className={`${field} max-w-[140px]`} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} aria-label={`${r.foreignBill.currency} for one US dollar`} />
+              <Button small disabled={busy !== null || !parseRate(rate)} onClick={async () => { if (await call("rate", "setSplitRate", { rate: parseRate(rate) })) setRate(null); }}>{busy === "rate" ? "Saving…" : "Save"}</Button>
+              <Button small kind="ghost" onClick={() => setRate(null)}>Cancel</Button>
+            </div>
+          )}
           {r.canEdit && (
             <div className="flex flex-wrap items-center gap-1.5">
               <Mono className="mr-1 text-fm-muted">Tip</Mono>
