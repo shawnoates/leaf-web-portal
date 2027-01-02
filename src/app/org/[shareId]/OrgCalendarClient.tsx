@@ -5288,6 +5288,14 @@ export default function OrgCalendarClient({ picks = null }: {
     () => (selectedEvent && planIsFull(selectedEvent) ? openPlansExcluding(selectedEvent.id) : []),
     [selectedEvent, openPlansExcluding],
   );
+  // The open plan is one this viewer could RSVP to right now.
+  const detailCanRsvp = !!selectedEvent && !!org
+    && !selectedEvent.isPoll
+    && !org.rsvpLimitReached
+    && !pendingRsvpIds.has(selectedEvent.id)
+    && !rsvpedPlanIds.has(selectedEvent.id)
+    && !viewerHostsPlan(selectedEvent)
+    && planLifecycle(selectedEvent.dateISO, selectedEvent.endDateISO) === "upcoming";
   // Scroll column of the detail overlay, so a carousel tap that re-targets
   // the overlay lands the guest at the top of the new plan, not mid-page.
   const detailScrollRef = useRef<HTMLDivElement | null>(null);
@@ -7023,7 +7031,7 @@ export default function OrgCalendarClient({ picks = null }: {
               onCopyLink={copySelectedPlanLink}
               linkCopied={detailLinkCopied}
             />
-            <div ref={detailScrollRef} className="flex-1 min-h-0 overflow-y-auto p-8 md:p-16 space-y-12">
+            <div ref={detailScrollRef} className={`flex-1 min-h-0 overflow-y-auto p-8 md:p-16 space-y-12 ${detailCanRsvp ? "max-md:pb-0" : ""}`}>
               <div className="space-y-4">
                 <PlanInviteBanner planId={selectedEvent.id} className="mr-10" />
                 {selectedEvent.promotedFrom && (
@@ -7449,9 +7457,14 @@ export default function OrgCalendarClient({ picks = null }: {
                 )}
               </div>
 
-              <div className="pt-8 border-t border-zinc-100 flex flex-col gap-4">
-                {/* The RSVP / attending actions stay pinned to the bottom of the
-                    popup while the details scroll behind them. */}
+              {/* On a phone the RSVP button stays pinned to the bottom of the popup
+                  while the details scroll behind it. A sticky bar can't leave its
+                  parent, so this wrapper drops its own box there ("contents") and
+                  the bar sticks to the whole scrolling column. Only for someone who
+                  can still RSVP: a poll's or a host's actions are too tall to pin. */}
+              <div className={detailCanRsvp
+                ? "contents max-md:[&>*+*]:mt-4 max-md:[&>*+*]:mb-8 md:flex md:flex-col md:gap-4 md:pt-8 md:border-t md:border-zinc-100"
+                : "pt-8 border-t border-zinc-100 flex flex-col gap-4"}>
                 <div className="sticky bottom-0 z-10 -mx-8 md:-mx-16 px-8 md:px-16 pt-4 pb-6 md:pb-10 bg-white border-t border-zinc-100">
                 {clubPriceFor(selectedEvent)
                   // An outing's own box above already says a member isn't covered.
