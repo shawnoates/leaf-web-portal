@@ -12,6 +12,7 @@ import PlanChatDrawer from "@/components/PlanChatDrawer";
 import NudgeModal from "@/components/dashboard/NudgeModal";
 import SharePlanSheet from "@/components/dashboard/SharePlanSheet";
 import CrewsNotice from "@/components/dashboard/CrewsNotice";
+import PastPlanPayments from "@/components/dashboard/PastPlanPayments";
 import { CrossPromoPhotoBadge } from "@/components/CrossPromoBadge";
 import { formatDateInputInTimezone } from "@/lib/date-utils";
 import { computeSpreadIdeaDates } from "@/lib/spread-idea-dates";
@@ -2984,6 +2985,7 @@ export default function PlansManager({
               </div>
             </div>
             <div className="overflow-y-auto p-5 space-y-6">
+              <PastPlanPayments key={photosModalPlan.objectId} planId={photosModalPlan.objectId} />
               <section>
                 <div className="flex items-baseline justify-between mb-3">
                   <h4 className="text-xs font-bold uppercase tracking-widest text-zinc-400">

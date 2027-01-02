@@ -25,17 +25,37 @@ export type P2pRosterSummary = {
   toCollectCents?: number;
   confirmedCents?: number;
   claimedCents?: number;
-  guests: { status: Status }[];
+  guests: { status: Status; name?: string }[];
 };
+
+/** Who has paid, who says they have, and who hasn't, by name. */
+export function PaidNames({ people }: { people: { name: string; state: "paid" | "claimed" | "waiting" }[] }) {
+  const lines = ([["Paid", "paid"], ["Says they paid", "claimed"], ["Not paid yet", "waiting"]] as const)
+    .map(([label, state]) => ({ label, names: people.filter((p) => p.state === state).map((p) => p.name) }))
+    .filter((l) => l.names.length > 0);
+  if (!lines.length) return null;
+  return (
+    <div className="mt-1.5 space-y-0.5 text-xs text-zinc-500 break-words">
+      {lines.map((l) => (
+        <p key={l.label}>
+          <span className="font-medium text-zinc-700">{l.label}:</span> {l.names.join(", ")}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 export default function PlanPaymentsProgress({
   planId,
   roster,
   focusRing,
+  showNames = false,
 }: {
   planId: string;
   roster: P2pRosterSummary;
   focusRing: string;
+  /** Also list who has and hasn't paid (the past-plan recap). */
+  showNames?: boolean;
 }) {
   const guests = roster.guests.filter((g) => g.status !== "expired");
   const paid = guests.filter((g) => g.status === "confirmed").length;
@@ -95,6 +115,14 @@ export default function PlanPaymentsProgress({
             ? `${paid} of ${guests.length} paid${claimed ? ` · ${claimed} to confirm` : ""}`
             : "No one has a seat yet"}
       </p>
+      {showNames && !openSplit && (
+        <PaidNames
+          people={guests.map((g) => ({
+            name: g.name || "Guest",
+            state: g.status === "confirmed" ? "paid" : g.status === "claimed" ? "claimed" : "waiting",
+          }))}
+        />
+      )}
     </Link>
   );
 }
